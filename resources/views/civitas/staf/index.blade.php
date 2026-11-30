@@ -1,0 +1,94 @@
+<x-layouts.app :title="'Pengurus & Staf Operasional - Manajemen Civitas'">
+    <div x-data class="space-y-5">
+        <!-- Sub-Header & KPIs -->
+        <x-civitas.header activeTab="staf" :stats="$stats" />
+
+        <!-- Staf Interactive DataTable Component -->
+        <x-datatable title="Daftar Tenaga Kependidikan, Tim IT & Pengurus Asrama"
+                     subtitle="Pengelolaan hak akses SSO, penugasan operasional gerbang RFID, dan pengasuhan pondok."
+                     searchPlaceholder="Cari nama, jabatan, unit..."
+                     :items="$staffMembers"
+                     :perPage="5"
+                     defaultSort="name"
+                     exportFilename="daftar-staf-smk.csv">
+            <!-- Filter Dropdowns Slot -->
+            <x-slot:filters>
+                <select x-model="filters.unit"
+                        class="bg-slate-50 border border-slate-200 rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:outline-hidden focus:ring-2 focus:ring-emerald-500 cursor-pointer">
+                    <option value="all">Semua Unit</option>
+                    <option value="Administrasi Pusat">Administrasi Pusat</option>
+                    <option value="Pusat Data & Jaringan">Pusat Data & Jaringan</option>
+                    <option value="Bidang Akademik">Bidang Akademik</option>
+                    <option value="Satpam & Keamanan Gerbang">Keamanan Gerbang</option>
+                    <option value="Pengurus Kepondokan">Pengurus Kepondokan</option>
+                </select>
+            </x-slot:filters>
+
+            <!-- Actions Slot -->
+            <x-slot:actions>
+                <button type="button" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-semibold shadow-xs flex items-center gap-1.5 cursor-pointer transition-colors">
+                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                    </svg>
+                    <span>Tambah Staf</span>
+                </button>
+            </x-slot:actions>
+
+            <!-- Table Header Columns -->
+            <x-slot:head>
+                <tr>
+                    <th @click="sortBy('name')" class="px-5 py-3 cursor-pointer hover:bg-slate-100/70 transition-colors">
+                        <div class="flex items-center gap-1.5">
+                            <span>Nama Pegawai & Kontak</span>
+                            <span class="text-slate-400" x-show="sortColumn === 'name'" x-text="sortDirection === 'asc' ? '↑' : '↓'"></span>
+                        </div>
+                    </th>
+                    <th @click="sortBy('position')" class="px-5 py-3 cursor-pointer hover:bg-slate-100/70 transition-colors">
+                        <div class="flex items-center gap-1.5">
+                            <span>Jabatan & Posisi</span>
+                            <span class="text-slate-400" x-show="sortColumn === 'position'" x-text="sortDirection === 'asc' ? '↑' : '↓'"></span>
+                        </div>
+                    </th>
+                    <th class="px-5 py-3">Unit / Bidang Kerja</th>
+                    <th class="px-5 py-3">Role Otorisasi SSO</th>
+                    <th class="px-5 py-3">Lokasi Tugas</th>
+                    <th class="px-5 py-3">Status</th>
+                    <th class="px-5 py-3 text-right">Aksi</th>
+                </tr>
+            </x-slot:head>
+
+            <!-- Table Body Reactive Rows -->
+            <template x-for="st in paginatedItems" :key="st.id || st.name">
+                <tr class="hover:bg-slate-50/70 transition-colors">
+                    <td class="px-5 py-3.5">
+                        <div class="flex items-center gap-3">
+                            <div class="w-8 h-8 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center font-bold text-xs shrink-0"
+                                 x-text="st.name.substring(0, 1)">
+                            </div>
+                            <div>
+                                <p class="font-semibold text-slate-900 leading-snug" x-text="st.name"></p>
+                                <p class="text-[11px] text-slate-400 font-mono" x-text="st.phone"></p>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="px-5 py-3.5 font-medium text-slate-800" x-text="st.position"></td>
+                    <td class="px-5 py-3.5">
+                        <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-700" x-text="st.unit"></span>
+                    </td>
+                    <td class="px-5 py-3.5">
+                        <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200" x-text="st.role"></span>
+                    </td>
+                    <td class="px-5 py-3.5 text-slate-700" x-text="st.campus"></td>
+                    <td class="px-5 py-3.5">
+                        <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700" x-text="st.status"></span>
+                    </td>
+                    <td class="px-5 py-3.5 text-right">
+                        <button type="button" class="text-xs text-blue-600 hover:text-blue-800 font-medium cursor-pointer">
+                            Edit
+                        </button>
+                    </td>
+                </tr>
+            </template>
+        </x-datatable>
+    </div>
+</x-layouts.app>

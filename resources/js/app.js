@@ -243,12 +243,13 @@ export function donutInteractiveChart() {
 export function dashboard() {
     return {
         mobileSidebarOpen: false,
-        sidebarCollapsed: false,
+        sidebarCollapsed: localStorage.getItem('sidebar_collapsed') === 'true',
         searchQuery: '',
         searchOpen: false,
 
         toggleSidebar() {
             this.sidebarCollapsed = !this.sidebarCollapsed;
+            localStorage.setItem('sidebar_collapsed', this.sidebarCollapsed ? 'true' : 'false');
         },
 
         toggleMobileSidebar() {
@@ -273,13 +274,173 @@ export function dashboard() {
     };
 }
 
+// Global Reusable Interactive DataTable Engine
+export function dataTable(config = {}) {
+    return {
+        items: config.items || [],
+        searchQuery: '',
+        perPage: config.perPage || 5,
+        currentPage: 1,
+        sortColumn: config.defaultSort || '',
+        sortDirection: config.defaultDirection || 'asc',
+        selected: [],
+        selectAll: false,
+        filters: config.filters || {},
+
+        init() {
+            this.$watch('searchQuery', () => { this.currentPage = 1; });
+            this.$watch('perPage', () => { this.currentPage = 1; });
+        },
+
+        get filteredItems() {
+            let data = Array.isArray(this.items) ? [...this.items] : [];
+
+            // Apply custom filters
+            if (this.filters) {
+                for (const [key, value] of Object.entries(this.filters)) {
+                    if (value && value !== 'all') {
+                        data = data.filter(item => {
+                            if (item[key] === undefined || item[key] === null) return false;
+                            return String(item[key]).toLowerCase() === String(value).toLowerCase();
+                        });
+                    }
+                }
+            }
+
+            // Apply global search across all item properties
+            if (this.searchQuery && this.searchQuery.trim() !== '') {
+                const q = this.searchQuery.toLowerCase().trim();
+                data = data.filter(item => {
+                    return Object.entries(item).some(([k, val]) => {
+                        if (val === null || val === undefined) return false;
+                        return String(val).toLowerCase().includes(q);
+                    });
+                });
+            }
+
+            // Apply column sorting
+            if (this.sortColumn) {
+                data.sort((a, b) => {
+                    let aVal = a[this.sortColumn] ?? '';
+                    let bVal = b[this.sortColumn] ?? '';
+                    if (typeof aVal === 'string') aVal = aVal.toLowerCase();
+                    if (typeof bVal === 'string') bVal = bVal.toLowerCase();
+
+                    if (aVal < bVal) return this.sortDirection === 'asc' ? -1 : 1;
+                    if (aVal > bVal) return this.sortDirection === 'asc' ? 1 : -1;
+                    return 0;
+                });
+            }
+
+            return data;
+        },
+
+        get totalItems() {
+            return this.filteredItems.length;
+        },
+
+        get totalPages() {
+            return Math.max(1, Math.ceil(this.totalItems / this.perPage));
+        },
+
+        get paginatedItems() {
+            const start = (this.currentPage - 1) * this.perPage;
+            return this.filteredItems.slice(start, start + this.perPage);
+        },
+
+        get showingFrom() {
+            if (this.totalItems === 0) return 0;
+            return (this.currentPage - 1) * this.perPage + 1;
+        },
+
+        get showingTo() {
+            return Math.min(this.currentPage * this.perPage, this.totalItems);
+        },
+
+        get pages() {
+            const current = this.currentPage;
+            const total = this.totalPages;
+            if (total <= 7) {
+                return Array.from({ length: total }, (_, i) => i + 1);
+            }
+            if (current <= 4) {
+                return [1, 2, 3, 4, 5, '...', total];
+            }
+            if (current >= total - 3) {
+                return [1, '...', total - 4, total - 3, total - 2, total - 1, total];
+            }
+            return [1, '...', current - 1, current, current + 1, '...', total];
+        },
+
+        sortBy(column) {
+            if (this.sortColumn === column) {
+                this.sortDirection = this.sortDirection === 'asc' ? 'desc' : 'asc';
+            } else {
+                this.sortColumn = column;
+                this.sortDirection = 'asc';
+            }
+        },
+
+        setPage(page) {
+            if (typeof page === 'number' && page >= 1 && page <= this.totalPages) {
+                this.currentPage = page;
+            }
+        },
+
+        prevPage() {
+            if (this.currentPage > 1) {
+                this.currentPage--;
+            }
+        },
+
+        nextPage() {
+            if (this.currentPage < this.totalPages) {
+                this.currentPage++;
+            }
+        },
+
+        toggleSelectAll() {
+            if (this.selectAll) {
+                this.selected = this.paginatedItems.map(item => item.id || item.nis || item.uid || item.nip);
+            } else {
+                this.selected = [];
+            }
+        },
+
+        exportCsv(filename = 'export-data.csv') {
+            if (!this.filteredItems.length) return;
+            const headers = Object.keys(this.filteredItems[0]).filter(k => typeof this.filteredItems[0][k] !== 'object');
+            const csvRows = [];
+            csvRows.push(headers.join(','));
+            for (const row of this.filteredItems) {
+                const values = headers.map(header => {
+                    const val = String(row[header] ?? '').replace(/"/g, '""');
+                    return `"${val}"`;
+                });
+                csvRows.push(values.join(','));
+            }
+            const blob = new Blob([csvRows.join('\n')], { type: 'text/csv' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.setAttribute('hidden', '');
+            a.setAttribute('href', url);
+            a.setAttribute('download', filename);
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        }
+    };
+}
+
 // Expose directly on window for seamless Alpine inline binding
 window.dashboard = dashboard;
+window.dataTable = dataTable;
 window.programBarChart = programBarChart;
 window.donutInteractiveChart = donutInteractiveChart;
 
 // Register Alpine components
 Alpine.data('dashboard', dashboard);
+Alpine.data('dataTable', dataTable);
 Alpine.data('programBarChart', programBarChart);
 Alpine.data('donutInteractiveChart', donutInteractiveChart);
 

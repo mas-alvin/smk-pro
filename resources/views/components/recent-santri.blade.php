@@ -35,7 +35,7 @@
     ]
 ])
 
-<div class="bg-white rounded-xl border border-slate-200/90 shadow-xs p-5 flex flex-col justify-between">
+<div class="bg-white rounded-lg border border-slate-200/90 shadow-2xs p-5 flex flex-col justify-between">
     <!-- Header -->
     <div class="flex items-center justify-between pb-3 border-b border-slate-100">
         <div>

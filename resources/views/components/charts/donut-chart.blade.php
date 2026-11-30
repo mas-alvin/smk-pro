@@ -1,8 +1,8 @@
-<div x-data="donutInteractiveChart()" class="bg-white rounded-xl border border-slate-200/90 shadow-xs p-5 flex flex-col justify-between">
+<div x-data="donutInteractiveChart()" class="bg-white rounded-lg border border-slate-200/90 shadow-2xs p-5 flex flex-col justify-between">
     <!-- Header -->
     <div class="flex items-start justify-between gap-3 pb-4 border-b border-slate-100">
         <div class="flex items-start gap-3">
-            <div class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 mt-0.5">
+            <div class="w-8 h-8 rounded-md bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 mt-0.5">
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z" />
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z" />

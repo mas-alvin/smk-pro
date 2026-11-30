@@ -7,17 +7,27 @@
 
     <title>{{ $title ?? 'Data Center - E-Al-Mujtama\' Pro' }}</title>
 
+    <!-- Favicon -->
+    <link rel="icon" type="image/png" href="{{ asset('images/logo-pesantren.png') }}">
+    <link rel="shortcut icon" href="{{ asset('favicon.ico') }}">
+
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600,700" rel="stylesheet" />
 
     <!-- Scripts & Styles -->
+    <script>
+        // Synchronously check sidebar collapsed state before paint to prevent FOUC
+        if (localStorage.getItem('sidebar_collapsed') === 'true') {
+            document.documentElement.classList.add('sidebar-is-collapsed');
+        }
+    </script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="h-full font-sans antialiased text-slate-800 bg-[#f8fafc]" x-data="dashboard">
     <div class="min-h-full flex flex-row">
-        <!-- Desktop Sidebar -->
-        <div class="hidden lg:block shrink-0 sticky top-0 h-screen z-30">
+        <!-- Desktop Sidebar (Collapsible with static w-64 default) -->
+        <div :class="sidebarCollapsed ? 'w-20' : 'w-64'" class="w-64 hidden lg:block shrink-0 sticky top-0 h-screen z-30 transition-[width] duration-300 ease-[cubic-bezier(0.2,0,0,1)]">
             <x-sidebar />
         </div>
 
@@ -88,7 +98,7 @@
              x-transition:leave="ease-in duration-150"
              x-transition:leave-start="opacity-100 scale-100"
              x-transition:leave-end="opacity-0 scale-95"
-             class="mx-auto max-w-xl transform divide-y divide-slate-100 overflow-hidden rounded-xl bg-white shadow-2xl ring-1 ring-black/5 transition-all">
+             class="mx-auto max-w-xl transform divide-y divide-slate-100 overflow-hidden rounded-lg bg-white shadow-2xl ring-1 ring-black/5 transition-all">
             <div class="relative flex items-center px-4">
                 <svg class="w-5 h-5 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -97,7 +107,7 @@
                        type="text"
                        x-model="searchQuery"
                        class="h-12 w-full border-0 bg-transparent pl-3 pr-4 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-hidden"
-                       placeholder="Cari santri, NIS, kamar asrama, atau menu navigasi..." />
+                       placeholder="Cari santri, NIS, jadwal, atau sesi KBM..." />
                 <button @click="searchOpen = false" class="text-xs text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200 font-mono">
                     ESC
                 </button>
@@ -106,31 +116,31 @@
             <!-- Search Quick Suggestions -->
             <div class="max-h-72 overflow-y-auto p-2 text-xs">
                 <p class="px-3 py-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Aksi Cepat & Rekomendasi</p>
-                <a href="#" class="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-50 text-slate-700">
+                <a href="{{ route('akademik.sesi') }}" class="flex items-center gap-3 px-3 py-2 rounded-md hover:bg-slate-50 text-slate-700">
                     <div class="w-6 h-6 rounded bg-emerald-50 text-emerald-600 flex items-center justify-center text-xs">
                         🎓
                     </div>
                     <div>
-                        <p class="font-medium">Randi Pangalila Putra (2011027)</p>
-                        <p class="text-[11px] text-slate-400">Rekayasa Perangkat Lunak • Mukim</p>
+                        <p class="font-medium">Sesi KBM Hari Ini</p>
+                        <p class="text-[11px] text-slate-400">Verifikasi absensi kelas & jurnal mengajar</p>
                     </div>
                 </a>
-                <a href="#" class="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-50 text-slate-700">
+                <a href="{{ route('akademik.jadwal') }}" class="flex items-center gap-3 px-3 py-2 rounded-md hover:bg-slate-50 text-slate-700">
                     <div class="w-6 h-6 rounded bg-blue-50 text-blue-600 flex items-center justify-center text-xs">
-                        📋
+                        📅
                     </div>
                     <div>
-                        <p class="font-medium">Verifikasi Berkas PSB Online</p>
-                        <p class="text-[11px] text-slate-400">4 berkas menunggu verifikasi</p>
+                        <p class="font-medium">Jadwal Mingguan KBM</p>
+                        <p class="text-[11px] text-slate-400">Pola jadwal pelajaran per hari & kelas</p>
                     </div>
                 </a>
-                <a href="#" class="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-50 text-slate-700">
+                <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-3 px-3 py-2 rounded-md hover:bg-slate-50 text-slate-700">
                     <div class="w-6 h-6 rounded bg-purple-50 text-purple-600 flex items-center justify-center text-xs">
-                        🚪
+                        📊
                     </div>
                     <div>
-                        <p class="font-medium">Terminal Gate Satpam - Monitor Gerbang</p>
-                        <p class="text-[11px] text-slate-400">Dispensasi izin & monitoring real-time</p>
+                        <p class="font-medium">Dashboard Pesantren Utama</p>
+                        <p class="text-[11px] text-slate-400">Monitoring gerbang & penerimaan santri</p>
                     </div>
                 </a>
             </div>

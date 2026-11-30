@@ -8,32 +8,59 @@ use Illuminate\View\View;
 class AkademikController extends Controller
 {
     /**
-     * Display the main academic and teaching journal portal.
+     * Get shared common data for academic pages.
+     *
+     * @return array<string, mixed>
      */
-    public function index(Request $request): View
+    protected function getCommonData(): array
     {
-        $activeTab = $request->query('tab', 'sesi');
-
-        $activeYear = [
-            'name' => '2026/2027',
-            'semester' => 'Ganjil',
-            'status' => 'ACTIVE',
+        return [
+            'activeYear' => [
+                'name' => '2026/2027',
+                'semester' => 'Ganjil',
+                'status' => 'ACTIVE',
+            ],
+            'campuses' => [
+                ['id' => 'all', 'name' => 'Semua Kampus'],
+                ['id' => 'putra', 'name' => 'SMK Kampus Putra'],
+                ['id' => 'putri', 'name' => 'SMK Kampus Putri'],
+            ],
+            'stats' => [
+                'total_classes' => 18,
+                'total_subjects' => 34,
+                'today_sessions' => 12,
+                'journal_rate' => 94.2,
+            ],
+            'classes' => [
+                ['code' => 'X-RPL-1', 'name' => 'X RPL 1', 'campus' => 'Putra', 'homeroom' => 'Danang Prasetyo, M.Pd', 'students_count' => 32],
+                ['code' => 'X-TKJ-1', 'name' => 'X TKJ 1', 'campus' => 'Putra', 'homeroom' => 'Wahyu Hidayat, S.Kom', 'students_count' => 30],
+                ['code' => 'XI-RPL-1', 'name' => 'XI RPL 1', 'campus' => 'Putra', 'homeroom' => 'Siti Aminah, M.Kom', 'students_count' => 30],
+                ['code' => 'XI-TKJ-2', 'name' => 'XI TKJ 2', 'campus' => 'Putra', 'homeroom' => 'Budi Santoso, S.T', 'students_count' => 28],
+                ['code' => 'XII-RPL-1', 'name' => 'XII RPL 1', 'campus' => 'Putra', 'homeroom' => 'Ahmad Fauzi, S.Kom', 'students_count' => 32],
+                ['code' => 'X-TB-1', 'name' => 'X Tata Busana 1', 'campus' => 'Putri', 'homeroom' => 'Nur Lailatul, S.Pd', 'students_count' => 26],
+                ['code' => 'XI-TB-1', 'name' => 'XI Tata Busana 1', 'campus' => 'Putri', 'homeroom' => 'Fatimah Zahra, M.Pd', 'students_count' => 25],
+            ],
+            'subjects' => [
+                ['code' => 'RPL-301', 'name' => 'Pemrograman Web & Perangkat Bergerak', 'type' => 'Kejuruan Produktif', 'hours' => 6, 'lead_teacher' => 'Ahmad Fauzi, S.Kom'],
+                ['code' => 'RPL-202', 'name' => 'Basis Data & Pemodelan SQL', 'type' => 'Kejuruan Produktif', 'hours' => 4, 'lead_teacher' => 'Siti Aminah, M.Kom'],
+                ['code' => 'TKJ-204', 'name' => 'Administrasi Sistem Jaringan', 'type' => 'Kejuruan Produktif', 'hours' => 6, 'lead_teacher' => 'Budi Santoso, S.T'],
+                ['code' => 'TB-103', 'name' => 'Desain Busana & Kriya Tekstil', 'type' => 'Kejuruan Produktif', 'hours' => 6, 'lead_teacher' => 'Nur Lailatul, S.Pd'],
+                ['code' => 'UMUM-01', 'name' => 'Bahasa Indonesia & Literasi Teknis', 'type' => 'Muatan Nasional', 'hours' => 3, 'lead_teacher' => 'Sri Wahyuni, S.Pd'],
+                ['code' => 'UMUM-02', 'name' => 'Matematika Terapan & Logika Komputasi', 'type' => 'Muatan Nasional', 'hours' => 4, 'lead_teacher' => 'Agus Priyono, M.Si'],
+                ['code' => 'PKK-301', 'name' => 'Proyek Kreatif & Kewirausahaan', 'type' => 'Kejuruan', 'hours' => 5, 'lead_teacher' => 'Hendra Wijaya, S.Pd'],
+            ],
         ];
+    }
 
-        $campuses = [
-            ['id' => 'all', 'name' => 'Semua Kampus'],
-            ['id' => 'putra', 'name' => 'SMK Kampus Putra'],
-            ['id' => 'putri', 'name' => 'SMK Kampus Putri'],
-        ];
+    /**
+     * Display Sesi Pembelajaran & Jurnal Mengajar Hari Ini.
+     */
+    public function sesi(Request $request): View
+    {
+        $data = $this->getCommonData();
+        $data['currentRoute'] = 'akademik.sesi';
 
-        $stats = [
-            'total_classes' => 18,
-            'total_subjects' => 34,
-            'today_sessions' => 12,
-            'journal_rate' => 94.2,
-        ];
-
-        $todaySessions = [
+        $data['todaySessions'] = [
             [
                 'id' => 1,
                 'session_uuid' => 'sess-uuid-001',
@@ -128,8 +155,7 @@ class AkademikController extends Controller
             ],
         ];
 
-        // Sample Class Roster for Attendance Simulation
-        $sampleRoster = [
+        $data['sampleRoster'] = [
             [
                 'nis' => '2011027',
                 'name' => 'Randi Pangalila Putra',
@@ -198,35 +224,60 @@ class AkademikController extends Controller
             ],
         ];
 
-        $classes = [
-            ['code' => 'X-RPL-1', 'name' => 'X RPL 1', 'campus' => 'Putra', 'homeroom' => 'Danang Prasetyo, M.Pd', 'students_count' => 32],
-            ['code' => 'X-TKJ-1', 'name' => 'X TKJ 1', 'campus' => 'Putra', 'homeroom' => 'Wahyu Hidayat, S.Kom', 'students_count' => 30],
-            ['code' => 'XI-RPL-1', 'name' => 'XI RPL 1', 'campus' => 'Putra', 'homeroom' => 'Siti Aminah, M.Kom', 'students_count' => 30],
-            ['code' => 'XI-TKJ-2', 'name' => 'XI TKJ 2', 'campus' => 'Putra', 'homeroom' => 'Budi Santoso, S.T', 'students_count' => 28],
-            ['code' => 'XII-RPL-1', 'name' => 'XII RPL 1', 'campus' => 'Putra', 'homeroom' => 'Ahmad Fauzi, S.Kom', 'students_count' => 32],
-            ['code' => 'X-TB-1', 'name' => 'X Tata Busana 1', 'campus' => 'Putri', 'homeroom' => 'Nur Lailatul, S.Pd', 'students_count' => 26],
-            ['code' => 'XI-TB-1', 'name' => 'XI Tata Busana 1', 'campus' => 'Putri', 'homeroom' => 'Fatimah Zahra, M.Pd', 'students_count' => 25],
+        return view('akademik.sesi', $data);
+    }
+
+    /**
+     * Display Jadwal Pelajaran Mingguan.
+     */
+    public function jadwal(Request $request): View
+    {
+        $data = $this->getCommonData();
+        $data['currentRoute'] = 'akademik.jadwal';
+
+        $data['selectedClassFilter'] = $request->query('kelas', 'all');
+
+        return view('akademik.jadwal', $data);
+    }
+
+    /**
+     * Display Manajemen Kelas & Rombel.
+     */
+    public function rombel(Request $request): View
+    {
+        $data = $this->getCommonData();
+        $data['currentRoute'] = 'akademik.rombel';
+
+        return view('akademik.rombel', $data);
+    }
+
+    /**
+     * Display Kurikulum & Mata Pelajaran.
+     */
+    public function mapel(Request $request): View
+    {
+        $data = $this->getCommonData();
+        $data['currentRoute'] = 'akademik.mapel';
+
+        return view('akademik.mapel', $data);
+    }
+
+    /**
+     * Display Kalender Global / Akademik.
+     */
+    public function kalender(Request $request): View
+    {
+        $data = $this->getCommonData();
+        $data['currentRoute'] = 'akademik.kalender';
+
+        $data['events'] = [
+            ['title' => 'Ujian Tengah Semester (UTS) Ganjil', 'date' => '06 - 12 Oktober 2026', 'type' => 'EXAM', 'badge' => 'Ujian'],
+            ['title' => 'Pekan Lomba Kompetensi Siswa (LKS) SMK', 'date' => '20 - 24 Oktober 2026', 'type' => 'EVENT', 'badge' => 'Kegiatan'],
+            ['title' => 'Libur Nasional Maulid Nabi Muhammad SAW', 'date' => '28 Oktober 2026', 'type' => 'HOLIDAY', 'badge' => 'Libur Nasional'],
+            ['title' => 'Ujian Akhir Semester (UAS) Ganjil', 'date' => '01 - 10 Desember 2026', 'type' => 'EXAM', 'badge' => 'Ujian'],
+            ['title' => 'Pembagian Rapor Semester Ganjil', 'date' => '18 Desember 2026', 'type' => 'ACADEMIC', 'badge' => 'Akademik'],
         ];
 
-        $subjects = [
-            ['code' => 'RPL-301', 'name' => 'Pemrograman Web & Perangkat Bergerak', 'type' => 'Kejuruan Produktif', 'hours' => 6, 'lead_teacher' => 'Ahmad Fauzi, S.Kom'],
-            ['code' => 'RPL-202', 'name' => 'Basis Data & Pemodelan SQL', 'type' => 'Kejuruan Produktif', 'hours' => 4, 'lead_teacher' => 'Siti Aminah, M.Kom'],
-            ['code' => 'TKJ-204', 'name' => 'Administrasi Sistem Jaringan', 'type' => 'Kejuruan Produktif', 'hours' => 6, 'lead_teacher' => 'Budi Santoso, S.T'],
-            ['code' => 'TB-103', 'name' => 'Desain Busana & Kriya Tekstil', 'type' => 'Kejuruan Produktif', 'hours' => 6, 'lead_teacher' => 'Nur Lailatul, S.Pd'],
-            ['code' => 'UMUM-01', 'name' => 'Bahasa Indonesia & Literasi Teknis', 'type' => 'Muatan Nasional', 'hours' => 3, 'lead_teacher' => 'Sri Wahyuni, S.Pd'],
-            ['code' => 'UMUM-02', 'name' => 'Matematika Terapan & Logika Komputasi', 'type' => 'Muatan Nasional', 'hours' => 4, 'lead_teacher' => 'Agus Priyono, M.Si'],
-            ['code' => 'PKK-301', 'name' => 'Proyek Kreatif & Kewirausahaan', 'type' => 'Kejuruan', 'hours' => 5, 'lead_teacher' => 'Hendra Wijaya, S.Pd'],
-        ];
-
-        return view('akademik.index', compact(
-            'activeTab',
-            'activeYear',
-            'campuses',
-            'stats',
-            'todaySessions',
-            'sampleRoster',
-            'classes',
-            'subjects'
-        ));
+        return view('akademik.kalender', $data);
     }
 }

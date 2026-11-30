@@ -5,12 +5,12 @@
     'badge' => null,
 ])
 
-<div {{ $attributes->merge(['class' => 'bg-white rounded-xl border border-slate-200/90 shadow-xs transition-shadow duration-200 hover:shadow-sm']) }}>
+<div {{ $attributes->merge(['class' => 'bg-white rounded-lg border border-slate-200/90 shadow-2xs transition-shadow duration-200 hover:shadow-xs']) }}>
     @if($title || isset($header) || isset($actions))
-        <div class="px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div class="px-5 py-3.5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div class="flex items-start gap-3">
                 @if(isset($icon))
-                    <div class="p-2 rounded-lg shrink-0">
+                    <div class="p-1.5 rounded-md shrink-0">
                         {{ $icon }}
                     </div>
                 @endif
@@ -44,7 +44,7 @@
     </div>
 
     @if(isset($footer))
-        <div class="px-5 py-3 bg-slate-50/60 rounded-b-xl border-t border-slate-100 text-xs text-slate-500 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div class="px-5 py-3 bg-slate-50/60 rounded-b-lg border-t border-slate-100 text-xs text-slate-500 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             {{ $footer }}
         </div>
     @endif

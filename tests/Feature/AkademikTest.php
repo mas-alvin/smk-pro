@@ -49,6 +49,44 @@ class AkademikTest extends TestCase
     }
 
     /**
+     * Test that each specific academic sub-route renders its dedicated view.
+     */
+    public function test_all_akademik_sub_routes_render_successfully(): void
+    {
+        // 1. Sesi KBM
+        $sesiResponse = $this->get('/akademik/sesi');
+        $sesiResponse->assertStatus(200);
+        $sesiResponse->assertSee('Prinsip Sinkronisasi Absensi Sesi Pembelajaran');
+        $sesiResponse->assertSee('Ambil Status Kehadiran Siswa');
+        $sesiResponse->assertSee('Pemrograman Web');
+
+        // 2. Jadwal Mingguan
+        $jadwalResponse = $this->get('/akademik/jadwal');
+        $jadwalResponse->assertStatus(200);
+        $jadwalResponse->assertSee('Master Matriks Jadwal Mingguan KBM');
+        $jadwalResponse->assertSee('Filter Kelas');
+
+        // 3. Rombel
+        $rombelResponse = $this->get('/akademik/rombel');
+        $rombelResponse->assertStatus(200);
+        $rombelResponse->assertSee('Daftar Rombongan Belajar (Rombel)');
+        $rombelResponse->assertSee('+ Tambah Rombel');
+
+        // 4. Mapel / Kurikulum
+        $mapelResponse = $this->get('/akademik/mapel');
+        $mapelResponse->assertStatus(200);
+        $mapelResponse->assertSee('Mata Pelajaran');
+        $mapelResponse->assertSee('Guru Pengampu');
+        $mapelResponse->assertSee('+ Tambah Mapel');
+
+        // 5. Kalender Akademik
+        $kalenderResponse = $this->get('/akademik/kalender');
+        $kalenderResponse->assertStatus(200);
+        $kalenderResponse->assertSee('Kalender Akademik');
+        $kalenderResponse->assertSee('+ Tambah Agenda');
+    }
+
+    /**
      * Test that /admin/akademik also resolves correctly.
      */
     public function test_admin_akademik_alias_resolves_successfully(): void
