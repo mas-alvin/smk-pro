@@ -195,5 +195,16 @@ class AppShellAndPageHeaderTest extends TestCase
         $this->get('/kesiswaan/takzir')
             ->assertStatus(200)
             ->assertSee('Terlambat Jam Malam Kos / Asrama');
+
+        $this->get('/pengaturan/rbac')
+            ->assertStatus(200)
+            ->assertDontSee('Lainnya')
+            ->assertSee('Role &amp; Hak Akses', false)
+            ->assertSee('ROLE TERDAFTAR')
+            ->assertSee('Matriks Permission per Role')
+            ->assertSee('Wali Kelas (XII RPL 1) + Guru BK')
+            ->assertSee('+ Tetapkan Role Pengguna')
+            ->assertSee('Sebelumnya')
+            ->assertSee('Selanjutnya');
     }
 }

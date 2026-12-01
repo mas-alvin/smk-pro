@@ -4,6 +4,8 @@
     'unit' => '',
     'subtitle' => '',
     'color' => 'blue',
+    'valueSelector' => null,
+    'valueXText' => null,
 ])
 
 @php
@@ -12,6 +14,7 @@ $accentBg = match($color) {
     'emerald' => 'bg-emerald-500',
     'purple' => 'bg-purple-500',
     'orange' => 'bg-orange-500',
+    'rose' => 'bg-rose-500',
     default => 'bg-slate-400',
 };
 
@@ -20,14 +23,13 @@ $iconBg = match($color) {
     'emerald' => 'bg-emerald-50 text-emerald-600',
     'purple' => 'bg-purple-50 text-purple-600',
     'orange' => 'bg-orange-50 text-orange-600',
+    'rose' => 'bg-rose-50 text-rose-600',
     default => 'bg-slate-100 text-slate-600',
 };
 
 $subtitleColor = match($color) {
     'blue' => 'text-blue-600',
-    'emerald' => 'text-slate-500',
-    'purple' => 'text-slate-500',
-    'orange' => 'text-slate-500',
+    'rose' => 'text-rose-600',
     default => 'text-slate-500',
 };
 @endphp
@@ -38,14 +40,14 @@ $subtitleColor = match($color) {
 
     <!-- Main Card Body -->
     <div class="p-4 flex-1 flex items-center justify-between gap-3">
-        <div class="flex items-center gap-3.5">
+        <div class="flex items-center gap-3.5 min-w-0">
             <div class="w-10 h-10 rounded-md {{ $iconBg }} flex items-center justify-center shrink-0">
                 {{ $slot }}
             </div>
-            <div>
-                <p class="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">{{ $title }}</p>
+            <div class="min-w-0">
+                <p class="text-[11px] font-semibold tracking-wider text-slate-500 uppercase truncate">{{ $title }}</p>
                 <div class="flex items-baseline gap-1.5 mt-0.5">
-                    <span class="text-2xl font-bold text-slate-900 tracking-tight">{{ $value }}</span>
+                    <span @if($valueSelector) data-kpi-{{ $valueSelector }} @endif @if($valueXText) x-text="{{ $valueXText }}" @endif class="text-2xl font-bold text-slate-900 tracking-tight">{{ $value }}</span>
                     @if($unit)
                         <span class="text-xs text-slate-500 font-medium">{{ $unit }}</span>
                     @endif

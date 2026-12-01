@@ -291,4 +291,12 @@ class KesiswaanController extends Controller
 
         return view('kesiswaan.asrama', compact('stats', 'dormitories'));
     }
+
+    /**
+     * Display Prestasi & Pelanggaran Siswa Berbasis Poin.
+     */
+    public function prestasi(): View
+    {
+        return view('kesiswaan.prestasi');
+    }
 }

@@ -216,4 +216,79 @@ class PresensiController extends Controller
 
         return view('presensi.gate', compact('terminals', 'recentTaps'));
     }
+
+    /**
+     * Display Presensi Siswa Harian & Anak Kos/Asrama.
+     */
+    public function siswa(): View
+    {
+        return view('presensi.siswa');
+    }
+
+    /**
+     * Display Presensi Guru & Staf Multi-Lokasi.
+     */
+    public function guru(): View
+    {
+        return view('presensi.guru');
+    }
+
+    /**
+     * Display Level 1 Daftar Mata Pelajaran & Realisasi Tatap Muka.
+     */
+    public function mapel(): View
+    {
+        return view('presensi.mapel');
+    }
+
+    /**
+     * Display Level 2 Matriks 16 Pertemuan per Mata Pelajaran.
+     */
+    public function mapelShow(string $code): View
+    {
+        return view('presensi.mapel-show', ['code' => $code]);
+    }
+
+    /**
+     * Display Level 3 Detail Kehadiran Pertemuan & Sinkron Tap Gerbang.
+     */
+    public function mapelMeeting(string $code, int $meeting = 12): View
+    {
+        return view('presensi.mapel-meeting', [
+            'code' => $code,
+            'meetingNumber' => max(1, min(16, $meeting)),
+        ]);
+    }
+
+    /**
+     * Display Layar Mesin Tap Presensi RFID Gerbang.
+     */
+    public function rfid(): View
+    {
+        return view('presensi.rfid');
+    }
+
+    /**
+     * Display Manajemen Presensi Otomatis Siswa Jadwal Khusus / Piket Pesantren.
+     */
+    public function otomatis(): View
+    {
+        return view('presensi.otomatis');
+    }
+
+    /**
+     * Display Jadwal Presensi Minimal, Toleransi Terlambat & Maksimal Check-Out.
+     */
+    public function jadwal(): View
+    {
+        return view('presensi.jadwal');
+    }
+
+    /**
+     * Display Notifikasi Wali (WhatsApp & Aplikasi Pesan Wali Mandiri).
+     */
+    public function notifikasi(): View
+    {
+        return view('presensi.notifikasi');
+    }
 }

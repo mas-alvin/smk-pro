@@ -263,21 +263,10 @@ class AkademikController extends Controller
     }
 
     /**
-     * Display Kalender Global / Akademik.
+     * Display Kalender Global / Akademik dengan Manajemen Target Kelas & Rombel.
      */
     public function kalender(Request $request): View
     {
-        $data = $this->getCommonData();
-        $data['currentRoute'] = 'akademik.kalender';
-
-        $data['events'] = [
-            ['title' => 'Ujian Tengah Semester (UTS) Ganjil', 'date' => '06 - 12 Oktober 2026', 'type' => 'EXAM', 'badge' => 'Ujian'],
-            ['title' => 'Pekan Lomba Kompetensi Siswa (LKS) SMK', 'date' => '20 - 24 Oktober 2026', 'type' => 'EVENT', 'badge' => 'Kegiatan'],
-            ['title' => 'Libur Nasional Maulid Nabi Muhammad SAW', 'date' => '28 Oktober 2026', 'type' => 'HOLIDAY', 'badge' => 'Libur Nasional'],
-            ['title' => 'Ujian Akhir Semester (UAS) Ganjil', 'date' => '01 - 10 Desember 2026', 'type' => 'EXAM', 'badge' => 'Ujian'],
-            ['title' => 'Pembagian Rapor Semester Ganjil', 'date' => '18 Desember 2026', 'type' => 'ACADEMIC', 'badge' => 'Akademik'],
-        ];
-
-        return view('akademik.kalender', $data);
+        return view('akademik.kalender');
     }
 }

@@ -159,6 +159,14 @@
             </x-slot:icon>
             {{ $terms['permit_menu'] }}
         </x-nav-item>
+        <x-nav-item href="{{ route('kesiswaan.prestasi') }}" :active="request()->routeIs('kesiswaan.prestasi')" title="Prestasi & Pelanggaran">
+            <x-slot:icon>
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
+                </svg>
+            </x-slot:icon>
+            Prestasi &amp; Pelanggaran
+        </x-nav-item>
         <x-nav-item href="{{ route('kesiswaan.takzir') }}" :active="request()->routeIs('kesiswaan.takzir')" title="{{ $terms['discipline_menu'] }}">
             <x-slot:icon>
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -176,7 +184,7 @@
             {{ $terms['dorm_section'] }}
         </x-nav-item>
 
-        <!-- Group 6: PRESENSI -->
+        <!-- Group 6: PRESENSI TERPADU -->
         <div class="px-2 pt-3 pb-1 overflow-hidden">
             <p class="desktop-sidebar-hide-collapsed text-[10px] font-bold text-slate-400 uppercase tracking-wider whitespace-nowrap transition-all duration-300 max-w-xs max-h-5 opacity-100 translate-x-0">
                 PRESENSI
@@ -191,14 +199,51 @@
             </x-slot:icon>
             Monitoring Presensi
         </x-nav-item>
-        <x-nav-item href="{{ route('presensi.gate') }}" :active="request()->routeIs('presensi.gate')" title="Terminal Gerbang">
+        <x-nav-group title="Presensi Harian & Mapel" :active="request()->routeIs('presensi.siswa') || request()->routeIs('presensi.guru') || request()->routeIs('presensi.mapel*')" :open="request()->routeIs('presensi.siswa') || request()->routeIs('presensi.guru') || request()->routeIs('presensi.mapel*')">
+            <x-slot:icon>
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+                </svg>
+            </x-slot:icon>
+            <x-nav-sub-item href="{{ route('presensi.siswa') }}" :active="request()->routeIs('presensi.siswa')">
+                Presensi Siswa
+            </x-nav-sub-item>
+            <x-nav-sub-item href="{{ route('presensi.guru') }}" :active="request()->routeIs('presensi.guru')">
+                Presensi Guru &amp; Staf
+            </x-nav-sub-item>
+            <x-nav-sub-item href="{{ route('presensi.mapel') }}" :active="request()->routeIs('presensi.mapel*')">
+                Absensi &amp; Jurnal Mapel
+            </x-nav-sub-item>
+        </x-nav-group>
+        <x-nav-group title="RFID & Mesin Gerbang" :active="request()->routeIs('presensi.rfid') || request()->routeIs('presensi.gate')" :open="request()->routeIs('presensi.rfid') || request()->routeIs('presensi.gate')">
             <x-slot:icon>
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.141 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0" />
                 </svg>
             </x-slot:icon>
-            Terminal Gerbang
-        </x-nav-item>
+            <x-nav-sub-item href="{{ route('presensi.rfid') }}" :active="request()->routeIs('presensi.rfid')">
+                Presensi RFID Gerbang
+            </x-nav-sub-item>
+            <x-nav-sub-item href="{{ route('presensi.gate') }}" :active="request()->routeIs('presensi.gate')">
+                Terminal Gerbang
+            </x-nav-sub-item>
+        </x-nav-group>
+        <x-nav-group title="Jadwal & Otomatisasi" :active="request()->routeIs('presensi.otomatis') || request()->routeIs('presensi.jadwal') || request()->routeIs('presensi.notifikasi')" :open="request()->routeIs('presensi.otomatis') || request()->routeIs('presensi.jadwal') || request()->routeIs('presensi.notifikasi')">
+            <x-slot:icon>
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+            </x-slot:icon>
+            <x-nav-sub-item href="{{ route('presensi.jadwal') }}" :active="request()->routeIs('presensi.jadwal')">
+                Jadwal Presensi &amp; Jam
+            </x-nav-sub-item>
+            <x-nav-sub-item href="{{ route('presensi.otomatis') }}" :active="request()->routeIs('presensi.otomatis')">
+                Presensi Otomatis (Piket)
+            </x-nav-sub-item>
+            <x-nav-sub-item href="{{ route('presensi.notifikasi') }}" :active="request()->routeIs('presensi.notifikasi')">
+                Notifikasi Wali &amp; Pesan
+            </x-nav-sub-item>
+        </x-nav-group>
 
         <!-- Group 7: PENGATURAN -->
         <div class="px-2 pt-3 pb-1 overflow-hidden">
@@ -222,6 +267,14 @@
                 </svg>
             </x-slot:icon>
             Aplikasi Satelit
+        </x-nav-item>
+        <x-nav-item href="{{ route('pengaturan.rbac') }}" :active="request()->routeIs('pengaturan.rbac')" title="Role & Hak Akses">
+            <x-slot:icon>
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                </svg>
+            </x-slot:icon>
+            Role &amp; Hak Akses
         </x-nav-item>
         <x-nav-item href="{{ route('pengaturan.setting') }}" :active="request()->routeIs('pengaturan.setting')" title="Pengaturan Sistem">
             <x-slot:icon>

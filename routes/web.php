@@ -43,14 +43,24 @@ Route::prefix('civitas')->name('civitas.')->group(function () {
 Route::prefix('kesiswaan')->name('kesiswaan.')->group(function () {
     Route::get('/', [KesiswaanController::class, 'perizinan'])->name('index');
     Route::get('/perizinan', [KesiswaanController::class, 'perizinan'])->name('perizinan');
+    Route::get('/prestasi', [KesiswaanController::class, 'prestasi'])->name('prestasi');
     Route::get('/takzir', [KesiswaanController::class, 'takzir'])->name('takzir');
     Route::get('/asrama', [KesiswaanController::class, 'asrama'])->name('asrama');
 });
 
-// Modul Presensi & Kartu Pintar
+// Modul Presensi Terpadu, RFID Gerbang & Otomatisasi
 Route::prefix('presensi')->name('presensi.')->group(function () {
     Route::get('/', [PresensiController::class, 'index'])->name('index');
+    Route::get('/siswa', [PresensiController::class, 'siswa'])->name('siswa');
+    Route::get('/guru', [PresensiController::class, 'guru'])->name('guru');
+    Route::get('/mapel', [PresensiController::class, 'mapel'])->name('mapel');
+    Route::get('/mapel/{code}', [PresensiController::class, 'mapelShow'])->name('mapel.show');
+    Route::get('/mapel/{code}/pertemuan/{meeting}', [PresensiController::class, 'mapelMeeting'])->name('mapel.meeting');
+    Route::get('/rfid', [PresensiController::class, 'rfid'])->name('rfid');
     Route::get('/gate', [PresensiController::class, 'gate'])->name('gate');
+    Route::get('/otomatis', [PresensiController::class, 'otomatis'])->name('otomatis');
+    Route::get('/jadwal', [PresensiController::class, 'jadwal'])->name('jadwal');
+    Route::get('/notifikasi', [PresensiController::class, 'notifikasi'])->name('notifikasi');
 });
 
 // Modul Pengaturan & Master Sistem
@@ -58,6 +68,7 @@ Route::prefix('pengaturan')->name('pengaturan.')->group(function () {
     Route::get('/', [PengaturanController::class, 'setting'])->name('index');
     Route::get('/lembaga', [PengaturanController::class, 'lembaga'])->name('lembaga');
     Route::get('/satelit', [PengaturanController::class, 'satelit'])->name('satelit');
+    Route::get('/rbac', [PengaturanController::class, 'rbac'])->name('rbac');
     Route::get('/setting', [PengaturanController::class, 'setting'])->name('setting');
 });
 

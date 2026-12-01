@@ -122,4 +122,12 @@ class PengaturanController extends Controller
 
         return view('pengaturan.setting', compact('settings'));
     }
+
+    /**
+     * Display RBAC roles, permission matrix, and multi-app user assignments.
+     */
+    public function rbac(): View
+    {
+        return view('pengaturan.rbac');
+    }
 }
