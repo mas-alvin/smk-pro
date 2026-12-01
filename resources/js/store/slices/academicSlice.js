@@ -69,6 +69,66 @@ const initialState = {
             impact: 'Penutupan Rekap Kehadiran Mapel',
         },
     ],
+    achievementCategories: [
+        {
+            id: 'ACH-CAT-01',
+            name: 'Juara Lomba Kompetensi (LKS / Olimpiade)',
+            level: 'Provinsi / Nasional',
+            default_points: 50,
+            description: 'Peringkat 1-3 kompetisi resmi kejuruan maupun akademik tingkat provinsi atau nasional.',
+        },
+        {
+            id: 'ACH-CAT-02',
+            name: "Tahfidz & Sertifikasi Al-Qur'an",
+            level: 'Lembaga',
+            default_points: 40,
+            description: "Capaian tasmi' hafalan minimal 3-5 juz atau sertifikat kelulusan kitab.",
+        },
+        {
+            id: 'ACH-CAT-03',
+            name: 'Kehadiran Sempurna (100% Semester)',
+            level: 'Sekolah',
+            default_points: 30,
+            description: 'Siswa tanpa catatan terlambat maupun alpa sepanjang satu semester aktif.',
+        },
+        {
+            id: 'ACH-CAT-04',
+            name: 'Pengurus Inti OSIS / Proyek Inovasi',
+            level: 'Sekolah',
+            default_points: 25,
+            description: 'Kontribusi aktif sebagai pengurus inti organisasi atau karya produk kreatif.',
+        },
+    ],
+    violationCategories: [
+        {
+            id: 'VIO-CAT-01',
+            name: 'Terlambat Tap Gerbang (> 15 Menit)',
+            severity: 'Ringan',
+            default_points: 10,
+            default_sanction: 'Teguran lisan & piket kebersihan teras kelas',
+        },
+        {
+            id: 'VIO-CAT-02',
+            name: 'Alpa Mata Pelajaran / Meninggalkan KBM',
+            severity: 'Sedang',
+            default_points: 15,
+            default_sanction: 'Pembinaan guru piket & tugas rangkuman materi',
+        },
+        {
+            id: 'VIO-CAT-03',
+            name: 'Terlambat Kembali / Pelanggaran Tata Tertib',
+            severity: 'Sedang',
+            default_points: 25,
+            default_sanction: 'Pembinaan BK & surat pernyataan kedisiplinan',
+        },
+        {
+            id: 'VIO-CAT-04',
+            name: 'Membawa Barang Terlarang / Gawai Tanpa Izin',
+            severity: 'Berat',
+            default_points: 35,
+            default_sanction: 'Penyitaan sementara & pemanggilan orang tua / wali',
+        },
+    ],
     pointRecords: [
         {
             id: 'PNT-001',
@@ -76,9 +136,12 @@ const initialState = {
             class_name: 'XII RPL 1',
             campus: 'Putra',
             kind: 'PRESTASI',
+            category_name: 'Juara Lomba Kompetensi (LKS / Olimpiade)',
             title: 'Juara 1 LKS SMK Provinsi Jatim (Web Technologies)',
             points: 50,
             handler: 'Ahmad Fauzi, S.Kom',
+            sanction: '-',
+            status: 'Terverifikasi',
             date: '01 Des 2026',
         },
         {
@@ -87,9 +150,12 @@ const initialState = {
             class_name: 'XI TB 1',
             campus: 'Putri',
             kind: 'PRESTASI',
-            title: "Tasmi' Hafalan Al-Qur'an 5 Juz (Asrama Putri)",
+            category_name: "Tahfidz & Sertifikasi Al-Qur'an",
+            title: "Tasmi' Hafalan Al-Qur'an 5 Juz",
             points: 40,
             handler: 'Ustadzah Aminah',
+            sanction: '-',
+            status: 'Terverifikasi',
             date: '29 Nov 2026',
         },
         {
@@ -98,9 +164,12 @@ const initialState = {
             class_name: 'X RPL 1',
             campus: 'Putra',
             kind: 'PELANGGARAN',
-            title: 'Terlambat Kembali Jam Malam Kos (22:15 WIB)',
+            category_name: 'Terlambat Kembali / Pelanggaran Tata Tertib',
+            title: 'Terlambat masuk halaqah pagi & melanggar tata tertib seragam',
             points: 25,
             handler: 'Ust. Fikri Hasan (BK)',
+            sanction: 'Pembinaan BK & surat pernyataan kedisiplinan',
+            status: 'Dalam Pembinaan',
             date: '28 Nov 2026',
         },
         {
@@ -109,9 +178,12 @@ const initialState = {
             class_name: 'XI TKJ 1',
             campus: 'Putra',
             kind: 'PELANGGARAN',
+            category_name: 'Terlambat Tap Gerbang (> 15 Menit)',
             title: 'Terlambat Tap Gerbang Pagi > 15 Menit (Tanpa Piket)',
             points: 10,
             handler: 'Petugas Piket Pagi',
+            sanction: 'Piket kebersihan area perpustakaan',
+            status: 'Selesai Dibina',
             date: '27 Nov 2026',
         },
         {
@@ -120,9 +192,12 @@ const initialState = {
             class_name: 'XII RPL 1',
             campus: 'Putra',
             kind: 'PRESTASI',
+            category_name: 'Kehadiran Sempurna (100% Semester)',
             title: 'Siswa Teladan Kehadiran Penuh 1 Semester (100%)',
             points: 30,
             handler: 'Wali Kelas XII RPL 1',
+            sanction: '-',
+            status: 'Terverifikasi',
             date: '25 Nov 2026',
         },
         {
@@ -131,9 +206,12 @@ const initialState = {
             class_name: 'XII TKJ 2',
             campus: 'Putra',
             kind: 'PELANGGARAN',
+            category_name: 'Alpa Mata Pelajaran / Meninggalkan KBM',
             title: 'Tidak Hadir Pelajaran (Alpa Mapel Produktif 2 Sesi)',
             points: 15,
             handler: 'Budi Santoso, S.T',
+            sanction: 'Tugas rangkuman & pembinaan wali kelas',
+            status: 'Dalam Pembinaan',
             date: '24 Nov 2026',
         },
     ],
@@ -152,8 +230,43 @@ const academicSlice = createSlice({
         addPointRecord(state, action) {
             state.pointRecords.unshift(action.payload);
         },
+        removePointRecord(state, action) {
+            state.pointRecords = state.pointRecords.filter((item) => item.id !== action.payload);
+        },
+        toggleViolationStatus(state, action) {
+            state.pointRecords = state.pointRecords.map((item) =>
+                item.id === action.payload
+                    ? {
+                        ...item,
+                        status: item.status === 'Selesai Dibina' ? 'Dalam Pembinaan' : 'Selesai Dibina',
+                    }
+                    : item,
+            );
+        },
+        addAchievementCategory(state, action) {
+            state.achievementCategories.unshift(action.payload);
+        },
+        removeAchievementCategory(state, action) {
+            state.achievementCategories = state.achievementCategories.filter((c) => c.id !== action.payload);
+        },
+        addViolationCategory(state, action) {
+            state.violationCategories.unshift(action.payload);
+        },
+        removeViolationCategory(state, action) {
+            state.violationCategories = state.violationCategories.filter((c) => c.id !== action.payload);
+        },
     },
 });
 
-export const { addCalendarEvent, removeCalendarEvent, addPointRecord } = academicSlice.actions;
+export const {
+    addCalendarEvent,
+    removeCalendarEvent,
+    addPointRecord,
+    removePointRecord,
+    toggleViolationStatus,
+    addAchievementCategory,
+    removeAchievementCategory,
+    addViolationCategory,
+    removeViolationCategory,
+} = academicSlice.actions;
 export default academicSlice.reducer;

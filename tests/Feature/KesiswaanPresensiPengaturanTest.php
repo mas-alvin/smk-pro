@@ -21,6 +21,10 @@ class KesiswaanPresensiPengaturanTest extends TestCase
                 ->where('permissions.0.student_name', 'Randi Pangalila Putra')
             );
 
+        $perizinanJsx = file_get_contents(resource_path('js/pages/Kesiswaan/Perizinan.jsx'));
+        $this->assertNotFalse($perizinanJsx);
+        $this->assertStringContainsString('+ Tambah Perizinan', $perizinanJsx);
+
         $this->get('/kesiswaan/takzir')
             ->assertStatus(200)
             ->assertInertia(fn (Assert $page): Assert => $page

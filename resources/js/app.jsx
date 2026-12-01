@@ -22,14 +22,14 @@ createInertiaApp({
             <Provider store={store}>
                 <App {...props} />
                 <ToastContainer
-                    position="bottom-right"
+                    position="top-right"
                     autoClose={2800}
                     hideProgressBar={false}
                     newestOnTop
                     closeOnClick
                     pauseOnHover
-                    theme="dark"
-                    toastClassName="!text-xs !font-medium !rounded-sm !shadow-lg"
+                    theme="colored"
+                    toastClassName="!text-xs !font-medium !rounded-sm !shadow-md"
                 />
             </Provider>,
         );

@@ -159,14 +159,50 @@ class CivitasController extends Controller
     }
 
     /**
-     * Display Detail Siswa.
+     * Display Detail Siswa 360° (Biodata, Foto, Presensi, Prestasi, & RFID).
      */
     public function siswaShow(string $id): Response
     {
         $students = $this->getStudentsData();
-        $student = collect($students)->firstWhere('id', $id) ?? $students[0];
+        $base = collect($students)->firstWhere('id', $id) ?? $students[0];
 
-        return Inertia::render('Civitas/Siswa/Show', compact('student'));
+        $student = array_merge($base, [
+            'birth_place' => 'Pamekasan, Jawa Timur',
+            'birth_date' => '14 Agustus 2009',
+            'religion' => 'Islam',
+            'address' => 'Jl. Raya Pegantenan Km. 6, Kec. Pegantenan, Kab. Pamekasan',
+            'phone' => '0852-3344-5566',
+            'entry_year' => '2024 / 2025',
+            'homeroom_teacher' => 'Ahmad Fauzi, S.Kom., M.T.',
+            'major' => str_contains((string) $base['rombel'], 'TKJ')
+                ? 'Teknik Komputer & Jaringan (TKJ)'
+                : (str_contains((string) $base['rombel'], 'TB') ? 'Tata Busana (TB)' : 'Rekayasa Perangkat Lunak (RPL)'),
+            'guardian_name' => 'H. Abdul Karim',
+            'guardian_relation' => 'Ayah Kandung',
+            'guardian_phone' => '0812-3456-7890',
+            'guardian_job' => 'Wiraswasta',
+            'attendance_rate' => '98.4%',
+            'present_days' => 118,
+            'late_days' => 2,
+            'absent_days' => 0,
+            'achievement_points' => 65,
+            'violation_points' => 5,
+        ]);
+
+        $attendanceHistory = [
+            ['date' => '01 Des 2026', 'tap_in' => '06:34:12', 'tap_out' => '15:12:04', 'terminal' => 'Gate Utama Putra #01', 'status' => 'Hadir Tepat Waktu'],
+            ['date' => '30 Nov 2026', 'tap_in' => '06:39:40', 'tap_out' => '15:15:21', 'terminal' => 'Gate Utama Putra #01', 'status' => 'Hadir Tepat Waktu'],
+            ['date' => '29 Nov 2026', 'tap_in' => '07:08:11', 'tap_out' => '15:10:09', 'terminal' => 'Gate Utama Putra #02', 'status' => 'Terlambat 8 Menit'],
+            ['date' => '28 Nov 2026', 'tap_in' => '06:31:55', 'tap_out' => '15:09:44', 'terminal' => 'Gate Utama Putra #01', 'status' => 'Hadir Tepat Waktu'],
+        ];
+
+        $pointLogs = [
+            ['date' => '25 Nov 2026', 'type' => 'PRESTASI', 'category' => 'Kehadiran Sempurna', 'description' => 'Kehadiran penuh tanpa alpa bulan November', 'points' => '+30 Poin'],
+            ['date' => '10 Nov 2026', 'type' => 'PRESTASI', 'category' => 'Lomba LKS', 'description' => 'Finalis LKS Tingkat Kabupaten Bidang Web Design', 'points' => '+35 Poin'],
+            ['date' => '29 Nov 2026', 'type' => 'PELANGGARAN', 'category' => 'Keterlambatan', 'description' => 'Terlambat apel pagi 8 menit', 'points' => '-5 Poin'],
+        ];
+
+        return Inertia::render('Civitas/Siswa/Show', compact('student', 'attendanceHistory', 'pointLogs'));
     }
 
     /**

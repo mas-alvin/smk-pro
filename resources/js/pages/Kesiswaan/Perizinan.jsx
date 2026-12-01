@@ -1,34 +1,118 @@
 import React, { useMemo, useState } from 'react';
-import { Briefcase, CheckCircle2, Clock, FileText } from 'lucide-react';
+import { Briefcase, CheckCircle2, Clock, Eye, FileText, Plus } from 'lucide-react';
 import { toast } from 'react-toastify';
 import AppLayout from '../../layouts/AppLayout';
 import PageHeader from '../../components/common/PageHeader';
 import StatCard from '../../components/common/StatCard';
 import DataTable from '../../components/tables/DataTable';
 import Modal from '../../components/common/Modal';
+import { Badge, Button, Checkbox, Combobox, Input, Select, Textarea } from '../../components/ui';
 
-export default function KesiswaanPerizinan({ stats = {}, permissions = [] }) {
+const STUDENT_OPTIONS = [
+    { value: 'Randi Pangalila Putra', label: 'Randi Pangalila Putra', description: 'XII RPL 1 • Putra' },
+    { value: 'Salsa Bila Ramadhani', label: 'Salsa Bila Ramadhani', description: 'XI TKJ 2 • Putri' },
+    { value: 'Muhammad Zaky Al-Faruq', label: 'Muhammad Zaky Al-Faruq', description: 'XII RPL 1 • Putra' },
+    { value: 'Aisyah Putri Azzahra', label: 'Aisyah Putri Azzahra', description: 'X TB 1 • Putri' },
+    { value: 'Faris Dimas Hidayatullah', label: 'Faris Dimas Hidayatullah', description: 'XI TKJ 1 • Putra' },
+];
+
+export default function KesiswaanPerizinan({ stats = {}, permissions: initialPermissions = [] }) {
+    const [permissions, setPermissions] = useState(initialPermissions);
     const [statusFilter, setStatusFilter] = useState('all');
     const [selectedItem, setSelectedItem] = useState(null);
+    const [showAddModal, setShowAddModal] = useState(false);
+
+    const [form, setForm] = useState({
+        student_name: 'Randi Pangalila Putra',
+        class: 'XII RPL 1',
+        type_label: 'Izin Sakit',
+        start_date: '02 Des 2026',
+        end_date: '03 Des 2026',
+        reason: '',
+        free_gate: true,
+    });
 
     const filteredData = useMemo(
         () => permissions.filter((p) => statusFilter === 'all' || p.status === statusFilter),
         [permissions, statusFilter],
     );
 
+    const approvedCount = permissions.filter((p) => p.status === 'APPROVED').length;
+    const pendingCount = permissions.filter((p) => p.status === 'SUBMITTED').length;
+
+    const handleCreatePermission = (e) => {
+        e.preventDefault();
+        if (!form.student_name.trim() || !form.reason.trim()) {
+            toast.error('Nama siswa dan alasan izin wajib diisi.');
+            return;
+        }
+        const campus = form.class.includes('TB') || form.student_name.includes('Salsa') || form.student_name.includes('Aisyah') ? 'Putri' : 'Putra';
+        const newEntry = {
+            id: `IZN-${Date.now().toString().slice(-4)}`,
+            student_name: form.student_name.trim(),
+            class: form.class,
+            campus,
+            type_label: form.type_label,
+            start_date: form.start_date,
+            end_date: form.end_date,
+            reason: form.reason.trim(),
+            attendance_impact: form.free_gate ? 'Bebas Alpa RFID & Sinkron Mapel' : 'Wajib Lapor Wali Kelas',
+            status: 'SUBMITTED',
+        };
+        setPermissions((prev) => [newEntry, ...prev]);
+        toast.success(`Pengajuan izin untuk ${form.student_name} berhasil ditambahkan.`);
+        setShowAddModal(false);
+        setForm((p) => ({ ...p, reason: '' }));
+    };
+
+    const handleDecision = (status) => {
+        if (!selectedItem) return;
+        setPermissions((prev) =>
+            prev.map((item) => (item.id === selectedItem.id ? { ...item, status } : item)),
+        );
+        if (status === 'APPROVED') {
+            toast.success(`Izin ${selectedItem.student_name} disetujui dan disinkronkan ke RFID.`);
+        } else {
+            toast.error(`Pengajuan izin ${selectedItem.student_name} ditolak.`);
+        }
+        setSelectedItem(null);
+    };
+
     const columns = useMemo(
         () => [
             { header: 'Kode Izin', accessorKey: 'id', cell: ({ getValue }) => <span className="font-mono font-semibold text-slate-700">{getValue()}</span> },
-            { header: 'Siswa & Kelas', accessorKey: 'student_name', cell: ({ row }) => <div><div className="font-semibold text-slate-900">{row.original.student_name}</div><div className="text-[11px] text-slate-400">{row.original.class} &bull; {row.original.campus}</div></div> },
-            { header: 'Jenis & Waktu', accessorKey: 'type_label', cell: ({ row }) => <div><div className="font-medium text-slate-800">{row.original.type_label}</div><div className="text-[11px] text-slate-400">{row.original.start_date} &ndash; {row.original.end_date}</div></div> },
+            {
+                header: 'Siswa & Kelas',
+                accessorKey: 'student_name',
+                cell: ({ row }) => (
+                    <div>
+                        <div className="font-semibold text-slate-900">{row.original.student_name}</div>
+                        <div className="text-[11px] text-slate-400">
+                            {row.original.class} &bull; {row.original.campus}
+                        </div>
+                    </div>
+                ),
+            },
+            {
+                header: 'Jenis & Waktu',
+                accessorKey: 'type_label',
+                cell: ({ row }) => (
+                    <div>
+                        <div className="font-medium text-slate-800">{row.original.type_label}</div>
+                        <div className="text-[11px] text-slate-400">
+                            {row.original.start_date} &ndash; {row.original.end_date}
+                        </div>
+                    </div>
+                ),
+            },
             { header: 'Dampak Presensi', accessorKey: 'attendance_impact', cell: ({ getValue }) => <span className="text-[11px] font-medium text-emerald-700">{getValue()}</span> },
             {
                 header: 'Status',
                 accessorKey: 'status',
                 cell: ({ getValue }) => (
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-semibold border ${getValue() === 'APPROVED' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : getValue() === 'REJECTED' ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-amber-50 text-amber-800 border-amber-200'}`}>
-                        {getValue()}
-                    </span>
+                    <Badge tone={getValue() === 'APPROVED' ? 'emerald' : getValue() === 'REJECTED' ? 'rose' : 'amber'} dot>
+                        {getValue() === 'APPROVED' ? 'Disetujui' : getValue() === 'REJECTED' ? 'Ditolak' : 'Menunggu'}
+                    </Badge>
                 ),
             },
             {
@@ -37,9 +121,9 @@ export default function KesiswaanPerizinan({ stats = {}, permissions = [] }) {
                 meta: { align: 'right' },
                 enableSorting: false,
                 cell: ({ row }) => (
-                    <button type="button" onClick={() => setSelectedItem(row.original)} className="text-emerald-700 hover:text-emerald-900 font-semibold text-xs cursor-pointer">
-                        Detail →
-                    </button>
+                    <Button variant="ghost" size="xs" leftIcon={Eye} onClick={() => setSelectedItem(row.original)}>
+                        Detail
+                    </Button>
                 ),
             },
         ],
@@ -47,44 +131,155 @@ export default function KesiswaanPerizinan({ stats = {}, permissions = [] }) {
     );
 
     return (
-        <AppLayout title="E-Perizinan" breadcrumb={[{ label: 'Beranda', href: '/admin/dashboard' }, { label: 'E-Perizinan' }]}>
-            <PageHeader variant="list" title="E-Perizinan & Tugas Luar" description="Pengajuan sakit, izin keluarga, tugas luar, serta bebas tap jam malam kos yang otomatis tersinkron ke absensi mapel." />
+        <AppLayout
+            title="E-Perizinan"
+            breadcrumb={[
+                { label: 'Beranda', href: '/admin/dashboard' },
+                { label: 'Kesiswaan & Disiplin' },
+                { label: 'E-Perizinan' },
+            ]}
+        >
+            <PageHeader
+                variant="list"
+                icon={FileText}
+                title="E-Perizinan & Tugas Luar"
+                description="Pengajuan sakit, izin keluarga, tugas luar, serta dispensasi tap gerbang yang otomatis tersinkron ke absensi mapel."
+            />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <StatCard title="TOTAL PENGAJUAN" value={stats.total_requests ?? 28} unit="Izin" subtitle="Semester berjalan" color="blue" icon={FileText} />
-                <StatCard title="DISETUJUI" value={stats.approved ?? 21} unit="Izin" subtitle="Bebas Alpa RFID & Mapel" color="emerald" icon={CheckCircle2} />
-                <StatCard title="MENUNGGU APPROVAL" value={stats.pending ?? 5} unit="Pengajuan" subtitle="Perlu verifikasi wali/asrama" color="orange" icon={Clock} />
+                <StatCard title="TOTAL PENGAJUAN" value={permissions.length || stats.total_requests || 28} unit="Izin" subtitle="Semester berjalan" color="blue" icon={FileText} />
+                <StatCard title="DISETUJUI" value={approvedCount || stats.approved || 21} unit="Izin" subtitle="Bebas Alpa RFID & Mapel" color="emerald" icon={CheckCircle2} />
+                <StatCard title="MENUNGGU APPROVAL" value={pendingCount || stats.pending || 5} unit="Pengajuan" subtitle="Perlu verifikasi wali/kesiswaan" color="orange" icon={Clock} />
                 <StatCard title="TUGAS LUAR AKTIF" value={stats.duty_outside ?? 8} unit="Siswa" subtitle="Lomba & Piket Lapangan" color="purple" icon={Briefcase} />
             </div>
 
             <DataTable
                 title="Daftar Pengajuan Izin & Tugas Luar"
-                subtitle="Terhubung langsung dengan validasi gerbang RFID & Bebas Tap Jam Malam Kos."
+                subtitle="Tambahkan pengajuan izin baru atau verifikasi izin yang masuk agar tersinkron ke gerbang RFID."
+                countLabel="Pengajuan"
                 searchPlaceholder="Cari nama siswa, kode izin, alasan..."
                 data={filteredData}
                 columns={columns}
                 exportFilename="perizinan-siswa.csv"
                 filters={(
-                    <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="bg-slate-50 border border-slate-200 rounded-sm px-2.5 py-1.5 text-xs font-medium cursor-pointer">
-                        <option value="all">Semua Status</option>
-                        <option value="APPROVED">Disetujui</option>
-                        <option value="SUBMITTED">Menunggu</option>
-                        <option value="REJECTED">Ditolak</option>
-                    </select>
+                    <Select
+                        inlinePrefix="Status:"
+                        size="sm"
+                        value={statusFilter}
+                        onChange={(e) => setStatusFilter(e.target.value)}
+                        options={[
+                            { value: 'all', label: 'Semua Status' },
+                            { value: 'APPROVED', label: 'Disetujui' },
+                            { value: 'SUBMITTED', label: 'Menunggu' },
+                            { value: 'REJECTED', label: 'Ditolak' },
+                        ]}
+                    />
+                )}
+                actions={(
+                    <Button variant="primary" size="sm" leftIcon={Plus} onClick={() => setShowAddModal(true)}>
+                        + Tambah Perizinan
+                    </Button>
                 )}
                 onResetFilters={() => setStatusFilter('all')}
             />
 
-            <Modal open={Boolean(selectedItem)} onClose={() => setSelectedItem(null)} title="Detail & Persetujuan Izin" subtitle={selectedItem ? `${selectedItem.student_name} (${selectedItem.class})` : ''}>
-                <div className="space-y-3">
-                    <p className="text-slate-600">{selectedItem?.reason}</p>
-                    <label className="flex items-center gap-2 p-2.5 rounded border border-slate-200 bg-slate-50">
-                        <input type="checkbox" defaultChecked className="rounded text-emerald-600" />
-                        <span>Bebas Tap Jam Malam Kos &amp; Asrama selama masa izin</span>
-                    </label>
+            {/* Modal Tambah Perizinan Baru */}
+            <Modal
+                open={showAddModal}
+                onClose={() => setShowAddModal(false)}
+                title="Tambah Pengajuan Perizinan Siswa"
+                subtitle="Catat izin sakit, urusan keluarga, atau tugas luar agar otomatis terbaca pada absensi mapel & gate."
+                maxWidth="max-w-lg"
+            >
+                <form onSubmit={handleCreatePermission} className="space-y-3.5">
+                    <Combobox
+                        label="Pilih Siswa"
+                        required
+                        options={STUDENT_OPTIONS}
+                        value={form.student_name}
+                        onChange={(val) => setForm((p) => ({ ...p, student_name: val }))}
+                        placeholder="Cari nama siswa..."
+                    />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <Select
+                            label="Kelas / Rombel"
+                            value={form.class}
+                            onChange={(e) => setForm((p) => ({ ...p, class: e.target.value }))}
+                            options={[
+                                { value: 'X RPL 1', label: 'X RPL 1' },
+                                { value: 'XI RPL 1', label: 'XI RPL 1' },
+                                { value: 'XII RPL 1', label: 'XII RPL 1' },
+                                { value: 'XI TKJ 2', label: 'XI TKJ 2' },
+                                { value: 'X TB 1', label: 'X TB 1' },
+                            ]}
+                        />
+                        <Select
+                            label="Jenis Perizinan"
+                            value={form.type_label}
+                            onChange={(e) => setForm((p) => ({ ...p, type_label: e.target.value }))}
+                            options={[
+                                { value: 'Izin Sakit', label: 'Izin Sakit (Surat Dokter/Wali)' },
+                                { value: 'Izin Keluarga', label: 'Izin Kepentingan Keluarga' },
+                                { value: 'Tugas Luar / Lomba', label: 'Tugas Luar / Delegasi Lomba' },
+                                { value: 'Dispensasi Sekolah', label: 'Dispensasi Kegiatan Sekolah' },
+                            ]}
+                        />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                        <Input label="Tanggal Mulai" value={form.start_date} onChange={(e) => setForm((p) => ({ ...p, start_date: e.target.value }))} />
+                        <Input label="Tanggal Selesai" value={form.end_date} onChange={(e) => setForm((p) => ({ ...p, end_date: e.target.value }))} />
+                    </div>
+                    <Textarea
+                        label="Alasan / Keterangan Izin"
+                        required
+                        value={form.reason}
+                        onChange={(e) => setForm((p) => ({ ...p, reason: e.target.value }))}
+                        placeholder="Contoh: Sakit demam dengan surat keterangan istirahat 2 hari..."
+                    />
+                    <div className="p-2.5 rounded-sm bg-slate-50 border border-slate-200">
+                        <Checkbox
+                            label="Bebas Alpa Tap Gerbang & Sinkron Otomatis ke Absensi Mapel"
+                            checked={form.free_gate}
+                            onChange={(e) => setForm((p) => ({ ...p, free_gate: e.target.checked }))}
+                        />
+                    </div>
                     <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">
-                        <button type="button" onClick={() => { setSelectedItem(null); toast.error('Pengajuan izin ditolak.'); }} className="px-3 py-1.5 bg-rose-600 text-white rounded-sm font-semibold cursor-pointer">Tolak</button>
-                        <button type="button" onClick={() => { setSelectedItem(null); toast.success('Pengajuan izin disetujui dan disinkronkan ke RFID.'); }} className="px-3.5 py-1.5 bg-emerald-600 text-white rounded-sm font-semibold cursor-pointer">Setujui Izin</button>
+                        <Button variant="secondary" size="sm" onClick={() => setShowAddModal(false)}>
+                            Batal
+                        </Button>
+                        <Button type="submit" variant="primary" size="sm">
+                            Simpan Pengajuan Izin
+                        </Button>
+                    </div>
+                </form>
+            </Modal>
+
+            {/* Modal Detail & Persetujuan Izin */}
+            <Modal
+                open={Boolean(selectedItem)}
+                onClose={() => setSelectedItem(null)}
+                title="Detail & Persetujuan Izin"
+                subtitle={selectedItem ? `${selectedItem.student_name} (${selectedItem.class})` : ''}
+            >
+                <div className="space-y-3.5">
+                    <div className="p-3 rounded-sm bg-slate-50 border border-slate-200 space-y-1 text-xs">
+                        <p className="font-semibold text-slate-800">{selectedItem?.type_label}</p>
+                        <p className="text-slate-600">{selectedItem?.reason}</p>
+                        <p className="text-[11px] font-mono text-slate-400">
+                            {selectedItem?.start_date} &ndash; {selectedItem?.end_date}
+                        </p>
+                    </div>
+                    <Checkbox
+                        label="Sinkronkan ke Bebas Tap Gerbang & Absensi Mapel selama masa izin"
+                        defaultChecked
+                    />
+                    <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">
+                        <Button variant="danger" size="sm" onClick={() => handleDecision('REJECTED')}>
+                            Tolak
+                        </Button>
+                        <Button variant="primary" size="sm" onClick={() => handleDecision('APPROVED')}>
+                            Setujui Izin
+                        </Button>
                     </div>
                 </div>
             </Modal>

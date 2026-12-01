@@ -22,6 +22,7 @@ import {
     ScanLine,
     Search,
     Settings,
+    ShieldAlert,
     Trophy,
     UserCheck,
     Users,
@@ -185,7 +186,6 @@ function SidebarContent({ mobile = false }) {
         isPath('/presensi/jadwal') ||
         isPath('/presensi/otomatis') ||
         isPath('/presensi/notifikasi');
-    const isDisiplinActive = isPath('/kesiswaan/prestasi') || isPath('/kesiswaan/takzir');
     const isLembagaActive = isPath('/pengaturan/lembaga') || isPath('/pengaturan/satelit');
     const isSistemActive =
         isPath('/pengaturan/rbac') || isPath('/pengaturan/setting') || isExact('/pengaturan') || isExact('/setting');
@@ -199,7 +199,7 @@ function SidebarContent({ mobile = false }) {
                     onClick={closeMobile}
                     className="desktop-sidebar-brand-link flex items-center gap-2.5 group overflow-hidden"
                 >
-                    <div className="w-8 h-8 rounded-full bg-white/15 ring-1 ring-white/25 p-1 flex items-center justify-center shrink-0">
+                    <div className="w-11 h-11 p-1 flex items-center justify-center shrink-0">
                         <img
                             src="/images/logo-almujtama.png"
                             alt={`Logo ${institution.name || "E-Al-Mujtama'"}`}
@@ -208,7 +208,7 @@ function SidebarContent({ mobile = false }) {
                     </div>
                     <div className="desktop-sidebar-hide-collapsed overflow-hidden whitespace-nowrap max-w-[165px]">
                         <h1 className="font-bold text-white text-[13px] tracking-tight truncate flex items-center gap-1">
-                            {institution.name || "E-Al-Mujtama'"} <span className="text-lime-300 font-semibold text-xs">Pro</span>
+                            {institution.name || "E-Al-Mujtama'"} <span className="text-white font-semibold text-xs">Pro</span>
                         </h1>
                         <p className="text-[9px] font-semibold tracking-wider text-emerald-100/90 uppercase truncate">
                             {institution.subtitle || 'Sistem Akademik & Kurikulum'}
@@ -380,23 +380,26 @@ function SidebarContent({ mobile = false }) {
                     onClick={closeMobile}
                 />
                 <SidebarNavGroup
-                    title="Prestasi & Disiplin"
+                    title="Manajemen Prestasi"
                     icon={Trophy}
-                    active={isDisiplinActive}
-                    defaultOpen={isDisiplinActive}
+                    active={isPath('/kesiswaan/prestasi')}
+                    defaultOpen={isPath('/kesiswaan/prestasi')}
                 >
-                    <SidebarSubItem href="/kesiswaan/prestasi" active={isPath('/kesiswaan/prestasi')} onClick={closeMobile}>
-                        Prestasi &amp; Poin
+                    <SidebarSubItem href="/kesiswaan/prestasi" active={isExact('/kesiswaan/prestasi')} onClick={closeMobile}>
+                        Riwayat Prestasi
                     </SidebarSubItem>
-                    <SidebarSubItem href="/kesiswaan/takzir" active={isPath('/kesiswaan/takzir')} onClick={closeMobile}>
-                        {terms.discipline_menu || 'Pelanggaran & Disiplin'}
+                    <SidebarSubItem href="/kesiswaan/prestasi/kategori" active={isPath('/kesiswaan/prestasi/kategori')} onClick={closeMobile}>
+                        Kategori Prestasi
+                    </SidebarSubItem>
+                    <SidebarSubItem href="/kesiswaan/prestasi/peringkat" active={isPath('/kesiswaan/prestasi/peringkat')} onClick={closeMobile}>
+                        Peringkat Poin Siswa
                     </SidebarSubItem>
                 </SidebarNavGroup>
                 <SidebarNavItem
-                    href="/kesiswaan/asrama"
-                    active={isPath('/kesiswaan/asrama')}
-                    title={terms.dorm_section || 'Asrama'}
-                    icon={Home}
+                    href="/kesiswaan/pelanggaran"
+                    active={isPath('/kesiswaan/pelanggaran') || isPath('/kesiswaan/takzir')}
+                    title="Manajemen Pelanggaran"
+                    icon={ShieldAlert}
                     onClick={closeMobile}
                 />
 

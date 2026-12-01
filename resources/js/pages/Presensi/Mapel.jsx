@@ -1,70 +1,125 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from '@inertiajs/react';
-import { BarChart3, BookOpen, CheckCircle2, Plus, Users } from 'lucide-react';
+import { ArrowRight, BarChart3, BookOpen, CheckCircle2, Clock, Radio, Users } from 'lucide-react';
 import AppLayout from '../../layouts/AppLayout';
 import PageHeader from '../../components/common/PageHeader';
 import StatCard from '../../components/common/StatCard';
 import DataTable from '../../components/tables/DataTable';
+import { Badge, Button, Select } from '../../components/ui';
 
 const SUBJECT_ROWS = [
-    { no: 1, code: 'MKB-RPL-01', name: 'Pemrograman Web & Mobile', category: 'Kejuruan RPL • 6 JP', className: 'XII RPL 1', campus: 'Putra', teacher: 'Ahmad Fauzi, S.Kom', rtm: 16, realized: 12, pct: 75, students: 32 },
-    { no: 2, code: 'MKB-RPL-02', name: 'Basis Data & SQL', category: 'Kejuruan RPL • 4 JP', className: 'XI RPL 1', campus: 'Putra', teacher: 'Siti Aminah, M.Kom', rtm: 16, realized: 11, pct: 68.8, students: 30 },
-    { no: 3, code: 'MKB-TKJ-01', name: 'Administrasi Sistem Jaringan', category: 'Kejuruan TKJ • 6 JP', className: 'XI TKJ 2', campus: 'Putra', teacher: 'Budi Santoso, S.T', rtm: 16, realized: 12, pct: 75, students: 28 },
-    { no: 4, code: 'MKB-TB-01', name: 'Pembuatan Busana Industri', category: 'Tata Busana Putri • 6 JP', className: 'XI TB 1', campus: 'Putri', teacher: 'Nur Lailatul, S.Pd', rtm: 16, realized: 11, pct: 68.8, students: 25 },
-    { no: 5, code: 'UMUM-01', name: 'Matematika Terapan', category: 'Muatan Nasional • 4 JP', className: 'X TKJ 1', campus: 'Putra', teacher: 'Agus Priyono, M.Si', rtm: 16, realized: 12, pct: 75, students: 30 },
+    { no: 1, code: 'MKB-RPL-01', name: 'Pemrograman Web & Mobile', major: 'RPL', category: 'Kejuruan RPL • 6 JP', className: 'XII RPL 1', campus: 'Putra', teacher: 'Ahmad Fauzi, S.Kom', teacherTap: 'Tap 06:38 WIB', rtm: 16, realized: 12, pct: 75, students: 32 },
+    { no: 2, code: 'MKB-RPL-02', name: 'Basis Data & SQL', major: 'RPL', category: 'Kejuruan RPL • 4 JP', className: 'XI RPL 1', campus: 'Putra', teacher: 'Siti Aminah, M.Kom', teacherTap: 'Tap 06:44 WIB', rtm: 16, realized: 11, pct: 68.8, students: 30 },
+    { no: 3, code: 'MKB-TKJ-01', name: 'Administrasi Sistem Jaringan', major: 'TKJ', category: 'Kejuruan TKJ • 6 JP', className: 'XI TKJ 2', campus: 'Putra', teacher: 'Budi Santoso, S.T', teacherTap: 'Tap 06:41 WIB', rtm: 16, realized: 12, pct: 75, students: 28 },
+    { no: 4, code: 'MKB-TB-01', name: 'Pembuatan Busana Industri', major: 'TB', category: 'Tata Busana Putri • 6 JP', className: 'XI TB 1', campus: 'Putri', teacher: 'Nur Lailatul, S.Pd', teacherTap: 'Tap 06:40 WIB', rtm: 16, realized: 11, pct: 68.8, students: 25 },
+    { no: 5, code: 'UMUM-01', name: 'Matematika Terapan', major: 'Umum', category: 'Muatan Nasional • 4 JP', className: 'X TKJ 1', campus: 'Putra', teacher: 'Agus Priyono, M.Si', teacherTap: 'Tap 06:50 WIB', rtm: 16, realized: 12, pct: 75, students: 30 },
 ];
 
 export default function PresensiMapel() {
     const [campusFilter, setCampusFilter] = useState('all');
+    const [majorFilter, setMajorFilter] = useState('all');
 
     const filteredData = useMemo(
-        () => SUBJECT_ROWS.filter((s) => campusFilter === 'all' || s.campus === campusFilter),
-        [campusFilter],
+        () =>
+            SUBJECT_ROWS.filter((s) => {
+                if (campusFilter !== 'all' && s.campus !== campusFilter) return false;
+                if (majorFilter !== 'all' && s.major !== majorFilter) return false;
+                return true;
+            }),
+        [campusFilter, majorFilter],
     );
 
     const columns = useMemo(
         () => [
-            { header: 'No', accessorKey: 'no', cell: ({ getValue }) => <span className="font-mono text-slate-400">{getValue()}</span> },
             {
                 header: 'Mata Pelajaran',
                 accessorKey: 'name',
                 cell: ({ row }) => (
                     <div>
-                        <Link href={`/presensi/mapel/${row.original.code}`} className="font-bold text-blue-600 hover:text-blue-800 hover:underline">
-                            {row.original.code} &mdash; {row.original.name}
-                        </Link>
-                        <p className="text-[11px] text-slate-400">{row.original.category}</p>
+                        <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-sm bg-slate-100 text-slate-700 border border-slate-200">
+                                {row.original.code}
+                            </span>
+                            <Link
+                                href={`/presensi/mapel/${row.original.code}`}
+                                className="font-bold text-slate-900 hover:text-emerald-700 transition-colors"
+                            >
+                                {row.original.name}
+                            </Link>
+                        </div>
+                        <p className="text-[11px] text-slate-500 mt-0.5">{row.original.category}</p>
                     </div>
                 ),
             },
-            { header: 'Kelas', accessorKey: 'className', cell: ({ getValue }) => <span className="font-semibold text-slate-800">{getValue()}</span> },
-            { header: 'Guru Pengampu', accessorKey: 'teacher' },
-            { header: 'RTM', accessorKey: 'rtm', cell: ({ getValue }) => <span className="px-2 py-0.5 rounded bg-cyan-50 text-cyan-700 font-mono font-bold text-[11px]">{getValue()}</span> },
             {
-                header: 'Realisasi',
+                header: 'Kelas / Rombel',
+                accessorKey: 'className',
+                cell: ({ row }) => (
+                    <div>
+                        <Badge tone="emerald" className="rounded-sm">{row.original.className}</Badge>
+                        <p className="text-[10px] text-slate-400 mt-1">Kampus {row.original.campus}</p>
+                    </div>
+                ),
+            },
+            {
+                header: 'Guru & Status Tap',
+                accessorKey: 'teacher',
+                cell: ({ row }) => (
+                    <div>
+                        <p className="font-semibold text-slate-800">{row.original.teacher}</p>
+                        <p className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 mt-0.5">
+                            <Radio className="w-3 h-3" />
+                            <span>{row.original.teacherTap}</span>
+                        </p>
+                    </div>
+                ),
+            },
+            {
+                header: 'Realisasi Tatap Muka',
                 accessorKey: 'pct',
                 cell: ({ row }) => (
-                    <div className="min-w-[130px]">
+                    <div className="min-w-[140px]">
                         <div className="flex justify-between text-[11px] font-semibold mb-1">
-                            <span>{row.original.realized} TM</span>
+                            <span className="text-slate-600">{row.original.realized} / {row.original.rtm} TM</span>
                             <span className="text-emerald-700">{row.original.pct}%</span>
                         </div>
-                        <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
-                            <div className="bg-emerald-500 h-full" style={{ width: `${row.original.pct}%` }} />
+                        <div className="w-full bg-slate-100 h-2 rounded-sm overflow-hidden border border-slate-200/60">
+                            <div
+                                className={`h-full transition-all ${row.original.pct >= 75 ? 'bg-emerald-600' : 'bg-amber-500'}`}
+                                style={{ width: `${row.original.pct}%` }}
+                            />
                         </div>
                     </div>
                 ),
             },
-            { header: 'Peserta', accessorKey: 'students', cell: ({ getValue }) => <span className="px-2 py-0.5 rounded bg-rose-50 text-rose-700 font-bold text-[11px]">{getValue()}</span> },
+            {
+                header: 'Peserta',
+                accessorKey: 'students',
+                cell: ({ getValue }) => <Badge tone="blue">{getValue()} Siswa</Badge>,
+            },
             {
                 id: 'open',
-                header: 'Buka',
+                header: 'Aksi',
                 meta: { align: 'right' },
                 enableSorting: false,
                 cell: ({ row }) => (
-                    <Link href={`/presensi/mapel/${row.original.code}`} className="inline-flex items-center justify-center w-7 h-7 rounded bg-blue-600 hover:bg-blue-700 text-white">
-                        <Plus className="w-4 h-4" />
-                    </Link>
+                    <div className="flex items-center justify-end gap-1.5">
+                        <Button
+                            href={`/presensi/mapel/${row.original.code}`}
+                            variant="soft-emerald"
+                            size="xs"
+                            rightIcon={ArrowRight}
+                        >
+                            Matriks P1–P16
+                        </Button>
+                        <Button
+                            href={`/presensi/mapel/${row.original.code}/pertemuan/${row.original.realized}`}
+                            variant="secondary"
+                            size="xs"
+                        >
+                            Jurnal Ke-{row.original.realized}
+                        </Button>
+                    </div>
                 ),
             },
         ],
@@ -72,8 +127,45 @@ export default function PresensiMapel() {
     );
 
     return (
-        <AppLayout title="Absensi & Jurnal Mapel" breadcrumb={[{ label: 'Beranda', href: '/admin/dashboard' }, { label: 'Monitoring Presensi', href: '/presensi' }, { label: 'Absensi & Jurnal Mapel' }]}>
-            <PageHeader variant="list" title="Absensi & Jurnal Mata Pelajaran" description="Pilih mata pelajaran untuk membuka matriks 16 rencana tatap muka, lalu klik pertemuan untuk menarik data tap gerbang siswa." />
+        <AppLayout
+            title="Absensi & Jurnal Mapel"
+            breadcrumb={[
+                { label: 'Beranda', href: '/admin/dashboard' },
+                { label: 'Monitoring Presensi', href: '/presensi' },
+                { label: 'Absensi & Jurnal Mapel' },
+            ]}
+        >
+            <PageHeader
+                variant="list"
+                icon={BookOpen}
+                title="Absensi & Jurnal Mata Pelajaran"
+                description="Alur presensi mapel 3 langkah: pilih mata pelajaran, buka matriks 16 rencana tatap muka (P1–P16), lalu sinkronkan data tap gerbang siswa."
+            />
+
+            {/* 3-Step Workflow Banner */}
+            <div className="bg-white rounded-sm border border-slate-200/90 p-3.5 shadow-2xs grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                <div className="flex items-center gap-3 p-2.5 rounded-sm bg-emerald-50/70 border border-emerald-200/70">
+                    <span className="w-6 h-6 rounded-sm bg-[#044735] text-white font-bold flex items-center justify-center shrink-0">1</span>
+                    <div>
+                        <p className="font-bold text-slate-900">Pilih Mata Pelajaran</p>
+                        <p className="text-[11px] text-slate-600">Pantau progress RTM &amp; status tap guru pengampu</p>
+                    </div>
+                </div>
+                <div className="flex items-center gap-3 p-2.5 rounded-sm bg-slate-50 border border-slate-200/70">
+                    <span className="w-6 h-6 rounded-sm bg-slate-700 text-white font-bold flex items-center justify-center shrink-0">2</span>
+                    <div>
+                        <p className="font-bold text-slate-900">Buka Matriks Pertemuan (P1–P16)</p>
+                        <p className="text-[11px] text-slate-600">Lihat rekap hadir per pertemuan &amp; histori sesi</p>
+                    </div>
+                </div>
+                <div className="flex items-center gap-3 p-2.5 rounded-sm bg-slate-50 border border-slate-200/70">
+                    <span className="w-6 h-6 rounded-sm bg-slate-700 text-white font-bold flex items-center justify-center shrink-0">3</span>
+                    <div>
+                        <p className="font-bold text-slate-900">Tarik Tap Gerbang &amp; Isi Jurnal</p>
+                        <p className="text-[11px] text-slate-600">Otomatis validasi hadir, terlambat, izin, &amp; alpa</p>
+                    </div>
+                </div>
+            </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <StatCard title="MATA PELAJARAN AKTIF" value={18} unit="Mapel" subtitle="Semester Ganjil 2026/2027" color="blue" icon={BookOpen} />
@@ -84,19 +176,44 @@ export default function PresensiMapel() {
 
             <DataTable
                 title="Daftar Mata Pelajaran & Realisasi Pertemuan"
-                subtitle="Klik nama mata pelajaran untuk melihat matriks pertemuan P1–P16."
-                searchPlaceholder="Cari mapel, guru, kelas..."
+                subtitle="Klik Matriks P1–P16 atau langsung masuk ke Jurnal Pertemuan terakhir."
+                countLabel="Mapel"
+                searchPlaceholder="Cari kode, mapel, guru, kelas..."
                 data={filteredData}
                 columns={columns}
                 exportFilename="absensi-jurnal-mapel.csv"
                 filters={(
-                    <select value={campusFilter} onChange={(e) => setCampusFilter(e.target.value)} className="bg-slate-50 border border-slate-200 rounded-sm px-2.5 py-1.5 text-xs font-medium cursor-pointer">
-                        <option value="all">Semua Kampus</option>
-                        <option value="Putra">Kampus Putra</option>
-                        <option value="Putri">Kampus Putri</option>
-                    </select>
+                    <>
+                        <Select
+                            inlinePrefix="Kampus:"
+                            size="sm"
+                            value={campusFilter}
+                            onChange={(e) => setCampusFilter(e.target.value)}
+                            options={[
+                                { value: 'all', label: 'Semua Kampus' },
+                                { value: 'Putra', label: 'Putra' },
+                                { value: 'Putri', label: 'Putri' },
+                            ]}
+                        />
+                        <Select
+                            inlinePrefix="Jurusan:"
+                            size="sm"
+                            value={majorFilter}
+                            onChange={(e) => setMajorFilter(e.target.value)}
+                            options={[
+                                { value: 'all', label: 'Semua Jurusan' },
+                                { value: 'RPL', label: 'RPL' },
+                                { value: 'TKJ', label: 'TKJ' },
+                                { value: 'TB', label: 'Tata Busana' },
+                                { value: 'Umum', label: 'Muatan Nasional' },
+                            ]}
+                        />
+                    </>
                 )}
-                onResetFilters={() => setCampusFilter('all')}
+                onResetFilters={() => {
+                    setCampusFilter('all');
+                    setMajorFilter('all');
+                }}
             />
         </AppLayout>
     );

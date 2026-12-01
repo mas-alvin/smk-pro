@@ -61,12 +61,30 @@ class UnifiedAbsensiAndNewFeaturesTest extends TestCase
             ->assertStatus(200)
             ->assertInertia(fn (Assert $page): Assert => $page->component('Kesiswaan/Prestasi'));
 
+        $this->get('/kesiswaan/prestasi/kategori')
+            ->assertStatus(200)
+            ->assertInertia(fn (Assert $page): Assert => $page->component('Kesiswaan/PrestasiKategori'));
+
+        $this->get('/kesiswaan/prestasi/peringkat')
+            ->assertStatus(200)
+            ->assertInertia(fn (Assert $page): Assert => $page->component('Kesiswaan/PrestasiPeringkat'));
+
+        $this->get('/kesiswaan/pelanggaran')
+            ->assertStatus(200)
+            ->assertInertia(fn (Assert $page): Assert => $page->component('Kesiswaan/Pelanggaran'));
+
         $prestasiJsx = file_get_contents(resource_path('js/pages/Kesiswaan/Prestasi.jsx'));
+        $prestasiKategoriJsx = file_get_contents(resource_path('js/pages/Kesiswaan/PrestasiKategori.jsx'));
+        $pelanggaranJsx = file_get_contents(resource_path('js/pages/Kesiswaan/Pelanggaran.jsx'));
         $this->assertNotFalse($prestasiJsx);
-        $this->assertStringContainsString('Prestasi & Pelanggaran Siswa', $prestasiJsx);
-        $this->assertStringContainsString('+ Catat Prestasi (+ Poin)', $prestasiJsx);
-        $this->assertStringContainsString('+ Catat Pelanggaran (- Poin)', $prestasiJsx);
-        $this->assertStringContainsString('Rekap Akumulasi Poin per Siswa', $prestasiJsx);
+        $this->assertNotFalse($prestasiKategoriJsx);
+        $this->assertNotFalse($pelanggaranJsx);
+        $this->assertStringContainsString('Riwayat Prestasi & Poin Apresiasi Siswa', $prestasiJsx);
+        $this->assertStringContainsString('+ Catat Prestasi Siswa', $prestasiJsx);
+        $this->assertStringContainsString('+ Tambah Kategori Prestasi', $prestasiKategoriJsx);
+        $this->assertStringContainsString('Manajemen Pelanggaran & Pembinaan Disiplin', $pelanggaranJsx);
+        $this->assertStringContainsString('+ Catat Pelanggaran Siswa', $pelanggaranJsx);
+        $this->assertStringContainsString('+ Tambah Kategori Pelanggaran', $pelanggaranJsx);
     }
 
     public function test_migrated_attendance_rfid_mapel_and_notifikasi_pages_render_inside_smk_pro(): void

@@ -39,11 +39,14 @@ Route::prefix('civitas')->name('civitas.')->group(function () {
     Route::get('/staf', [CivitasController::class, 'staf'])->name('staf.index');
 });
 
-// Modul Kesiswaan & Kepondokan
+// Modul Kesiswaan & Kedisiplinan
 Route::prefix('kesiswaan')->name('kesiswaan.')->group(function () {
     Route::get('/', [KesiswaanController::class, 'perizinan'])->name('index');
     Route::get('/perizinan', [KesiswaanController::class, 'perizinan'])->name('perizinan');
     Route::get('/prestasi', [KesiswaanController::class, 'prestasi'])->name('prestasi');
+    Route::get('/prestasi/kategori', [KesiswaanController::class, 'prestasiKategori'])->name('prestasi.kategori');
+    Route::get('/prestasi/peringkat', [KesiswaanController::class, 'prestasiPeringkat'])->name('prestasi.peringkat');
+    Route::get('/pelanggaran', [KesiswaanController::class, 'pelanggaran'])->name('pelanggaran');
     Route::get('/takzir', [KesiswaanController::class, 'takzir'])->name('takzir');
     Route::get('/asrama', [KesiswaanController::class, 'asrama'])->name('asrama');
 });

@@ -35,19 +35,29 @@ class DashboardTest extends TestCase
             ->component('Dashboard/Index')
             ->where('metrics.total_students', 108)
             ->where('metrics.attendance_rate', '96.8%')
-            ->where('metrics.dorm_rooms', 10)
+            ->where('metrics.active_classes', 18)
             ->where('metrics.active_permits', 2)
+            ->has('rombelObservations', 20)
+            ->has('programDistribution', 5)
+            ->has('attendanceBreakdown', 5)
+            ->has('recentActivities', 5)
             ->where('recentStudents.0.name', 'Randi Pangalila Putra')
             ->where('auth.user.name', 'Super Admin')
             ->where('auth.user.role', 'Administrator Pusat')
         );
 
         $dashboardJsx = file_get_contents(resource_path('js/pages/Dashboard/Index.jsx'));
+        $barChartJsx = file_get_contents(resource_path('js/components/charts/ProgramBarChart.jsx'));
+        $donutChartJsx = file_get_contents(resource_path('js/components/charts/CompositionDonutChart.jsx'));
         $this->assertNotFalse($dashboardJsx);
+        $this->assertNotFalse($barChartJsx);
+        $this->assertNotFalse($donutChartJsx);
         $this->assertStringContainsString('TOTAL ${studentSingular.toUpperCase()} AKTIF', $dashboardJsx);
         $this->assertStringContainsString('KEHADIRAN HARI INI', $dashboardJsx);
-        $this->assertStringContainsString('ProgramBarChart', $dashboardJsx);
-        $this->assertStringContainsString('CompositionDonutChart', $dashboardJsx);
+        $this->assertStringContainsString('groupBy', $barChartJsx);
+        $this->assertStringContainsString("reduce: 'mean'", $barChartJsx);
+        $this->assertStringContainsString('Pie Chart - Donut with Text', $donutChartJsx);
+        $this->assertStringContainsString('Riwayat Aktivitas &amp; Kejadian Terbaru (History)', $dashboardJsx);
         $this->assertStringContainsString('Integrasi Gerbang &amp; Akademik Terpadu', $dashboardJsx);
         $this->assertStringNotContainsString('T.A. 2026/2027', $dashboardJsx);
         $this->assertStringNotContainsString('Lainnya', $dashboardJsx);

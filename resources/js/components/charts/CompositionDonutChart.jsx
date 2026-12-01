@@ -3,23 +3,45 @@ import { defineChart } from '@tanstack/charts';
 import { pie, polar, radialArc } from '@tanstack/charts/polar';
 import { Chart } from '@tanstack/charts/react';
 import { scaleOrdinal } from '@tanstack/charts/scales/ordinal';
-import { ChevronDown, PieChart } from 'lucide-react';
+import { PieChart, TrendingUp } from 'lucide-react';
+import { Badge, Select } from '../ui';
 
-const COMPOSITION_ITEMS = [
-    { label: 'Tinggal di Asrama', unitLabel: 'ASRAMA', value: 86, color: '#059669' },
-    { label: 'Anak Kos Mitra', unitLabel: 'ANAK KOS', value: 18, color: '#2563eb' },
-    { label: 'Reguler (Pulang Pergi)', unitLabel: 'REGULER', value: 22, color: '#7c3aed' },
-    { label: 'Izin / Tugas Luar', unitLabel: 'IZIN', value: 4, color: '#f59e0b' },
+const DEFAULT_ATTENDANCE = [
+    { label: 'Hadir Tepat Waktu', unitLabel: 'Tepat Waktu', value: 468, color: '#059669' },
+    { label: 'Izin / PKL Industri', unitLabel: 'PKL / Izin', value: 38, color: '#2563eb' },
+    { label: 'Terlambat Tap', unitLabel: 'Terlambat', value: 14, color: '#f59e0b' },
+    { label: 'Presensi Otomatis', unitLabel: 'Otomatis', value: 12, color: '#7c3aed' },
+    { label: 'Belum Tap / Alpa', unitLabel: 'Alpa', value: 10, color: '#e11d48' },
 ];
 
-export default function CompositionDonutChart() {
-    const [activeIdx, setActiveIdx] = useState(0);
-    const [dropdownOpen, setDropdownOpen] = useState(false);
+export default function CompositionDonutChart({ attendanceBreakdown = DEFAULT_ATTENDANCE, programs = [] }) {
+    const [datasetKey, setDatasetKey] = useState('attendance'); // attendance | major
+    const [activeIdx, setActiveIdx] = useState(null); // null shows total inside center like shadcn Donut with Text
 
-    const activeItem = COMPOSITION_ITEMS[activeIdx] || COMPOSITION_ITEMS[0];
+    const items = useMemo(() => {
+        if (datasetKey === 'major' && programs.length > 0) {
+            const palette = ['#059669', '#2563eb', '#7c3aed', '#f59e0b', '#0891b2'];
+            return programs.map((p, idx) => ({
+                label: p.program,
+                unitLabel: p.program,
+                value: Number(p.male || 0) + Number(p.female || 0),
+                color: palette[idx % palette.length],
+            }));
+        }
+        return attendanceBreakdown.length > 0 ? attendanceBreakdown : DEFAULT_ATTENDANCE;
+    }, [datasetKey, attendanceBreakdown, programs]);
+
+    const grandTotal = useMemo(
+        () => items.reduce((sum, item) => sum + Number(item.value || 0), 0),
+        [items],
+    );
+
+    const focusedItem = activeIdx !== null && items[activeIdx] ? items[activeIdx] : null;
+    const centerValue = focusedItem ? focusedItem.value : grandTotal;
+    const centerLabel = focusedItem ? focusedItem.unitLabel : datasetKey === 'attendance' ? 'Total Kehadiran' : 'Total Siswa';
 
     const definition = useMemo(() => {
-        const slices = pie(COMPOSITION_ITEMS, { value: 'value', gapAngle: 0.03 });
+        const slices = pie(items, { value: 'value', gapAngle: 0.03 });
         return defineChart({
             marks: [
                 polar({
@@ -27,8 +49,8 @@ export default function CompositionDonutChart() {
                     radiusRatio: 0.88,
                     marks: [
                         radialArc(slices, {
-                            innerRadius: ({ radius }) => radius * 0.62,
-                            cornerRadius: 4,
+                            innerRadius: ({ radius }) => radius * 0.64,
+                            cornerRadius: 3,
                             color: 'label',
                             key: 'label',
                         }),
@@ -44,105 +66,102 @@ export default function CompositionDonutChart() {
                 y: null,
             },
             color: {
-                domain: COMPOSITION_ITEMS.map((item) => item.label),
-                scale: () => scaleOrdinal().range(COMPOSITION_ITEMS.map((item) => item.color)),
+                domain: items.map((item) => item.label),
+                scale: () => scaleOrdinal().range(items.map((item) => item.color)),
             },
             svgAnimation: true,
         });
-    }, []);
+    }, [items]);
 
     return (
-        <div className="bg-white rounded-sm border border-slate-200/90 shadow-2xs p-5 flex flex-col justify-between">
-            <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-100">
-                <div className="flex items-start gap-3">
-                    <div className="w-8 h-8 rounded-sm bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 mt-0.5">
+        <div className="bg-white rounded-sm border border-slate-200/90 shadow-2xs overflow-hidden flex flex-col justify-between h-full">
+            {/* shadcn CardHeader Style */}
+            <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3">
+                <div className="flex items-start gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-sm bg-blue-50 border border-blue-200/70 text-blue-600 flex items-center justify-center shrink-0 mt-0.5">
                         <PieChart className="w-4 h-4" />
                     </div>
-                    <div>
-                        <div className="flex items-center gap-2 flex-wrap">
-                            <h3 className="font-bold text-slate-800 text-sm md:text-base">Komposisi Domisili &amp; Izin</h3>
-                            <span className="text-[10px] font-mono px-1.5 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded">
-                                TanStack Polar
-                            </span>
+                    <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                            <h3 className="font-bold text-slate-900 text-sm truncate">Pie Chart - Donut with Text</h3>
+                            <Badge tone="slate" className="font-mono text-[10px]">shadcn/ui</Badge>
                         </div>
-                        <p className="text-xs text-slate-500 mt-0.5">
-                            Distribusi asrama, anak kos, reguler, dan perizinan siswa
+                        <p className="text-xs text-slate-500 mt-0.5 truncate">
+                            Semester Ganjil 2026/2027
                         </p>
                     </div>
                 </div>
 
-                <div className="relative shrink-0">
-                    <button
-                        type="button"
-                        onClick={() => setDropdownOpen((v) => !v)}
-                        className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-sm hover:bg-slate-50 transition-colors cursor-pointer"
-                    >
-                        <span>{activeItem.label}</span>
-                        <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-                    </button>
-                    {dropdownOpen ? (
-                        <div className="absolute right-0 mt-1.5 w-48 bg-white rounded-sm shadow-lg border border-slate-200 py-1 z-20 text-xs">
-                            {COMPOSITION_ITEMS.map((item, idx) => (
-                                <button
-                                    key={item.label}
-                                    type="button"
-                                    onClick={() => {
-                                        setActiveIdx(idx);
-                                        setDropdownOpen(false);
-                                    }}
-                                    className={`w-full text-left px-3 py-1.5 hover:bg-slate-50 transition-colors flex items-center justify-between cursor-pointer ${
-                                        activeIdx === idx
-                                            ? 'text-emerald-700 font-semibold bg-emerald-50/50'
-                                            : 'text-slate-700'
-                                    }`}
-                                >
-                                    <span>{item.label}</span>
-                                    <span className="text-[10px] text-slate-400">{item.value}</span>
-                                </button>
-                            ))}
-                        </div>
-                    ) : null}
-                </div>
+                <Select
+                    size="sm"
+                    value={datasetKey}
+                    onChange={(e) => {
+                        setDatasetKey(e.target.value);
+                        setActiveIdx(null);
+                    }}
+                    options={[
+                        { value: 'attendance', label: 'Kehadiran' },
+                        { value: 'major', label: 'Per Jurusan' },
+                    ]}
+                    containerClassName="w-28 shrink-0"
+                />
             </div>
 
-            <div className="relative my-4 flex items-center justify-center h-64">
-                <div className="w-full h-full max-w-[260px]">
-                    <Chart
-                        definition={definition}
-                        height={256}
-                        ariaLabel="Komposisi domisili siswa"
-                    />
-                </div>
-
-                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none select-none">
-                    <span className="text-3xl font-extrabold text-slate-900 tracking-tight">
-                        {activeItem.value}
-                    </span>
-                    <span className="text-[10px] font-bold text-slate-400 tracking-wider uppercase">
-                        {activeItem.unitLabel}
-                    </span>
-                </div>
-            </div>
-
-            <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-center gap-1.5 text-xs">
-                {COMPOSITION_ITEMS.map((item, idx) => (
-                    <button
-                        key={item.label}
-                        type="button"
-                        onClick={() => setActiveIdx(idx)}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs transition-all duration-150 cursor-pointer ${
-                            activeIdx === idx
-                                ? 'bg-slate-900 text-white shadow-xs font-semibold'
-                                : 'bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200/80 font-medium'
-                        }`}
-                    >
-                        <span
-                            className="w-2 h-2 rounded-full shrink-0"
-                            style={{ backgroundColor: item.color }}
+            {/* Donut SVG + Centered Text Inside Hole */}
+            <div className="px-5 pt-4 pb-2 flex-1 flex flex-col items-center justify-center">
+                <div className="relative flex items-center justify-center h-56 w-full">
+                    <div className="w-full h-full max-w-[235px]">
+                        <Chart
+                            definition={definition}
+                            height={224}
+                            ariaLabel="Pie Chart - Donut with Text"
                         />
-                        <span>{item.label}</span>
-                    </button>
-                ))}
+                    </div>
+
+                    <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none select-none text-center px-6">
+                        <span className="text-3xl font-extrabold text-slate-900 tracking-tight leading-none">
+                            {centerValue.toLocaleString('id-ID')}
+                        </span>
+                        <span className="text-xs font-medium text-slate-500 mt-1">
+                            {centerLabel}
+                        </span>
+                    </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-center gap-1.5 mt-2">
+                    {items.map((item, idx) => {
+                        const selected = activeIdx === idx;
+                        return (
+                            <button
+                                key={item.label}
+                                type="button"
+                                onClick={() => setActiveIdx(selected ? null : idx)}
+                                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm text-[11px] transition-colors cursor-pointer ${
+                                    selected
+                                        ? 'bg-slate-900 text-white font-semibold'
+                                        : 'bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200/80 font-medium'
+                                }`}
+                            >
+                                <span
+                                    className="w-2 h-2 rounded-full shrink-0"
+                                    style={{ backgroundColor: item.color }}
+                                />
+                                <span>{item.label}</span>
+                            </button>
+                        );
+                    })}
+                </div>
+            </div>
+
+            {/* shadcn CardFooter Trend Caption */}
+            <div className="px-5 py-3 border-t border-slate-100 bg-slate-50/40 text-xs space-y-0.5">
+                <div className="flex items-center gap-1.5 font-semibold text-slate-800">
+                    <span>Tingkat kehadiran naik 2.4% bulan ini</span>
+                    <TrendingUp className="w-3.5 h-3.5 text-emerald-600" />
+                </div>
+                <p className="text-[11px] text-slate-500">
+                    Menampilkan total distribusi siswa &amp; status kehadiran aktif
+                </p>
             </div>
         </div>
     );

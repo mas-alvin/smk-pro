@@ -294,10 +294,34 @@ class KesiswaanController extends Controller
     }
 
     /**
-     * Display Prestasi & Pelanggaran Siswa Berbasis Poin.
+     * Display Riwayat Prestasi Siswa Berbasis Poin.
      */
     public function prestasi(): Response
     {
         return Inertia::render('Kesiswaan/Prestasi');
+    }
+
+    /**
+     * Display Katalog Kategori & Bobot Poin Prestasi.
+     */
+    public function prestasiKategori(): Response
+    {
+        return Inertia::render('Kesiswaan/PrestasiKategori');
+    }
+
+    /**
+     * Display Peringkat Akumulasi Poin Prestasi Siswa.
+     */
+    public function prestasiPeringkat(): Response
+    {
+        return Inertia::render('Kesiswaan/PrestasiPeringkat');
+    }
+
+    /**
+     * Display Manajemen Pelanggaran, Kategori & Poin Disiplin Siswa.
+     */
+    public function pelanggaran(): Response
+    {
+        return Inertia::render('Kesiswaan/Pelanggaran');
     }
 }
