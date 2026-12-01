@@ -10,11 +10,17 @@
             variant="list"
             title="Aplikasi Satelit"
             description="Pengelolaan client OAuth 2.0, callback URL, dan sinkronisasi identitas antar aplikasi satelit."
-            :primaryAction="['label' => 'Daftarkan Aplikasi', 'onClick' => 'showOAuthModal = true']"
-            :secondaryActions="[
-                ['label' => 'Lembaga & Unit', 'href' => route('pengaturan.lembaga')],
-            ]"
         />
+
+        <div class="bg-white rounded-lg border border-slate-200/90 shadow-2xs p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+                <h2 class="font-bold text-slate-800 text-sm">Client OAuth 2.0 Terdaftar</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Kelola aplikasi satelit yang menggunakan login terpusat (SSO) dan API Data Center.</p>
+            </div>
+            <button type="button" @click="showOAuthModal = true" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-semibold shadow-2xs cursor-pointer shrink-0 self-start sm:self-auto">
+                + Daftarkan Aplikasi
+            </button>
+        </div>
 
         <!-- OAuth Applications Grid -->
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">

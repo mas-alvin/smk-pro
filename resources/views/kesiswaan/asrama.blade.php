@@ -14,11 +14,6 @@
             variant="list"
             :title="$terms['dorm_section']"
             description="Pemetaan gedung asrama, rumah kos mitra putra dan putri, kapasitas kamar, serta absensi malam penghuni."
-            :primaryAction="['label' => 'Tambah Kamar / Kos', 'onClick' => 'showRoomModal = true']"
-            :secondaryActions="[
-                ['label' => 'Absen Anak Kos & Asrama', 'onClick' => 'selectedRoom = null; showRollCallModal = true'],
-                ['label' => $terms['student_directory'], 'href' => route('civitas.siswa.index')],
-            ]"
         />
 
         <!-- 4 KPI Metrics Grid with w-[3px] left border -->
@@ -64,6 +59,15 @@
                     <option value="Putri">Asrama Putri</option>
                 </select>
             </x-slot:filters>
+
+            <x-slot:actions>
+                <button type="button" @click="selectedRoom = null; showRollCallModal = true" class="px-3 py-1.5 border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 rounded-md text-xs font-semibold cursor-pointer transition-colors">
+                    Absen Anak Kos &amp; Asrama
+                </button>
+                <button type="button" @click="showRoomModal = true" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-semibold shadow-2xs cursor-pointer transition-colors">
+                    + Tambah Kamar / Kos
+                </button>
+            </x-slot:actions>
 
             <x-slot:head>
                 <tr>

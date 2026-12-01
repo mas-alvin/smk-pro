@@ -10,11 +10,6 @@
             variant="list"
             title="Wali Kelas & BK"
             description="Penetapan wali kelas dan konselor bimbingan konseling per rombongan belajar."
-            :primaryAction="['label' => 'Ubah Penetapan', 'onClick' => 'selectedRow = null; showWaliModal = true']"
-            :secondaryActions="[
-                ['label' => 'Direktori Guru', 'href' => route('civitas.guru.index')],
-                ['label' => 'Penugasan Kampus', 'href' => route('civitas.guru.penugasan')],
-            ]"
         />
 
         <!-- Wali & BK DataTable -->
@@ -33,6 +28,12 @@
                     <option value="Putri">Kampus Putri</option>
                 </select>
             </x-slot:filters>
+
+            <x-slot:actions>
+                <button type="button" @click="selectedRow = null; showWaliModal = true" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-semibold shadow-2xs cursor-pointer transition-colors">
+                    + Ubah Penetapan
+                </button>
+            </x-slot:actions>
 
             <x-slot:head>
                 <tr>

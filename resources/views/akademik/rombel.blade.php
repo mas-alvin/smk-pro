@@ -10,11 +10,6 @@
             variant="list"
             title="Kelas & Rombel"
             description="Daftar rombongan belajar aktif, penunjukan wali kelas, dan kapasitas siswa."
-            :primaryAction="['label' => 'Tambah Rombel', 'onClick' => 'showRombelModal = true']"
-            :secondaryActions="[
-                ['label' => 'Jadwal Pelajaran', 'href' => route('akademik.jadwal')],
-                ['label' => 'Mata Pelajaran', 'href' => route('akademik.mapel')],
-            ]"
         />
 
         <!-- Rombel Interactive DataTable Component -->

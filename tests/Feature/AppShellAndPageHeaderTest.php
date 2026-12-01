@@ -171,17 +171,20 @@ class AppShellAndPageHeaderTest extends TestCase
     {
         $this->get('/presensi')
             ->assertStatus(200)
-            ->assertSee('Input / Koreksi Presensi')
+            ->assertDontSee('Lainnya')
+            ->assertSee('+ Input / Koreksi Presensi')
             ->assertSee('Absen Anak Kos &amp; Asrama', false)
             ->assertSee('Anak Kos');
 
         $this->get('/presensi/gate')
             ->assertStatus(200)
-            ->assertSee('Tap Manual Satpam');
+            ->assertDontSee('Lainnya')
+            ->assertSee('+ Tap Manual Satpam');
 
         $this->get('/kesiswaan/asrama')
             ->assertStatus(200)
-            ->assertSee('Tambah Kamar / Kos')
+            ->assertDontSee('Lainnya')
+            ->assertSee('+ Tambah Kamar / Kos')
             ->assertSee('Absen Penghuni Anak Kos &amp; Asrama', false);
 
         $this->get('/kesiswaan/perizinan')

@@ -10,11 +10,6 @@
             variant="list"
             title="Jadwal Pelajaran"
             description="Matriks jadwal mingguan kegiatan belajar mengajar per kelas, ruang, dan guru pengampu."
-            :primaryAction="['label' => 'Tambah Jadwal', 'onClick' => 'showJadwalModal = true']"
-            :secondaryActions="[
-                ['label' => 'Kelas & Rombel', 'href' => route('akademik.rombel')],
-                ['label' => 'Mata Pelajaran', 'href' => route('akademik.mapel')],
-            ]"
         />
 
         <!-- KPI Summary -->
@@ -41,7 +36,7 @@
                     <p class="text-xs text-slate-500 mt-0.5">Pola jadwal berulang per hari, ruang, dan guru pengampu.</p>
                 </div>
 
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                     <span class="text-xs text-slate-500 font-medium">Filter Kelas:</span>
                     <select class="bg-slate-50 border border-slate-200 rounded-md px-3 py-1.5 text-xs font-medium text-slate-700 focus:outline-hidden focus:ring-2 focus:ring-emerald-500 cursor-pointer">
                         <option value="all">Semua Rombel (18 Kelas)</option>
@@ -49,6 +44,9 @@
                             <option value="{{ $c['name'] }}">{{ $c['name'] }} (Kampus {{ $c['campus'] }})</option>
                         @endforeach
                     </select>
+                    <button type="button" @click="showJadwalModal = true" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-semibold shadow-2xs cursor-pointer transition-colors">
+                        + Tambah Jadwal
+                    </button>
                 </div>
             </div>
 

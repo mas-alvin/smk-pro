@@ -10,28 +10,28 @@
             variant="list"
             title="Penugasan Kampus"
             description="Pemetaan jadwal tugas mengajar guru pada Kampus Putra dan Kampus Putri."
-            :primaryAction="['label' => 'Tambah Penugasan', 'onClick' => 'selectedTeacher = \'\'; showAssignModal = true']"
-            :secondaryActions="[
-                ['label' => 'Direktori Guru', 'href' => route('civitas.guru.index')],
-                ['label' => 'Wali Kelas & BK', 'href' => route('civitas.guru.wali-bk')],
-            ]"
         />
 
         <!-- Blueprint Rule Notice -->
-        <div class="bg-gradient-to-r from-purple-50/80 to-blue-50/80 border border-purple-200/90 rounded-lg p-4 flex items-start gap-3.5 shadow-2xs">
-            <div class="p-2 rounded-md bg-purple-100 text-purple-700 shrink-0 mt-0.5">
-                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                </svg>
+        <div class="bg-gradient-to-r from-purple-50/80 to-blue-50/80 border border-purple-200/90 rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 shadow-2xs">
+            <div class="flex items-start gap-3.5">
+                <div class="p-2 rounded-md bg-purple-100 text-purple-700 shrink-0 mt-0.5">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                </div>
+                <div class="text-xs">
+                    <p class="font-bold text-slate-800 text-sm">Prinsip Penugasan Multi-Lokasi Guru (Blueprint SMK)</p>
+                    <p class="text-slate-600 mt-1 leading-relaxed">
+                        Seorang guru diperkenankan mengajar di lebih dari satu lokasi (misalnya <strong class="text-slate-800">Kampus Putra pada sesi pagi</strong> dan <strong class="text-slate-800">Kampus Putri pada sesi siang</strong>).
+                        Kehadiran guru dinilai secara spesifik <span class="font-semibold text-purple-800 bg-white/80 px-1 rounded border border-purple-300">per sesi penugasan dan per lokasi gerbang</span>, sehingga tap di satu kampus tidak otomatis membuktikan kehadiran di kampus lainnya.
+                    </p>
+                </div>
             </div>
-            <div class="text-xs">
-                <p class="font-bold text-slate-800 text-sm">Prinsip Penugasan Multi-Lokasi Guru (Blueprint SMK)</p>
-                <p class="text-slate-600 mt-1 leading-relaxed">
-                    Seorang guru diperkenankan mengajar di lebih dari satu lokasi (misalnya <strong class="text-slate-800">Kampus Putra pada sesi pagi</strong> dan <strong class="text-slate-800">Kampus Putri pada sesi siang</strong>).
-                    Kehadiran guru dinilai secara spesifik <span class="font-semibold text-purple-800 bg-white/80 px-1 rounded border border-purple-300">per sesi penugasan dan per lokasi gerbang</span>, sehingga tap di satu kampus tidak otomatis membuktikan kehadiran di kampus lainnya.
-                </p>
-            </div>
+            <button type="button" @click="selectedTeacher = ''; showAssignModal = true" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-semibold shadow-2xs cursor-pointer shrink-0 self-start sm:self-center">
+                + Tambah Penugasan
+            </button>
         </div>
 
         <!-- Assignments Grid Container -->

@@ -32,7 +32,7 @@ class DashboardTest extends TestCase
         $response->assertSee('Dashboard');
         $response->assertSee('Ringkasan data siswa');
         $response->assertDontSee('T.A. 2026/2027');
-        $response->assertSee('Kelola Siswa');
+        $response->assertDontSee('Lainnya');
         $response->assertSee('Monitoring Presensi');
 
         // Metric Cards

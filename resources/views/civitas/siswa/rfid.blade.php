@@ -19,11 +19,6 @@
             variant="list"
             title="Kartu RFID"
             description="Registrasi UID kartu pintar, status aktif, dan pemantauan terminal gerbang."
-            :primaryAction="['label' => 'Tautkan Kartu Baru', 'onClick' => 'showAssignModal = true']"
-            :secondaryActions="[
-                ['label' => $terms['student_directory'], 'href' => route('civitas.siswa.index')],
-                ['label' => 'Mutasi & Alumni', 'href' => route('civitas.siswa.mutasi')],
-            ]"
         />
 
         <!-- RFID Hardware Alert / Information Box -->

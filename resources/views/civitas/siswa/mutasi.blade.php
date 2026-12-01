@@ -14,11 +14,6 @@
             variant="list"
             title="Mutasi & Alumni"
             description="Catatan perpindahan {{ strtolower($terms['student']) }}, kelulusan, dan penelusuran tracer study alumni."
-            :primaryAction="['label' => 'Catat Mutasi', 'onClick' => 'showMutasiModal = true']"
-            :secondaryActions="[
-                ['label' => $terms['student_directory'], 'href' => route('civitas.siswa.index')],
-                ['label' => 'Kartu RFID', 'href' => route('civitas.siswa.rfid')],
-            ]"
         />
 
         <!-- Alumni Tracer Highlight Banner -->
@@ -85,6 +80,12 @@
                     <option value="Mutasi Keluar">Mutasi Keluar</option>
                 </select>
             </x-slot:filters>
+
+            <x-slot:actions>
+                <button type="button" @click="showMutasiModal = true" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-semibold shadow-2xs cursor-pointer transition-colors">
+                    + Catat Mutasi
+                </button>
+            </x-slot:actions>
 
             <x-slot:head>
                 <tr>

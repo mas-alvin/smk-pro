@@ -16,11 +16,6 @@
         variant="hub"
         title="Dashboard"
         description="Ringkasan data {{ strtolower($studentSingular) }}, kependidikan, kehadiran gerbang, dan aktivitas harian lembaga."
-        :primaryAction="['label' => 'Kelola ' . $studentSingular, 'href' => route('civitas.siswa.index')]"
-        :secondaryActions="[
-            ['label' => 'Monitoring Presensi', 'href' => route('presensi.index')],
-            ['label' => 'Jadwal Pelajaran', 'href' => route('akademik.jadwal')],
-        ]"
     />
 
     <!-- Metric Stat Cards Grid (gap-4 = 16px) -->

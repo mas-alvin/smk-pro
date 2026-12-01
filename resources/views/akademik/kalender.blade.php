@@ -10,10 +10,6 @@
             variant="list"
             title="Kalender Akademik"
             description="Jadwal ujian semester, hari libur nasional, dan agenda kegiatan sekolah tahun ajaran aktif."
-            :primaryAction="['label' => 'Tambah Agenda', 'onClick' => 'showAgendaModal = true']"
-            :secondaryActions="[
-                ['label' => 'Jadwal Pelajaran', 'href' => route('akademik.jadwal')],
-            ]"
         />
 
         <!-- Kalender Container -->

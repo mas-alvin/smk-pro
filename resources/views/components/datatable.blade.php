@@ -38,13 +38,13 @@
             <div></div>
         @endif
 
-        <div class="flex items-center gap-2.5 flex-wrap">
+        <div class="flex items-center gap-2 sm:gap-2.5 flex-wrap w-full md:w-auto">
             <!-- Search Input with Alpine Real-Time Binding -->
-            <div class="relative">
+            <div class="relative w-full sm:w-56">
                 <input type="text"
                        @if($hasItems) x-model="searchQuery" @endif
                        placeholder="{{ $searchPlaceholder }}"
-                       class="bg-slate-50 border border-slate-200 rounded-md pl-8 pr-7 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-emerald-500 w-48 sm:w-56 transition-all" />
+                       class="bg-slate-50 border border-slate-200 rounded-md pl-8 pr-7 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-emerald-500 w-full transition-all" />
                 <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                 </svg>

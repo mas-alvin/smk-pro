@@ -22,11 +22,6 @@
             variant="list"
             :title="$studentDir"
             description="Daftar induk {{ strtolower($studentSingular) }} aktif yang terintegrasi dengan rombongan belajar, kartu RFID, dan akun SSO."
-            :primaryAction="['label' => 'Tambah ' . $studentSingular, 'onClick' => 'showAddModal = true']"
-            :secondaryActions="[
-                ['label' => 'Kartu RFID', 'href' => route('civitas.siswa.rfid')],
-                ['label' => 'Mutasi & Alumni', 'href' => route('civitas.siswa.mutasi')],
-            ]"
         />
 
         <!-- KPI Summary -->
@@ -95,6 +90,12 @@
                     <option value="Non-Mukim">{{ $dormDay }}</option>
                 </select>
             </x-slot:filters>
+
+            <x-slot:actions>
+                <button type="button" @click="showAddModal = true" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-semibold shadow-2xs cursor-pointer transition-colors">
+                    + Tambah {{ $studentSingular }}
+                </button>
+            </x-slot:actions>
 
             <x-slot:head>
                 <tr>

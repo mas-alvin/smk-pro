@@ -15,12 +15,6 @@
             variant="list"
             title="Monitoring Presensi"
             description="Rekapitulasi kehadiran {{ strtolower($studentSingular) }}, anak kos/asrama, guru, dan staf terhubung terminal RFID."
-            :primaryAction="['label' => 'Input / Koreksi Presensi', 'onClick' => 'showInputModal = true']"
-            :secondaryActions="[
-                ['label' => 'Absen Anak Kos & Asrama', 'onClick' => 'showDormModal = true'],
-                ['label' => 'Terminal Gerbang', 'href' => route('presensi.gate')],
-                ['label' => $terms['permit_menu'], 'href' => route('kesiswaan.perizinan')],
-            ]"
         />
 
         <!-- KPI Summary -->
@@ -73,6 +67,15 @@
                     <option value="SICK">Sakit</option>
                 </select>
             </x-slot:filters>
+
+            <x-slot:actions>
+                <button type="button" @click="showDormModal = true" class="px-3 py-1.5 border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 rounded-md text-xs font-semibold cursor-pointer transition-colors">
+                    Absen Anak Kos &amp; Asrama
+                </button>
+                <button type="button" @click="showInputModal = true" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-semibold shadow-2xs cursor-pointer transition-colors">
+                    + Input / Koreksi Presensi
+                </button>
+            </x-slot:actions>
 
             <x-slot:head>
                 <tr>

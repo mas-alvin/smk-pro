@@ -10,11 +10,6 @@
             variant="list"
             title="Mata Pelajaran"
             description="Struktur kurikulum, muatan kejuruan produktif, beban jam pelajaran, dan koordinator guru."
-            :primaryAction="['label' => 'Tambah Mapel', 'onClick' => 'showMapelModal = true']"
-            :secondaryActions="[
-                ['label' => 'Jadwal Pelajaran', 'href' => route('akademik.jadwal')],
-                ['label' => 'Kelas & Rombel', 'href' => route('akademik.rombel')],
-            ]"
         />
 
         <!-- Mapel Interactive DataTable Component -->

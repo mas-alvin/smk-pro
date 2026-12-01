@@ -19,10 +19,6 @@
             variant="list"
             :title="$terms['permit_menu']"
             description="Persetujuan dispensasi, izin sakit, dan tugas luar {{ strtolower($terms['student']) }} yang terhubung dengan gerbang RFID."
-            :primaryAction="['label' => 'Ajukan Izin', 'onClick' => 'showModal = true']"
-            :secondaryActions="[
-                ['label' => 'Monitoring Presensi', 'href' => route('presensi.index')],
-            ]"
         />
 
         <!-- 4 KPI Metrics Grid with w-[3px] left border -->
@@ -79,6 +75,12 @@
                     <option value="REJECTED">Ditolak (Rejected)</option>
                 </select>
             </x-slot:filters>
+
+            <x-slot:actions>
+                <button type="button" @click="showModal = true" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-semibold shadow-2xs cursor-pointer transition-colors">
+                    + Ajukan Izin
+                </button>
+            </x-slot:actions>
 
             <x-slot:head>
                 <tr>

@@ -10,10 +10,6 @@
             variant="list"
             title="Lembaga & Unit"
             description="Konfigurasi entitas multi-lokasi Kampus Putra, Kampus Putri, dan unit pendidikan pelaksana."
-            :primaryAction="['label' => 'Tambah Kampus', 'onClick' => 'showCampusModal = true']"
-            :secondaryActions="[
-                ['label' => 'Pengaturan Sistem', 'href' => route('pengaturan.setting')],
-            ]"
         />
 
         <!-- Kampus Multi-Lokasi Cards -->
@@ -54,6 +50,12 @@
                      :perPage="5"
                      defaultSort="code"
                      exportFilename="unit-pendidikan.csv">
+            <x-slot:actions>
+                <button type="button" @click="showCampusModal = true" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-semibold shadow-2xs cursor-pointer transition-colors">
+                    + Tambah Kampus
+                </button>
+            </x-slot:actions>
+
             <x-slot:head>
                 <tr>
                     <th @click="sortBy('code')" class="px-5 py-3 cursor-pointer hover:bg-slate-100/70 transition-colors">

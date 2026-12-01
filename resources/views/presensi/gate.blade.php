@@ -10,10 +10,6 @@
             variant="hub"
             title="Terminal Gerbang"
             description="Pemantauan status perangkat reader kartu RFID, gerbang masuk keluar, dan stream verifikasi langsung."
-            :primaryAction="['label' => 'Tap Manual Satpam', 'onClick' => 'showTapModal = true']"
-            :secondaryActions="[
-                ['label' => 'Monitoring Presensi', 'href' => route('presensi.index')],
-            ]"
         />
 
         <!-- Terminal Gate Cards Grid -->
@@ -49,12 +45,14 @@
 
         <!-- Live Gate Stream Monitor -->
         <div class="bg-white rounded-lg border border-slate-200/90 shadow-2xs p-5 space-y-4">
-            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
                 <div>
                     <h3 class="font-bold text-slate-800 text-sm md:text-base">Live Stream Tap Gerbang Satpam Terkini</h3>
                     <p class="text-xs text-slate-500">Event verifikasi waktu nyata yang diterima gateway server dari sensor RFID.</p>
                 </div>
-                <span class="text-xs font-mono text-slate-400">Sinkronisasi Otomatis</span>
+                <button type="button" @click="showTapModal = true" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-semibold shadow-2xs cursor-pointer shrink-0 self-start sm:self-auto">
+                    + Tap Manual Satpam
+                </button>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">

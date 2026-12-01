@@ -12,11 +12,6 @@
             variant="list"
             title="Direktori Guru"
             description="Data induk pendidik kejuruan, pengajar umum, serta otorisasi akun SSO."
-            :primaryAction="['label' => 'Tambah Guru', 'onClick' => 'showAddTeacherModal = true']"
-            :secondaryActions="[
-                ['label' => 'Penugasan Kampus', 'href' => route('civitas.guru.penugasan')],
-                ['label' => 'Wali Kelas & BK', 'href' => route('civitas.guru.wali-bk')],
-            ]"
         />
 
         <!-- Teachers Interactive DataTable Component -->
@@ -37,6 +32,12 @@
                     <option value="Lintas Kampus">Lintas Kampus</option>
                 </select>
             </x-slot:filters>
+
+            <x-slot:actions>
+                <button type="button" @click="showAddTeacherModal = true" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-semibold shadow-2xs cursor-pointer transition-colors">
+                    + Tambah Guru
+                </button>
+            </x-slot:actions>
 
             <!-- Table Header Columns -->
             <x-slot:head>

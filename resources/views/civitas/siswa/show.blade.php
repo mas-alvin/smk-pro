@@ -21,11 +21,6 @@
             backTooltip="Kembali ke daftar"
             :title="$student['name']"
             description="NIS {{ $student['nis'] }} • NISN {{ $student['nisn'] }} • {{ $student['rombel'] }} (Kampus {{ $student['campus'] }})"
-            :primaryAction="['label' => 'Edit Data', 'onClick' => 'tab = \'profil\'']"
-            :secondaryActions="[
-                ['label' => 'Cetak Kartu RFID', 'href' => route('civitas.siswa.rfid')],
-                ['label' => 'Riwayat Perizinan', 'href' => route('kesiswaan.perizinan')],
-            ]"
         />
 
         <!-- Detail Segmented Tabs -->

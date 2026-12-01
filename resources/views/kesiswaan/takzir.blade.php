@@ -14,10 +14,6 @@
             variant="list"
             :title="$terms['discipline_menu']"
             description="Pencatatan pelanggaran tata tertib dan tindak lanjut pembinaan oleh guru BK serta kesiswaan."
-            :primaryAction="['label' => 'Catat Pelanggaran', 'onClick' => 'showViolationModal = true']"
-            :secondaryActions="[
-                ['label' => $terms['permit_menu'], 'href' => route('kesiswaan.perizinan')],
-            ]"
         />
 
         <!-- 4 KPI Metrics Grid with w-[3px] left border -->
@@ -71,6 +67,12 @@
                     <option value="Selesai Dibina">Selesai Dibina</option>
                 </select>
             </x-slot:filters>
+
+            <x-slot:actions>
+                <button type="button" @click="showViolationModal = true" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-semibold shadow-2xs cursor-pointer transition-colors">
+                    + Catat Pelanggaran
+                </button>
+            </x-slot:actions>
 
             <x-slot:head>
                 <tr>

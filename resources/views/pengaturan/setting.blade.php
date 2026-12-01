@@ -10,10 +10,6 @@
             variant="form"
             title="Pengaturan Sistem"
             description="Konfigurasi ambang batas kehadiran gerbang, sinkronisasi Dapodik, dan parameter sistem pusat."
-            :primaryAction="['label' => 'Simpan Perubahan', 'onClick' => 'window.showToast(\'Pengaturan jam gerbang dan sistem pusat berhasil disimpan.\')']"
-            :secondaryActions="[
-                ['label' => 'Aplikasi Satelit', 'href' => route('pengaturan.satelit')],
-            ]"
         />
 
         <!-- Setting Sections -->
@@ -65,6 +61,14 @@
                             <label class="block font-medium text-slate-700 mb-1">Rate Limiting API Gateway</label>
                             <input type="text" value="{{ $settings['api_rate_limit'] }}" class="w-full bg-slate-50 border border-slate-200 rounded-md px-3 py-2 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-hidden" />
                         </div>
+                    </div>
+
+                    <div class="pt-3 border-t border-slate-100 flex justify-end">
+                        <button type="button"
+                                @click="window.showToast('Pengaturan jam gerbang dan sistem pusat berhasil disimpan.')"
+                                class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-semibold shadow-2xs cursor-pointer transition-colors">
+                            Simpan Perubahan
+                        </button>
                     </div>
                 </div>
             </div>

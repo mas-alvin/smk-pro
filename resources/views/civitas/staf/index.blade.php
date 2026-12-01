@@ -10,10 +10,6 @@
             variant="list"
             title="Direktori Staf"
             description="Daftar tenaga kependidikan, tata usaha, tim TI, keamanan gerbang, dan pengelola fasilitas."
-            :primaryAction="['label' => 'Tambah Staf', 'onClick' => 'selectedStaff = null; showStaffModal = true']"
-            :secondaryActions="[
-                ['label' => 'Direktori Guru', 'href' => route('civitas.guru.index')],
-            ]"
         />
 
         <!-- Staf Interactive DataTable Component -->
