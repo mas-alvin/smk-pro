@@ -17,7 +17,7 @@ import PageHeader from '../../components/common/PageHeader';
 import StatCard from '../../components/common/StatCard';
 import DataTable from '../../components/tables/DataTable';
 import Modal from '../../components/common/Modal';
-import { Badge, Button, Combobox, Input, Select } from '../../components/ui';
+import { Badge, Button, Combobox, Input, Select, Tabs } from '../../components/ui';
 import { addCalendarEvent, removeCalendarEvent } from '../../store/slices/academicSlice';
 
 const CATEGORY_TONES = {
@@ -266,11 +266,7 @@ export default function AkademikKalender() {
     return (
         <AppLayout
             title="Kalender Akademik"
-            breadcrumb={[
-                { label: 'Beranda', href: '/admin/dashboard' },
-                { label: 'Akademik & Kurikulum', href: '/akademik' },
-                { label: 'Kalender Akademik' },
-            ]}
+            breadcrumb={[{ label: 'Kalender Akademik' }]}
         >
             <PageHeader
                 variant="list"
@@ -287,61 +283,47 @@ export default function AkademikKalender() {
             </div>
 
             {/* Tab Switcher: Kalender UI vs Preview Tabel */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="inline-flex rounded-sm border border-slate-200 bg-white p-1 gap-1 shadow-2xs">
-                    <button
-                        type="button"
-                        onClick={() => setViewTab('calendar')}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-xs font-semibold cursor-pointer transition-colors ${
-                            viewTab === 'calendar' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-50'
-                        }`}
-                    >
-                        <CalendarIcon className="w-3.5 h-3.5" />
-                        <span>Kalender UI</span>
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setViewTab('table')}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-xs font-semibold cursor-pointer transition-colors ${
-                            viewTab === 'table' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-50'
-                        }`}
-                    >
-                        <List className="w-3.5 h-3.5" />
-                        <span>Preview Tabel</span>
-                    </button>
-                </div>
-
-                {viewTab === 'calendar' ? (
-                    <div className="flex flex-wrap items-center gap-2">
-                        <Select
-                            inlinePrefix="Kategori:"
-                            size="sm"
-                            value={categoryFilter}
-                            onChange={(e) => setCategoryFilter(e.target.value)}
-                            options={[
-                                { value: 'all', label: 'Semua Kategori' },
-                                { value: 'PKL', label: 'PKL / Magang' },
-                                { value: 'EXAM', label: 'Ujian / Asesmen' },
-                                { value: 'HOLIDAY', label: 'Libur Sekolah' },
-                                { value: 'EVENT', label: 'Kegiatan Sekolah' },
-                            ]}
-                        />
-                        <Select
-                            inlinePrefix="Sasaran:"
-                            size="sm"
-                            value={scopeFilter}
-                            onChange={(e) => setScopeFilter(e.target.value)}
-                            options={[
-                                { value: 'all', label: 'Semua Sasaran' },
-                                { value: 'ALL', label: 'Semua Kelas' },
-                                { value: 'JURUSAN', label: 'Per Jurusan' },
-                                { value: 'TINGKAT', label: 'Per Tingkat' },
-                                { value: 'ROMBEL', label: 'Rombel Spesifik' },
-                            ]}
-                        />
-                    </div>
-                ) : null}
-            </div>
+            <Tabs
+                activeTab={viewTab}
+                onChange={setViewTab}
+                bodyClassName={viewTab === 'calendar' ? 'p-4' : 'p-0'}
+                tabs={[
+                    { id: 'calendar', label: 'Kalender UI', icon: CalendarIcon },
+                    { id: 'table', label: 'Preview Tabel', icon: List, badge: filteredEvents.length },
+                ]}
+                actions={
+                    viewTab === 'calendar' ? (
+                        <div className="flex flex-wrap items-center gap-2 py-1 pr-2">
+                            <Select
+                                inlinePrefix="Kategori:"
+                                size="sm"
+                                value={categoryFilter}
+                                onChange={(e) => setCategoryFilter(e.target.value)}
+                                options={[
+                                    { value: 'all', label: 'Semua Kategori' },
+                                    { value: 'PKL', label: 'PKL / Magang' },
+                                    { value: 'EXAM', label: 'Ujian / Asesmen' },
+                                    { value: 'HOLIDAY', label: 'Libur Sekolah' },
+                                    { value: 'EVENT', label: 'Kegiatan Sekolah' },
+                                ]}
+                            />
+                            <Select
+                                inlinePrefix="Sasaran:"
+                                size="sm"
+                                value={scopeFilter}
+                                onChange={(e) => setScopeFilter(e.target.value)}
+                                options={[
+                                    { value: 'all', label: 'Semua Sasaran' },
+                                    { value: 'ALL', label: 'Semua Kelas' },
+                                    { value: 'JURUSAN', label: 'Per Jurusan' },
+                                    { value: 'TINGKAT', label: 'Per Tingkat' },
+                                    { value: 'ROMBEL', label: 'Rombel Spesifik' },
+                                ]}
+                            />
+                        </div>
+                    ) : null
+                }
+            >
 
             {/* Tab 1: Interactive Monthly Calendar UI + Day Detail Panel */}
             {viewTab === 'calendar' ? (
@@ -573,6 +555,7 @@ export default function AkademikKalender() {
                 }}
             />
             ) : null}
+            </Tabs>
 
             <Modal
                 open={showModal}

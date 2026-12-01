@@ -1,91 +1,110 @@
 <?php
 
-use App\Http\Controllers\AkademikController;
-use App\Http\Controllers\CivitasController;
-use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\KesiswaanController;
-use App\Http\Controllers\PengaturanController;
-use App\Http\Controllers\PresensiController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
+use Inertia\Response;
 
-// Dashboard Utama
-Route::get('/', [DashboardController::class, 'index'])->name('home');
-Route::get('/admin/dashboard', [DashboardController::class, 'index'])->name('admin.dashboard');
+// Dashboard Utama (Pure React Redux State)
+Route::inertia('/', 'Dashboard/Index')->name('home');
+Route::inertia('/admin/dashboard', 'Dashboard/Index')->name('admin.dashboard');
 
-// Modul SMK Akademik (Fokus Murni Transaksi: Jadwal, Rombel, Mapel, Kalender)
+// Modul SMK Akademik & Kurikulum (Pure React Redux State)
 Route::prefix('akademik')->name('akademik.')->group(function () {
-    Route::get('/', [AkademikController::class, 'jadwal'])->name('index');
-    Route::get('/jadwal', [AkademikController::class, 'jadwal'])->name('jadwal');
-    Route::get('/rombel', [AkademikController::class, 'rombel'])->name('rombel');
-    Route::get('/mapel', [AkademikController::class, 'mapel'])->name('mapel');
-    Route::get('/kalender', [AkademikController::class, 'kalender'])->name('kalender');
-    Route::get('/sesi', [AkademikController::class, 'jadwal'])->name('sesi'); // Alias redirect to jadwal
+    Route::get('/', function (Request $request): Response {
+        return Inertia::render('Akademik/Jadwal', [
+            'selectedClassFilter' => $request->query('kelas', 'all'),
+        ]);
+    })->name('index');
+
+    Route::get('/jadwal', function (Request $request): Response {
+        return Inertia::render('Akademik/Jadwal', [
+            'selectedClassFilter' => $request->query('kelas', 'all'),
+        ]);
+    })->name('jadwal');
+
+    Route::inertia('/tahun-ajaran', 'Akademik/TahunAjaran')->name('tahun-ajaran');
+    Route::inertia('/jurusan', 'Akademik/Jurusan')->name('jurusan');
+    Route::inertia('/rombel', 'Akademik/Rombel')->name('rombel');
+    Route::inertia('/mapel', 'Akademik/Mapel')->name('mapel');
+    Route::inertia('/kalender', 'Akademik/Kalender')->name('kalender');
+    Route::inertia('/kenaikan', 'Akademik/KenaikanKelulusan')->name('kenaikan');
+    Route::inertia('/sesi', 'Akademik/Jadwal')->name('sesi');
 });
 
-// Modul Manajemen Pengguna & Civitas (Data Center)
+// Modul Manajemen Pengguna & Civitas (Pure React Redux State)
 Route::prefix('civitas')->name('civitas.')->group(function () {
     // 1. Siswa
-    Route::get('/siswa', [CivitasController::class, 'siswa'])->name('siswa.index');
-    Route::get('/siswa/rfid', [CivitasController::class, 'siswaRfid'])->name('siswa.rfid');
-    Route::get('/siswa/mutasi', [CivitasController::class, 'siswaMutasi'])->name('siswa.mutasi');
-    Route::get('/siswa/{id}', [CivitasController::class, 'siswaShow'])->name('siswa.show');
+    Route::inertia('/siswa', 'Civitas/Siswa/Index')->name('siswa.index');
+    Route::inertia('/siswa/rfid', 'Civitas/Siswa/Rfid')->name('siswa.rfid');
+    Route::inertia('/siswa/mutasi', 'Civitas/Siswa/Mutasi')->name('siswa.mutasi');
+    Route::get('/siswa/{id}', fn (string $id): Response => Inertia::render('Civitas/Siswa/Show', ['studentId' => $id]))->name('siswa.show');
 
     // 2. Guru & Asatidz
-    Route::get('/guru', [CivitasController::class, 'guru'])->name('guru.index');
-    Route::get('/guru/penugasan', [CivitasController::class, 'guruPenugasan'])->name('guru.penugasan');
-    Route::get('/guru/wali-bk', [CivitasController::class, 'guruWaliBk'])->name('guru.wali-bk');
+    Route::inertia('/guru', 'Civitas/Guru/Index')->name('guru.index');
+    Route::inertia('/guru/penugasan', 'Civitas/Guru/Penugasan')->name('guru.penugasan');
+    Route::inertia('/guru/wali-bk', 'Civitas/Guru/WaliBk')->name('guru.wali-bk');
+    Route::get('/guru/{id}', fn (string $id): Response => Inertia::render('Civitas/Guru/Show', ['teacherId' => $id]))->name('guru.show');
 
     // 3. Pengurus & Staf
-    Route::get('/staf', [CivitasController::class, 'staf'])->name('staf.index');
+    Route::inertia('/staf', 'Civitas/Staf/Index')->name('staf.index');
 });
 
-// Modul Kesiswaan & Kedisiplinan
+// Modul Kesiswaan & Kedisiplinan (Pure React Redux State)
 Route::prefix('kesiswaan')->name('kesiswaan.')->group(function () {
-    Route::get('/', [KesiswaanController::class, 'perizinan'])->name('index');
-    Route::get('/perizinan', [KesiswaanController::class, 'perizinan'])->name('perizinan');
-    Route::get('/prestasi', [KesiswaanController::class, 'prestasi'])->name('prestasi');
-    Route::get('/prestasi/kategori', [KesiswaanController::class, 'prestasiKategori'])->name('prestasi.kategori');
-    Route::get('/prestasi/peringkat', [KesiswaanController::class, 'prestasiPeringkat'])->name('prestasi.peringkat');
-    Route::get('/pelanggaran', [KesiswaanController::class, 'pelanggaran'])->name('pelanggaran');
-    Route::get('/takzir', [KesiswaanController::class, 'takzir'])->name('takzir');
-    Route::get('/asrama', [KesiswaanController::class, 'asrama'])->name('asrama');
+    Route::inertia('/', 'Kesiswaan/Perizinan')->name('index');
+    Route::inertia('/perizinan', 'Kesiswaan/Perizinan')->name('perizinan');
+    Route::inertia('/prestasi', 'Kesiswaan/Prestasi')->name('prestasi');
+    Route::inertia('/prestasi/kategori', 'Kesiswaan/PrestasiKategori')->name('prestasi.kategori');
+    Route::inertia('/prestasi/peringkat', 'Kesiswaan/PrestasiPeringkat')->name('prestasi.peringkat');
+    Route::inertia('/pelanggaran', 'Kesiswaan/Pelanggaran')->name('pelanggaran');
+    Route::inertia('/pelanggaran/kategori', 'Kesiswaan/PelanggaranKategori')->name('pelanggaran.kategori');
+    Route::inertia('/pelanggaran/akumulasi', 'Kesiswaan/PelanggaranAkumulasi')->name('pelanggaran.akumulasi');
+    Route::inertia('/takzir', 'Kesiswaan/Takzir')->name('takzir');
+    Route::inertia('/asrama', 'Kesiswaan/Asrama')->name('asrama');
 });
 
-// Modul Presensi Terpadu, RFID Gerbang & Otomatisasi
+// Modul Presensi Terpadu, RFID Gerbang & Otomatisasi (Pure React Redux State)
 Route::prefix('presensi')->name('presensi.')->group(function () {
-    Route::get('/', [PresensiController::class, 'index'])->name('index');
-    Route::get('/siswa', [PresensiController::class, 'siswa'])->name('siswa');
-    Route::get('/guru', [PresensiController::class, 'guru'])->name('guru');
-    Route::get('/mapel', [PresensiController::class, 'mapel'])->name('mapel');
-    Route::get('/mapel/{code}', [PresensiController::class, 'mapelShow'])->name('mapel.show');
-    Route::get('/mapel/{code}/pertemuan/{meeting}', [PresensiController::class, 'mapelMeeting'])->name('mapel.meeting');
-    Route::get('/rfid', [PresensiController::class, 'rfid'])->name('rfid');
-    Route::get('/gate', [PresensiController::class, 'gate'])->name('gate');
-    Route::get('/otomatis', [PresensiController::class, 'otomatis'])->name('otomatis');
-    Route::get('/jadwal', [PresensiController::class, 'jadwal'])->name('jadwal');
-    Route::get('/notifikasi', [PresensiController::class, 'notifikasi'])->name('notifikasi');
+    Route::inertia('/', 'Presensi/Monitoring')->name('index');
+    Route::inertia('/siswa', 'Presensi/Siswa')->name('siswa');
+    Route::inertia('/guru', 'Presensi/Guru')->name('guru');
+    Route::inertia('/mapel', 'Presensi/Mapel')->name('mapel');
+    Route::get('/mapel/{code}', fn (string $code): Response => Inertia::render('Presensi/MapelShow', ['code' => $code]))->name('mapel.show');
+    Route::get('/mapel/{code}/pertemuan/{meeting}', fn (string $code, int $meeting = 12): Response => Inertia::render('Presensi/MapelMeeting', [
+        'code' => $code,
+        'meetingNumber' => max(1, min(16, $meeting)),
+    ]))->name('mapel.meeting');
+    Route::inertia('/rfid', 'Presensi/RfidGerbang')->name('rfid');
+    Route::inertia('/gate', 'Presensi/TerminalGate')->name('gate');
+    Route::inertia('/otomatis', 'Presensi/Otomatis')->name('otomatis');
+    Route::inertia('/jadwal', 'Presensi/Jadwal')->name('jadwal');
+    Route::inertia('/notifikasi', 'Presensi/NotifikasiWali')->name('notifikasi');
 });
 
-// Modul Pengaturan & Master Sistem
+// Modul Pengaturan & Master Sistem (Pure React Redux State)
 Route::prefix('pengaturan')->name('pengaturan.')->group(function () {
-    Route::get('/', [PengaturanController::class, 'setting'])->name('index');
-    Route::get('/lembaga', [PengaturanController::class, 'lembaga'])->name('lembaga');
-    Route::get('/satelit', [PengaturanController::class, 'satelit'])->name('satelit');
-    Route::get('/rbac', [PengaturanController::class, 'rbac'])->name('rbac');
-    Route::get('/setting', [PengaturanController::class, 'setting'])->name('setting');
+    Route::inertia('/', 'Pengaturan/Setting')->name('index');
+    Route::inertia('/lembaga', 'Pengaturan/Lembaga')->name('lembaga');
+    Route::inertia('/satelit', 'Pengaturan/Satelit')->name('satelit');
+    Route::inertia('/rbac', 'Pengaturan/Rbac')->name('rbac');
+    Route::inertia('/setting', 'Pengaturan/Setting')->name('setting');
 });
 
 // Direct alias routes for quick navigation
-Route::get('/siswa', [CivitasController::class, 'siswa']);
-Route::get('/guru', [CivitasController::class, 'guru']);
-Route::get('/staf', [CivitasController::class, 'staf']);
-Route::get('/setting', [PengaturanController::class, 'setting']);
+Route::inertia('/siswa', 'Civitas/Siswa/Index');
+Route::inertia('/guru', 'Civitas/Guru/Index');
+Route::inertia('/staf', 'Civitas/Staf/Index');
+Route::inertia('/setting', 'Pengaturan/Setting');
 
 // Admin Alias Routes
 Route::prefix('admin/akademik')->group(function () {
-    Route::get('/', [AkademikController::class, 'jadwal']);
-    Route::get('/jadwal', [AkademikController::class, 'jadwal']);
-    Route::get('/rombel', [AkademikController::class, 'rombel']);
-    Route::get('/mapel', [AkademikController::class, 'mapel']);
-    Route::get('/kalender', [AkademikController::class, 'kalender']);
+    Route::inertia('/', 'Akademik/Jadwal');
+    Route::inertia('/jadwal', 'Akademik/Jadwal');
+    Route::inertia('/tahun-ajaran', 'Akademik/TahunAjaran');
+    Route::inertia('/jurusan', 'Akademik/Jurusan');
+    Route::inertia('/rombel', 'Akademik/Rombel');
+    Route::inertia('/mapel', 'Akademik/Mapel');
+    Route::inertia('/kalender', 'Akademik/Kalender');
+    Route::inertia('/kenaikan', 'Akademik/KenaikanKelulusan');
 });

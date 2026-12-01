@@ -46,7 +46,7 @@ export default function PresensiMapelShow({ code = 'MKB-RPL-01' }) {
         <AppLayout
             title={`Matriks Pertemuan — ${code}`}
             breadcrumb={[
-                { label: 'Beranda', href: '/admin/dashboard' },
+                { label: 'Presensi Harian & Mapel', href: '/presensi/mapel' },
                 { label: 'Absensi & Jurnal Mapel', href: '/presensi/mapel' },
                 { label: code },
             ]}

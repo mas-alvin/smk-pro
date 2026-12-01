@@ -1,14 +1,16 @@
 import React, { useState } from 'react';
+import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
 import AppLayout from '../../layouts/AppLayout';
 import PageHeader from '../../components/common/PageHeader';
 import Modal from '../../components/common/Modal';
 
-export default function PresensiTerminalGate({ terminals = [], recentTaps = [] }) {
+export default function PresensiTerminalGate() {
+    const { terminals, recentGateTaps: recentTaps } = useSelector((state) => state.attendance);
     const [showTapModal, setShowTapModal] = useState(false);
 
     return (
-        <AppLayout title="Terminal Gerbang" breadcrumb={[{ label: 'Beranda', href: '/admin/dashboard' }, { label: 'Terminal Gerbang' }]}>
+        <AppLayout title="Terminal Gerbang" breadcrumb={[{ label: 'Gerbang RFID & Aturan', href: '/presensi/rfid' }, { label: 'Terminal Gerbang' }]}>
             <PageHeader variant="hub" title="Terminal Gerbang" description="Pemantauan status perangkat reader kartu RFID, gerbang masuk keluar, dan stream verifikasi langsung." />
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">

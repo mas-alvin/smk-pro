@@ -55,7 +55,7 @@ export default function PengaturanRbac() {
     );
 
     return (
-        <AppLayout title="Role & Hak Akses" breadcrumb={[{ label: 'Beranda', href: '/admin/dashboard' }, { label: 'Role & Hak Akses' }]}>
+        <AppLayout title="Role & Hak Akses" breadcrumb={[{ label: 'Akses & Sistem', href: '/pengaturan/setting' }, { label: 'Role & Hak Akses' }]}>
             <PageHeader variant="list" title="Role & Hak Akses (RBAC Terpusat)" description="Pengelolaan matriks permission per modul serta penugasan multi-role pengguna dalam sistem terpadu (Akademik, Kesiswaan, Presensi, dan Gerbang RFID)." />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

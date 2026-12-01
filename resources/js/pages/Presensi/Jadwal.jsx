@@ -61,7 +61,7 @@ export default function PresensiJadwal() {
     );
 
     return (
-        <AppLayout title="Jadwal Presensi" breadcrumb={[{ label: 'Beranda', href: '/admin/dashboard' }, { label: 'Monitoring Presensi', href: '/presensi' }, { label: 'Jadwal Presensi' }]}>
+        <AppLayout title="Jadwal Presensi & Jam" breadcrumb={[{ label: 'Gerbang RFID & Aturan', href: '/presensi/rfid' }, { label: 'Jadwal Presensi & Jam' }]}>
             <PageHeader variant="list" title="Jadwal Presensi & Batas Jam Check-In / Check-Out" description="Konfigurasi jam buka check-in minimal (sebelum itu ditolak), batas masuk tepat waktu, batas akhir check-in terlambat, serta jam maksimal check-out." />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

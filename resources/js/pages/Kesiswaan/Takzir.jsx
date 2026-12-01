@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useSelector } from 'react-redux';
 import { CheckCircle2, Clock, FileText, Zap } from 'lucide-react';
 import { toast } from 'react-toastify';
 import AppLayout from '../../layouts/AppLayout';
@@ -7,7 +8,8 @@ import StatCard from '../../components/common/StatCard';
 import DataTable from '../../components/tables/DataTable';
 import Modal from '../../components/common/Modal';
 
-export default function KesiswaanTakzir({ stats = {}, violations = [] }) {
+export default function KesiswaanTakzir() {
+    const { takzirStats: stats, takzirViolations: violations } = useSelector((state) => state.kesiswaan);
     const [catFilter, setCatFilter] = useState('all');
     const [showModal, setShowModal] = useState(false);
 
@@ -29,7 +31,7 @@ export default function KesiswaanTakzir({ stats = {}, violations = [] }) {
     );
 
     return (
-        <AppLayout title="Pelanggaran & Disiplin" breadcrumb={[{ label: 'Beranda', href: '/admin/dashboard' }, { label: 'Pelanggaran & Disiplin' }]}>
+        <AppLayout title="Log Pelanggaran Siswa" breadcrumb={[{ label: 'Manajemen Pelanggaran', href: '/kesiswaan/pelanggaran' }, { label: 'Log Pelanggaran Siswa' }]}>
             <PageHeader variant="list" title="Pelanggaran & Disiplin" description="Pencatatan pelanggaran tata tertib dan tindak lanjut pembinaan oleh guru BK serta kesiswaan." />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

@@ -102,7 +102,6 @@ export default function KesiswaanPrestasiKategori() {
         <AppLayout
             title="Kategori Prestasi"
             breadcrumb={[
-                { label: 'Beranda', href: '/admin/dashboard' },
                 { label: 'Manajemen Prestasi', href: '/kesiswaan/prestasi' },
                 { label: 'Kategori Prestasi' },
             ]}

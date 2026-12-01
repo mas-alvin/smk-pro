@@ -1,11 +1,13 @@
 import React, { useMemo } from 'react';
+import { useSelector } from 'react-redux';
 import { GraduationCap, UserMinus, UserPlus } from 'lucide-react';
 import AppLayout from '../../../layouts/AppLayout';
 import PageHeader from '../../../components/common/PageHeader';
 import StatCard from '../../../components/common/StatCard';
 import DataTable from '../../../components/tables/DataTable';
 
-export default function CivitasSiswaMutasi({ stats = {}, mutations = [], alumniHighlights = [] }) {
+export default function CivitasSiswaMutasi() {
+    const { stats, mutations, alumniHighlights } = useSelector((state) => state.civitas);
     const columns = useMemo(
         () => [
             { header: 'Nama Siswa', accessorKey: 'name', cell: ({ getValue }) => <span className="font-semibold text-slate-900">{getValue()}</span> },
@@ -18,7 +20,13 @@ export default function CivitasSiswaMutasi({ stats = {}, mutations = [], alumniH
     );
 
     return (
-        <AppLayout title="Mutasi & Alumni" breadcrumb={[{ label: 'Beranda', href: '/admin/dashboard' }, { label: 'Mutasi & Alumni' }]}>
+        <AppLayout
+            title="Mutasi & Alumni"
+            breadcrumb={[
+                { label: 'Manajemen Siswa', href: '/civitas/siswa' },
+                { label: 'Mutasi & Alumni' },
+            ]}
+        >
             <PageHeader variant="list" title="Mutasi & Alumni" description="Catatan perpindahan siswa masuk/keluar serta rekap kelulusan tracer study alumni." />
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

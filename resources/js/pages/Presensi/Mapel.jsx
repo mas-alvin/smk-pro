@@ -130,8 +130,7 @@ export default function PresensiMapel() {
         <AppLayout
             title="Absensi & Jurnal Mapel"
             breadcrumb={[
-                { label: 'Beranda', href: '/admin/dashboard' },
-                { label: 'Monitoring Presensi', href: '/presensi' },
+                { label: 'Presensi Harian & Mapel', href: '/presensi/mapel' },
                 { label: 'Absensi & Jurnal Mapel' },
             ]}
         >

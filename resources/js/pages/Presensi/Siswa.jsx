@@ -98,8 +98,7 @@ export default function PresensiSiswa() {
         <AppLayout
             title="Presensi Siswa"
             breadcrumb={[
-                { label: 'Beranda', href: '/admin/dashboard' },
-                { label: 'Monitoring Presensi', href: '/presensi' },
+                { label: 'Presensi Harian & Mapel', href: '/presensi/siswa' },
                 { label: 'Presensi Siswa' },
             ]}
         >

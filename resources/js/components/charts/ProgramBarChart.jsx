@@ -1,12 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { barY, defineChart, group, groupBy } from '@tanstack/charts';
+import { barY, defineChart, groupBy, text } from '@tanstack/charts';
 import { Chart } from '@tanstack/charts/react';
 import { scaleBand } from '@tanstack/charts/scales/band';
 import { scaleLinear } from '@tanstack/charts/scales/linear';
 import { scaleOrdinal } from '@tanstack/charts/scales/ordinal';
 import { tooltip } from '@tanstack/charts/tooltip';
-import { BarChart3 } from 'lucide-react';
-import { Badge } from '../ui';
 
 const DEFAULT_OBSERVATIONS = [
     { program: 'RPL', rombel: 'X RPL 1', gender: 'Putra', attendance: 97.4, students: 34, points: 45 },
@@ -31,10 +29,15 @@ const DEFAULT_OBSERVATIONS = [
     { program: 'Akuntansi', rombel: 'XII AKL 1', gender: 'Putri', attendance: 97.2, students: 31, points: 54 },
 ];
 
+const SHORT_PROGRAM = {
+    'Tata Busana': 'Busana',
+    Akuntansi: 'AKL',
+};
+
 const REDUCER_METRICS = [
-    { id: 'attendance', label: 'Mean Kehadiran (%)', field: 'attendance', axisLabel: 'Rata-Rata Kehadiran (%)' },
-    { id: 'students', label: 'Mean Siswa / Rombel', field: 'students', axisLabel: 'Rata-Rata Siswa per Rombel' },
-    { id: 'points', label: 'Mean Poin Prestasi', field: 'points', axisLabel: 'Rata-Rata Poin Prestasi' },
+    { id: 'attendance', label: 'Mean Kehadiran (%)', field: 'attendance', axisLabel: 'Mean kehadiran (%)' },
+    { id: 'students', label: 'Mean Siswa / Rombel', field: 'students', axisLabel: 'Mean siswa / rombel' },
+    { id: 'points', label: 'Mean Poin Prestasi', field: 'points', axisLabel: 'Mean poin prestasi' },
 ];
 
 export default function ProgramBarChart({ observations = DEFAULT_OBSERVATIONS }) {
@@ -43,59 +46,81 @@ export default function ProgramBarChart({ observations = DEFAULT_OBSERVATIONS })
     const sourceRows = observations && observations.length > 0 ? observations : DEFAULT_OBSERVATIONS;
     const activeMetric = REDUCER_METRICS.find((m) => m.id === metricId) || REDUCER_METRICS[0];
 
-    const reducedRows = useMemo(
-        () =>
-            groupBy(sourceRows, {
-                by: {
-                    program: 'program',
-                    gender: 'gender',
-                },
-                outputs: {
-                    meanValue: { value: activeMetric.field, reduce: 'mean' },
-                    sampleCount: { reduce: 'count' },
-                },
-            }).map((row) => ({
-                ...row,
-                meanValue: Number(row.meanValue.toFixed(1)),
-            })),
-        [sourceRows, activeMetric.field],
-    );
+    const reducedRows = useMemo(() => {
+        const grouped = groupBy(sourceRows, {
+            by: {
+                program: 'program',
+                gender: 'gender',
+            },
+            outputs: {
+                meanValue: { value: activeMetric.field, reduce: 'mean' },
+                sampleCount: { reduce: 'count' },
+            },
+        });
 
-    const overallMean = useMemo(() => {
-        if (!reducedRows.length) return '0';
-        const avg = reducedRows.reduce((sum, r) => sum + r.meanValue, 0) / reducedRows.length;
-        return avg.toFixed(1);
-    }, [reducedRows]);
+        const programOrder = [...new Set(sourceRows.map((row) => row.program))];
+
+        return grouped
+            .map((row) => {
+                const value = Number(row.meanValue.toFixed(1));
+                const shortName = SHORT_PROGRAM[row.program] || row.program;
+                const genderCode = row.gender === 'Putra' ? 'Pa' : 'Pi';
+                return {
+                    ...row,
+                    meanValue: value,
+                    meanLabel: value.toLocaleString('en-US', {
+                        minimumFractionDigits: Number.isInteger(value) ? 0 : 1,
+                        maximumFractionDigits: 1,
+                    }),
+                    barLabel: `${shortName} (${genderCode})`,
+                };
+            })
+            .sort((a, b) => {
+                const pDiff = programOrder.indexOf(a.program) - programOrder.indexOf(b.program);
+                if (pDiff !== 0) {
+                    return pDiff;
+                }
+                return a.gender === 'Putra' ? -1 : 1;
+            });
+    }, [sourceRows, activeMetric.field]);
 
     const definition = useMemo(() => {
-        const categories = [...new Set(reducedRows.map((r) => r.program))];
+        const categories = reducedRows.map((r) => r.barLabel);
+        const maxVal = Math.max(...reducedRows.map((r) => r.meanValue), 10);
 
         return defineChart({
             marks: [
                 barY(reducedRows, {
-                    x: 'program',
+                    x: 'barLabel',
                     y: 'meanValue',
-                    z: 'gender',
                     color: 'gender',
-                    layout: group({ padding: 0.16 }),
-                    inset: 2,
-                    radius: { end: 3 },
+                    inset: 0,
+                    radius: 0,
+                }),
+                text(reducedRows, {
+                    x: 'barLabel',
+                    y: 'meanValue',
+                    text: 'meanLabel',
+                    anchor: 'middle',
+                    dy: -8,
+                    fontSize: 11,
+                    fontWeight: 600,
+                    fill: '#0f172a',
                 }),
             ],
             scales: {
                 x: {
-                    scale: () => scaleBand().domain(categories).padding(0.24),
+                    scale: () => scaleBand().domain(categories).padding(0.14),
                 },
                 y: {
-                    scale: scaleLinear,
-                    nice: true,
+                    scale: () => scaleLinear().domain([0, Math.ceil(maxVal * 1.15)]),
                     grid: true,
                     axis: { label: activeMetric.axisLabel },
                 },
             },
             color: {
                 domain: ['Putra', 'Putri'],
-                scale: () => scaleOrdinal().range(['#2563eb', '#059669']),
+                scale: () => scaleOrdinal().range(['#0284c7', '#059669']),
             },
             svgAnimation: true,
             tooltip,
@@ -105,23 +130,13 @@ export default function ProgramBarChart({ observations = DEFAULT_OBSERVATIONS })
     return (
         <div className="bg-white rounded-sm border border-slate-200/90 shadow-2xs overflow-hidden flex flex-col justify-between h-full">
             <div className="px-5 py-3.5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                <div className="flex items-start gap-3">
-                    <div className="w-8 h-8 rounded-sm bg-emerald-50 border border-emerald-200/70 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5">
-                        <BarChart3 className="w-4 h-4" />
-                    </div>
-                    <div>
-                        <div className="flex items-center gap-2 flex-wrap">
-                            <h3 className="font-bold text-slate-900 text-sm">
-                                Rata-Rata Statistik per Program (Mean Reducer Bars)
-                            </h3>
-                            <Badge tone="emerald" className="font-mono text-[10px]">
-                                groupBy reduce: &apos;mean&apos;
-                            </Badge>
-                        </div>
-                        <p className="text-xs text-slate-500 mt-0.5">
-                            Agregasi mean otomatis dari {sourceRows.length} observasi rombel Putra &amp; Putri via TanStack Charts
-                        </p>
-                    </div>
+                <div>
+                    <h3 className="font-bold text-slate-900 text-sm tracking-tight">
+                        Mean Statistik Rombel Putra &amp; Putri
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                        Rata-rata {sourceRows.length} observasi rombel menggunakan TanStack Mean Reducer Bars
+                    </p>
                 </div>
 
                 <div className="flex items-center gap-1 self-start sm:self-auto bg-slate-50 p-1 rounded-sm border border-slate-200/80">
@@ -142,30 +157,30 @@ export default function ProgramBarChart({ observations = DEFAULT_OBSERVATIONS })
                 </div>
             </div>
 
-            <div className="px-5 py-4 flex-1 flex items-center">
+            <div className="px-4 py-4 flex-1 flex items-center">
                 <div className="relative h-72 w-full">
                     <Chart
                         definition={definition}
                         height={288}
-                        ariaLabel="Grafik Mean Reducer Bars per program keahlian"
+                        ariaLabel="Grafik Mean Reducer Bars per program keahlian Putra dan Putri"
                     />
                 </div>
             </div>
 
-            <div className="px-5 py-3 border-t border-slate-100 bg-slate-50/40 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
-                <div className="flex items-center gap-4">
+            <div className="px-5 py-3 border-t border-slate-100 bg-slate-50/40 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-5">
                     <div className="flex items-center gap-2">
-                        <span className="w-3 h-3 rounded-sm bg-[#2563eb] inline-block" />
-                        <span className="text-slate-600 font-medium text-xs">Rombel Putra</span>
+                        <span className="w-3 h-3 rounded-sm bg-[#0284c7] inline-block" />
+                        <span className="text-slate-700 font-medium text-xs">Rombel Putra (Pa)</span>
                     </div>
                     <div className="flex items-center gap-2">
                         <span className="w-3 h-3 rounded-sm bg-[#059669] inline-block" />
-                        <span className="text-slate-600 font-medium text-xs">Rombel Putri</span>
+                        <span className="text-slate-700 font-medium text-xs">Rombel Putri (Pi)</span>
                     </div>
                 </div>
-                <Badge tone="emerald">
-                    Mean Keseluruhan: {overallMean} {metricId === 'attendance' ? '%' : metricId === 'students' ? 'Siswa/Rombel' : 'Poin'}
-                </Badge>
+                <span className="text-[11px] font-mono text-slate-500">
+                    groupBy reduce: &apos;mean&apos;
+                </span>
             </div>
         </div>
     );

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useSelector } from 'react-redux';
 import { CheckCircle2, Clock, FileCheck, ShieldCheck } from 'lucide-react';
 import { toast } from 'react-toastify';
 import AppLayout from '../../layouts/AppLayout';
@@ -7,7 +8,8 @@ import StatCard from '../../components/common/StatCard';
 import DataTable from '../../components/tables/DataTable';
 import Modal from '../../components/common/Modal';
 
-export default function PresensiMonitoring({ stats = {}, records = [], dormResidents = [] }) {
+export default function PresensiMonitoring() {
+    const { monitoringStats: stats, monitoringRecords: records, dormResidents } = useSelector((state) => state.attendance);
     const [campusFilter, setCampusFilter] = useState('all');
     const [domicileFilter, setDomicileFilter] = useState('all');
     const [showInputModal, setShowInputModal] = useState(false);
@@ -44,7 +46,7 @@ export default function PresensiMonitoring({ stats = {}, records = [], dormResid
     );
 
     return (
-        <AppLayout title="Monitoring Presensi" breadcrumb={[{ label: 'Beranda', href: '/admin/dashboard' }, { label: 'Monitoring Presensi' }]}>
+        <AppLayout title="Monitoring Presensi" breadcrumb={[{ label: 'Monitoring Presensi' }]}>
             <PageHeader variant="list" title="Monitoring Presensi" description="Rekapitulasi kehadiran siswa, anak kos/asrama, guru, dan staf terhubung terminal RFID." />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

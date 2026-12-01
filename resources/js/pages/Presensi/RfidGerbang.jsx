@@ -224,7 +224,7 @@ export default function PresensiRfidGerbang() {
     );
 
     return (
-        <AppLayout title="Presensi RFID Gerbang" breadcrumb={[{ label: 'Beranda', href: '/admin/dashboard' }, { label: 'Monitoring Presensi', href: '/presensi' }, { label: 'Presensi RFID Gerbang' }]}>
+        <AppLayout title="Presensi RFID Gerbang" breadcrumb={[{ label: 'Gerbang RFID & Aturan', href: '/presensi/rfid' }, { label: 'Presensi RFID Gerbang' }]}>
             <div ref={stageRef} className="space-y-6 bg-slate-50">
                 <PageHeader variant="list" title="Presensi RFID Gerbang" description={`Layar pemindaian kartu RFID gerbang siswa & guru yang terhubung langsung ke jadwal minimal check-in (${scheduleRule.minCheckIn}), toleransi terlambat (${scheduleRule.maxCheckIn}), debounce 15 detik, dan notifikasi wali.`} />
 

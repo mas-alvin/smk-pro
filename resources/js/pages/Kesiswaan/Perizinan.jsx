@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
 import { Briefcase, CheckCircle2, Clock, Eye, FileText, Plus } from 'lucide-react';
 import { toast } from 'react-toastify';
 import AppLayout from '../../layouts/AppLayout';
@@ -7,6 +8,8 @@ import StatCard from '../../components/common/StatCard';
 import DataTable from '../../components/tables/DataTable';
 import Modal from '../../components/common/Modal';
 import { Badge, Button, Checkbox, Combobox, Input, Select, Textarea } from '../../components/ui';
+import { updatePermissionStatus } from '../../store/slices/kesiswaanSlice';
+import { sanitizeText, useActionLock } from '../../utils/security';
 
 const STUDENT_OPTIONS = [
     { value: 'Randi Pangalila Putra', label: 'Randi Pangalila Putra', description: 'XII RPL 1 • Putra' },
@@ -16,8 +19,11 @@ const STUDENT_OPTIONS = [
     { value: 'Faris Dimas Hidayatullah', label: 'Faris Dimas Hidayatullah', description: 'XI TKJ 1 • Putra' },
 ];
 
-export default function KesiswaanPerizinan({ stats = {}, permissions: initialPermissions = [] }) {
-    const [permissions, setPermissions] = useState(initialPermissions);
+export default function KesiswaanPerizinan() {
+    const dispatch = useDispatch();
+    const { stats, permissions: reduxPermissions } = useSelector((state) => state.kesiswaan);
+    const { runLocked } = useActionLock();
+    const [permissions, setPermissions] = useState(reduxPermissions);
     const [statusFilter, setStatusFilter] = useState('all');
     const [selectedItem, setSelectedItem] = useState(null);
     const [showAddModal, setShowAddModal] = useState(false);
@@ -67,15 +73,18 @@ export default function KesiswaanPerizinan({ stats = {}, permissions: initialPer
 
     const handleDecision = (status) => {
         if (!selectedItem) return;
-        setPermissions((prev) =>
-            prev.map((item) => (item.id === selectedItem.id ? { ...item, status } : item)),
-        );
-        if (status === 'APPROVED') {
-            toast.success(`Izin ${selectedItem.student_name} disetujui dan disinkronkan ke RFID.`);
-        } else {
-            toast.error(`Pengajuan izin ${selectedItem.student_name} ditolak.`);
-        }
-        setSelectedItem(null);
+        runLocked(() => {
+            setPermissions((prev) =>
+                prev.map((item) => (item.id === selectedItem.id ? { ...item, status } : item)),
+            );
+            dispatch(updatePermissionStatus({ id: selectedItem.id, status }));
+            if (status === 'APPROVED') {
+                toast.success(`Izin ${selectedItem.student_name} disetujui dan disinkronkan ke RFID.`);
+            } else {
+                toast.error(`Pengajuan izin ${selectedItem.student_name} ditolak.`);
+            }
+            setSelectedItem(null);
+        });
     };
 
     const columns = useMemo(
@@ -132,12 +141,8 @@ export default function KesiswaanPerizinan({ stats = {}, permissions: initialPer
 
     return (
         <AppLayout
-            title="E-Perizinan"
-            breadcrumb={[
-                { label: 'Beranda', href: '/admin/dashboard' },
-                { label: 'Kesiswaan & Disiplin' },
-                { label: 'E-Perizinan' },
-            ]}
+            title={terms.permit_menu || 'E-Perizinan'}
+            breadcrumb={[{ label: terms.permit_menu || 'E-Perizinan' }]}
         >
             <PageHeader
                 variant="list"

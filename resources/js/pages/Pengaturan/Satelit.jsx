@@ -1,11 +1,13 @@
 import React, { useMemo } from 'react';
+import { useSelector } from 'react-redux';
 import { Cloud, ShieldCheck } from 'lucide-react';
 import AppLayout from '../../layouts/AppLayout';
 import PageHeader from '../../components/common/PageHeader';
 import StatCard from '../../components/common/StatCard';
 import DataTable from '../../components/tables/DataTable';
 
-export default function PengaturanSatelit({ applications = [] }) {
+export default function PengaturanSatelit() {
+    const applications = useSelector((state) => state.settings.satelliteApps);
     const columns = useMemo(
         () => [
             { header: 'Nama Aplikasi / Modul', accessorKey: 'name', cell: ({ row }) => <div><div className="font-semibold text-slate-900">{row.original.name}</div><div className="text-[11px] font-mono text-slate-400">{row.original.client_id}</div></div> },
@@ -17,7 +19,7 @@ export default function PengaturanSatelit({ applications = [] }) {
     );
 
     return (
-        <AppLayout title="Aplikasi Satelit" breadcrumb={[{ label: 'Beranda', href: '/admin/dashboard' }, { label: 'Aplikasi Satelit' }]}>
+        <AppLayout title="Aplikasi Satelit" breadcrumb={[{ label: 'Lembaga & Satelit', href: '/pengaturan/lembaga' }, { label: 'Aplikasi Satelit' }]}>
             <PageHeader variant="list" title="Aplikasi Satelit & OAuth 2.0" description="Integrasi portal eksternal seperti Portal Wali Mobile dan CBT Exam Center yang terhubung dengan sistem terpadu." />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

@@ -1,11 +1,13 @@
 import React, { useMemo } from 'react';
+import { useSelector } from 'react-redux';
 import { IdCard, Users } from 'lucide-react';
 import AppLayout from '../../../layouts/AppLayout';
 import PageHeader from '../../../components/common/PageHeader';
 import StatCard from '../../../components/common/StatCard';
 import DataTable from '../../../components/tables/DataTable';
 
-export default function CivitasStafIndex({ stats = {}, staffMembers = [] }) {
+export default function CivitasStafIndex() {
+    const { stats, staffMembers } = useSelector((state) => state.civitas);
     const columns = useMemo(
         () => [
             { header: 'Nama & Jabatan', accessorKey: 'name', cell: ({ row }) => <div><div className="font-semibold text-slate-900">{row.original.name}</div><div className="text-[11px] text-slate-400">{row.original.position}</div></div> },
@@ -19,7 +21,7 @@ export default function CivitasStafIndex({ stats = {}, staffMembers = [] }) {
     );
 
     return (
-        <AppLayout title="Direktori Staf" breadcrumb={[{ label: 'Beranda', href: '/admin/dashboard' }, { label: 'Direktori Staf' }]}>
+        <AppLayout title="Pengurus & Staf" breadcrumb={[{ label: 'Pengurus & Staf' }]}>
             <PageHeader variant="list" title="Direktori Staf & Pengurus" description="Tenaga kependidikan, operator presensi, IT, keamanan gerbang, dan pengurus asrama." />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

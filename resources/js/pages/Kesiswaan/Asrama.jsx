@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useSelector } from 'react-redux';
 import { Building2, Home, Users } from 'lucide-react';
 import { toast } from 'react-toastify';
 import AppLayout from '../../layouts/AppLayout';
@@ -7,7 +8,8 @@ import StatCard from '../../components/common/StatCard';
 import DataTable from '../../components/tables/DataTable';
 import Modal from '../../components/common/Modal';
 
-export default function KesiswaanAsrama({ stats = {}, dormitories = [] }) {
+export default function KesiswaanAsrama() {
+    const { dormStats: stats, dormitories } = useSelector((state) => state.kesiswaan);
     const [campusFilter, setCampusFilter] = useState('all');
     const [showModal, setShowModal] = useState(false);
 
@@ -29,7 +31,7 @@ export default function KesiswaanAsrama({ stats = {}, dormitories = [] }) {
     );
 
     return (
-        <AppLayout title="Asrama & Anak Kos" breadcrumb={[{ label: 'Beranda', href: '/admin/dashboard' }, { label: 'Asrama' }]}>
+        <AppLayout title="Asrama & Anak Kos" breadcrumb={[{ label: 'Asrama' }]}>
             <PageHeader variant="list" title="Asrama & Anak Kos" description="Pengelolaan kapasitas kamar asrama, kos mitra, pembina hunian, dan absen malam." />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

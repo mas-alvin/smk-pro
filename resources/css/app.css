@@ -206,3 +206,43 @@ html.sidebar-is-collapsed .desktop-sidebar-nav-item.is-group-active {
 ::-webkit-scrollbar-thumb:hover {
     background: #94a3b8;
 }
+
+/* Custom React Toastify Style: White card + Colored Border + Native Colored Progress Bar */
+.Toastify__toast-theme--light {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border: 1.5px solid #e2e8f0 !important;
+    box-shadow: 0 8px 20px -6px rgba(15, 23, 42, 0.14) !important;
+}
+
+.Toastify__toast-theme--light.Toastify__toast--success {
+    border-color: #16a34a !important;
+}
+
+.Toastify__toast-theme--light.Toastify__toast--error {
+    border-color: #dc2626 !important;
+}
+
+.Toastify__toast-theme--light.Toastify__toast--warning {
+    border-color: #d97706 !important;
+}
+
+.Toastify__toast-theme--light.Toastify__toast--info {
+    border-color: #2563eb !important;
+}
+
+.Toastify__toast-theme--light .Toastify__progress-bar--success {
+    background: #16a34a !important;
+}
+
+.Toastify__toast-theme--light .Toastify__progress-bar--error {
+    background: #dc2626 !important;
+}
+
+.Toastify__toast-theme--light .Toastify__progress-bar--warning {
+    background: #d97706 !important;
+}
+
+.Toastify__toast-theme--light .Toastify__progress-bar--info {
+    background: #2563eb !important;
+}

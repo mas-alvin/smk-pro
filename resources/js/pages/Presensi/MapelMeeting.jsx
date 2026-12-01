@@ -154,7 +154,7 @@ export default function PresensiMapelMeeting({ code = 'MKB-RPL-01', meetingNumbe
         <AppLayout
             title={`Pertemuan ke-${meetingNumber} — ${code}`}
             breadcrumb={[
-                { label: 'Beranda', href: '/admin/dashboard' },
+                { label: 'Presensi Harian & Mapel', href: '/presensi/mapel' },
                 { label: 'Absensi & Jurnal Mapel', href: '/presensi/mapel' },
                 { label: code, href: `/presensi/mapel/${code}` },
                 { label: `Pertemuan ke-${meetingNumber}` },

@@ -1,6 +1,124 @@
 import { createSlice } from '@reduxjs/toolkit';
 
 const initialState = {
+    academicStats: {
+        total_classes: 18,
+        total_subjects: 34,
+        active_teachers: 28,
+        weekly_schedules: 72,
+    },
+    academicYears: [
+        {
+            id: 'TA-2026-1',
+            year: '2026/2027',
+            semester: 'Ganjil',
+            start_date: '13 Jul 2026',
+            end_date: '19 Des 2026',
+            classes_count: 18,
+            students_count: 542,
+            status: 'Aktif',
+        },
+        {
+            id: 'TA-2026-2',
+            year: '2026/2027',
+            semester: 'Genap',
+            start_date: '04 Jan 2027',
+            end_date: '19 Jun 2027',
+            classes_count: 18,
+            students_count: 542,
+            status: 'Terjadwal',
+        },
+        {
+            id: 'TA-2025-2',
+            year: '2025/2026',
+            semester: 'Genap',
+            start_date: '05 Jan 2026',
+            end_date: '20 Jun 2026',
+            classes_count: 17,
+            students_count: 518,
+            status: 'Arsip',
+        },
+    ],
+    majors: [
+        {
+            id: 'JUR-RPL',
+            code: 'RPL',
+            name: 'Rekayasa Perangkat Lunak',
+            field: 'Teknologi Informasi & Komunikasi',
+            head: 'Ahmad Fauzi, S.Kom., M.T.',
+            accreditation: 'A (Unggul)',
+            rombels: 6,
+            students: 174,
+            quota: 72,
+            status: 'Aktif',
+        },
+        {
+            id: 'JUR-TKJ',
+            code: 'TKJ',
+            name: 'Teknik Komputer & Jaringan',
+            field: 'Teknologi Informasi & Komunikasi',
+            head: 'Budi Santoso, S.T.',
+            accreditation: 'A (Unggul)',
+            rombels: 5,
+            students: 148,
+            quota: 72,
+            status: 'Aktif',
+        },
+        {
+            id: 'JUR-TB',
+            code: 'TB',
+            name: 'Tata Busana & Kriya Tekstil',
+            field: 'Seni & Ekonomi Kreatif',
+            head: 'Dewi Sartika, S.Sn.',
+            accreditation: 'A',
+            rombels: 4,
+            students: 112,
+            quota: 64,
+            status: 'Aktif',
+        },
+        {
+            id: 'JUR-DKV',
+            code: 'DKV',
+            name: 'Desain Komunikasi Visual',
+            field: 'Teknologi & Desain Grafis',
+            head: 'Siti Aminah, M.Kom.',
+            accreditation: 'B+',
+            rombels: 2,
+            students: 60,
+            quota: 36,
+            status: 'Aktif',
+        },
+        {
+            id: 'JUR-AKL',
+            code: 'AKL',
+            name: 'Akuntansi & Keuangan Lembaga',
+            field: 'Bisnis & Manajemen',
+            head: 'Hendra Wijaya, S.Pd.',
+            accreditation: 'A',
+            rombels: 1,
+            students: 48,
+            quota: 36,
+            status: 'Aktif',
+        },
+    ],
+    classes: [
+        { code: 'X-RPL-1', name: 'X RPL 1', campus: 'Putra', homeroom: 'Danang Prasetyo, M.Pd', students_count: 32 },
+        { code: 'X-TKJ-1', name: 'X TKJ 1', campus: 'Putra', homeroom: 'Wahyu Hidayat, S.Kom', students_count: 30 },
+        { code: 'XI-RPL-1', name: 'XI RPL 1', campus: 'Putra', homeroom: 'Siti Aminah, M.Kom', students_count: 30 },
+        { code: 'XI-TKJ-2', name: 'XI TKJ 2', campus: 'Putra', homeroom: 'Budi Santoso, S.T', students_count: 28 },
+        { code: 'XII-RPL-1', name: 'XII RPL 1', campus: 'Putra', homeroom: 'Ahmad Fauzi, S.Kom', students_count: 32 },
+        { code: 'X-TB-1', name: 'X Tata Busana 1', campus: 'Putri', homeroom: 'Nur Lailatul, S.Pd', students_count: 26 },
+        { code: 'XI-TB-1', name: 'XI Tata Busana 1', campus: 'Putri', homeroom: 'Fatimah Zahra, M.Pd', students_count: 25 },
+    ],
+    subjects: [
+        { code: 'RPL-301', name: 'Pemrograman Web & Perangkat Bergerak', type: 'Kejuruan Produktif', hours: 6, lead_teacher: 'Ahmad Fauzi, S.Kom' },
+        { code: 'RPL-202', name: 'Basis Data & Pemodelan SQL', type: 'Kejuruan Produktif', hours: 4, lead_teacher: 'Siti Aminah, M.Kom' },
+        { code: 'TKJ-204', name: 'Administrasi Sistem Jaringan', type: 'Kejuruan Produktif', hours: 6, lead_teacher: 'Budi Santoso, S.T' },
+        { code: 'TB-103', name: 'Desain Busana & Kriya Tekstil', type: 'Kejuruan Produktif', hours: 6, lead_teacher: 'Nur Lailatul, S.Pd' },
+        { code: 'UMUM-01', name: 'Bahasa Indonesia & Literasi Teknis', type: 'Muatan Nasional', hours: 3, lead_teacher: 'Sri Wahyuni, S.Pd' },
+        { code: 'UMUM-02', name: 'Matematika Terapan & Logika Komputasi', type: 'Muatan Nasional', hours: 4, lead_teacher: 'Agus Priyono, M.Si' },
+        { code: 'PKK-301', name: 'Proyek Kreatif & Kewirausahaan', type: 'Kejuruan', hours: 5, lead_teacher: 'Hendra Wijaya, S.Pd' },
+    ],
     calendarEvents: [
         {
             id: 'EVT-01',
@@ -255,6 +373,34 @@ const academicSlice = createSlice({
         removeViolationCategory(state, action) {
             state.violationCategories = state.violationCategories.filter((c) => c.id !== action.payload);
         },
+        addAcademicYear(state, action) {
+            state.academicYears.unshift(action.payload);
+        },
+        activateAcademicYear(state, action) {
+            const targetId = action.payload;
+            state.academicYears = state.academicYears.map((y) => ({
+                ...y,
+                status: y.id === targetId ? 'Aktif' : y.status === 'Aktif' ? 'Arsip' : y.status,
+            }));
+        },
+        addMajor(state, action) {
+            state.majors.unshift(action.payload);
+        },
+        updateMajor(state, action) {
+            const { id, changes } = action.payload;
+            state.majors = state.majors.map((m) => (m.id === id ? { ...m, ...changes } : m));
+        },
+        removeMajor(state, action) {
+            state.majors = state.majors.filter((m) => m.id !== action.payload);
+        },
+        addRombel(state, action) {
+            state.classes.unshift(action.payload);
+            state.academicStats.total_classes += 1;
+        },
+        addSubject(state, action) {
+            state.subjects.unshift(action.payload);
+            state.academicStats.total_subjects += 1;
+        },
     },
 });
 
@@ -268,5 +414,12 @@ export const {
     removeAchievementCategory,
     addViolationCategory,
     removeViolationCategory,
+    addAcademicYear,
+    activateAcademicYear,
+    addMajor,
+    updateMajor,
+    removeMajor,
+    addRombel,
+    addSubject,
 } = academicSlice.actions;
 export default academicSlice.reducer;

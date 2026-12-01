@@ -1,5 +1,5 @@
-import '../css/app.css';
 import 'react-toastify/dist/ReactToastify.css';
+import '../css/app.css';
 
 import { createRoot } from 'react-dom/client';
 import { createInertiaApp } from '@inertiajs/react';
@@ -28,7 +28,7 @@ createInertiaApp({
                     newestOnTop
                     closeOnClick
                     pauseOnHover
-                    theme="colored"
+                    theme="light"
                     toastClassName="!text-xs !font-medium !rounded-sm !shadow-md"
                 />
             </Provider>,

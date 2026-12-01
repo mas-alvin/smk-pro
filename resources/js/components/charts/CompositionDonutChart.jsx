@@ -3,32 +3,38 @@ import { defineChart } from '@tanstack/charts';
 import { pie, polar, radialArc } from '@tanstack/charts/polar';
 import { Chart } from '@tanstack/charts/react';
 import { scaleOrdinal } from '@tanstack/charts/scales/ordinal';
-import { PieChart, TrendingUp } from 'lucide-react';
-import { Badge, Select } from '../ui';
+import { TrendingUp } from 'lucide-react';
+import { Select } from '../ui';
+
+const MONO_BLUE_PALETTE = ['#93c5fd', '#3b82f6', '#2563eb', '#1d4ed8', '#1e40af'];
 
 const DEFAULT_ATTENDANCE = [
-    { label: 'Hadir Tepat Waktu', unitLabel: 'Tepat Waktu', value: 468, color: '#059669' },
-    { label: 'Izin / PKL Industri', unitLabel: 'PKL / Izin', value: 38, color: '#2563eb' },
-    { label: 'Terlambat Tap', unitLabel: 'Terlambat', value: 14, color: '#f59e0b' },
-    { label: 'Presensi Otomatis', unitLabel: 'Otomatis', value: 12, color: '#7c3aed' },
-    { label: 'Belum Tap / Alpa', unitLabel: 'Alpa', value: 10, color: '#e11d48' },
+    { label: 'Hadir Tepat Waktu', unitLabel: 'Hadir', value: 468, color: MONO_BLUE_PALETTE[0] },
+    { label: 'Izin / PKL Industri', unitLabel: 'PKL / Izin', value: 38, color: MONO_BLUE_PALETTE[1] },
+    { label: 'Terlambat Tap', unitLabel: 'Terlambat', value: 14, color: MONO_BLUE_PALETTE[2] },
+    { label: 'Presensi Otomatis', unitLabel: 'Otomatis', value: 12, color: MONO_BLUE_PALETTE[3] },
+    { label: 'Belum Tap / Alpa', unitLabel: 'Alpa', value: 10, color: MONO_BLUE_PALETTE[4] },
 ];
 
 export default function CompositionDonutChart({ attendanceBreakdown = DEFAULT_ATTENDANCE, programs = [] }) {
     const [datasetKey, setDatasetKey] = useState('attendance'); // attendance | major
-    const [activeIdx, setActiveIdx] = useState(null); // null shows total inside center like shadcn Donut with Text
+    const [activeIdx, setActiveIdx] = useState(null);
 
     const items = useMemo(() => {
         if (datasetKey === 'major' && programs.length > 0) {
-            const palette = ['#059669', '#2563eb', '#7c3aed', '#f59e0b', '#0891b2'];
             return programs.map((p, idx) => ({
                 label: p.program,
                 unitLabel: p.program,
                 value: Number(p.male || 0) + Number(p.female || 0),
-                color: palette[idx % palette.length],
+                color: MONO_BLUE_PALETTE[idx % MONO_BLUE_PALETTE.length],
             }));
         }
-        return attendanceBreakdown.length > 0 ? attendanceBreakdown : DEFAULT_ATTENDANCE;
+
+        const source = attendanceBreakdown.length > 0 ? attendanceBreakdown : DEFAULT_ATTENDANCE;
+        return source.map((item, idx) => ({
+            ...item,
+            color: MONO_BLUE_PALETTE[idx % MONO_BLUE_PALETTE.length],
+        }));
     }, [datasetKey, attendanceBreakdown, programs]);
 
     const grandTotal = useMemo(
@@ -38,19 +44,19 @@ export default function CompositionDonutChart({ attendanceBreakdown = DEFAULT_AT
 
     const focusedItem = activeIdx !== null && items[activeIdx] ? items[activeIdx] : null;
     const centerValue = focusedItem ? focusedItem.value : grandTotal;
-    const centerLabel = focusedItem ? focusedItem.unitLabel : datasetKey === 'attendance' ? 'Total Kehadiran' : 'Total Siswa';
+    const centerLabel = focusedItem ? focusedItem.unitLabel : datasetKey === 'attendance' ? 'Kehadiran' : 'Siswa';
 
     const definition = useMemo(() => {
-        const slices = pie(items, { value: 'value', gapAngle: 0.03 });
+        const slices = pie(items, { value: 'value', gapAngle: 0.015 });
         return defineChart({
             marks: [
                 polar({
-                    inset: 8,
-                    radiusRatio: 0.88,
+                    inset: 4,
+                    radiusRatio: 0.9,
                     marks: [
                         radialArc(slices, {
-                            innerRadius: ({ radius }) => radius * 0.64,
-                            cornerRadius: 3,
+                            innerRadius: ({ radius }) => radius * 0.62,
+                            cornerRadius: 0,
                             color: 'label',
                             key: 'label',
                         }),
@@ -75,21 +81,15 @@ export default function CompositionDonutChart({ attendanceBreakdown = DEFAULT_AT
 
     return (
         <div className="bg-white rounded-sm border border-slate-200/90 shadow-2xs overflow-hidden flex flex-col justify-between h-full">
-            {/* shadcn CardHeader Style */}
-            <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3">
-                <div className="flex items-start gap-2.5 min-w-0">
-                    <div className="w-8 h-8 rounded-sm bg-blue-50 border border-blue-200/70 text-blue-600 flex items-center justify-center shrink-0 mt-0.5">
-                        <PieChart className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                            <h3 className="font-bold text-slate-900 text-sm truncate">Pie Chart - Donut with Text</h3>
-                            <Badge tone="slate" className="font-mono text-[10px]">shadcn/ui</Badge>
-                        </div>
-                        <p className="text-xs text-slate-500 mt-0.5 truncate">
-                            Semester Ganjil 2026/2027
-                        </p>
-                    </div>
+            {/* Minimalist shadcn Donut CardHeader */}
+            <div className="px-5 pt-4 pb-2 flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                    <h3 className="font-bold text-slate-900 text-sm tracking-tight truncate">
+                        Pie Chart - Donut with Text
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-0.5 truncate">
+                        Semester Ganjil 2026/2027
+                    </p>
                 </div>
 
                 <Select
@@ -108,7 +108,7 @@ export default function CompositionDonutChart({ attendanceBreakdown = DEFAULT_AT
             </div>
 
             {/* Donut SVG + Centered Text Inside Hole */}
-            <div className="px-5 pt-4 pb-2 flex-1 flex flex-col items-center justify-center">
+            <div className="px-5 py-2 flex-1 flex flex-col items-center justify-center">
                 <div className="relative flex items-center justify-center h-56 w-full">
                     <div className="w-full h-full max-w-[235px]">
                         <Chart
@@ -120,7 +120,7 @@ export default function CompositionDonutChart({ attendanceBreakdown = DEFAULT_AT
 
                     <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none select-none text-center px-6">
                         <span className="text-3xl font-extrabold text-slate-900 tracking-tight leading-none">
-                            {centerValue.toLocaleString('id-ID')}
+                            {centerValue.toLocaleString('en-US')}
                         </span>
                         <span className="text-xs font-medium text-slate-500 mt-1">
                             {centerLabel}
@@ -128,7 +128,8 @@ export default function CompositionDonutChart({ attendanceBreakdown = DEFAULT_AT
                     </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-center gap-1.5 mt-2">
+                {/* Compact Category Selector Dots */}
+                <div className="flex flex-wrap items-center justify-center gap-1.5 mt-1">
                     {items.map((item, idx) => {
                         const selected = activeIdx === idx;
                         return (
@@ -146,21 +147,23 @@ export default function CompositionDonutChart({ attendanceBreakdown = DEFAULT_AT
                                     className="w-2 h-2 rounded-full shrink-0"
                                     style={{ backgroundColor: item.color }}
                                 />
-                                <span>{item.label}</span>
+                                <span>{item.unitLabel}</span>
                             </button>
                         );
                     })}
                 </div>
             </div>
 
-            {/* shadcn CardFooter Trend Caption */}
-            <div className="px-5 py-3 border-t border-slate-100 bg-slate-50/40 text-xs space-y-0.5">
-                <div className="flex items-center gap-1.5 font-semibold text-slate-800">
+            {/* Centered Minimalist shadcn CardFooter */}
+            <div className="px-5 pb-4 pt-2 flex flex-col items-center text-center text-xs space-y-1">
+                <div className="flex items-center justify-center gap-1.5 font-semibold text-slate-800">
                     <span>Tingkat kehadiran naik 2.4% bulan ini</span>
-                    <TrendingUp className="w-3.5 h-3.5 text-emerald-600" />
+                    <TrendingUp className="w-3.5 h-3.5 text-slate-700" />
                 </div>
                 <p className="text-[11px] text-slate-500">
-                    Menampilkan total distribusi siswa &amp; status kehadiran aktif
+                    {datasetKey === 'attendance'
+                        ? 'Menampilkan total distribusi status presensi siswa aktif'
+                        : 'Menampilkan komposisi siswa aktif per program keahlian'}
                 </p>
             </div>
         </div>

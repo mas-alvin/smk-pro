@@ -162,11 +162,10 @@ export default function PresensiOtomatis() {
 
     return (
         <AppLayout
-            title="Presensi Otomatis"
+            title="Presensi Otomatis (Piket)"
             breadcrumb={[
-                { label: 'Beranda', href: '/admin/dashboard' },
-                { label: 'Monitoring Presensi', href: '/presensi' },
-                { label: 'Presensi Otomatis' },
+                { label: 'Gerbang RFID & Aturan', href: '/presensi/rfid' },
+                { label: 'Presensi Otomatis (Piket)' },
             ]}
         >
             <PageHeader

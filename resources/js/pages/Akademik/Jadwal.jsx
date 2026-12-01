@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useSelector } from 'react-redux';
 import {
     BookOpen,
     Calendar,
@@ -19,7 +20,7 @@ import AppLayout from '../../layouts/AppLayout';
 import PageHeader from '../../components/common/PageHeader';
 import Modal from '../../components/common/Modal';
 import DataTable from '../../components/tables/DataTable';
-import { Badge, Button, Combobox, Input, Select } from '../../components/ui';
+import { Badge, Button, Combobox, Input, Select, Tabs } from '../../components/ui';
 
 const DAYS = ['SABTU', 'AHAD', 'SENIN', 'SELASA', 'RABU', 'KAMIS'];
 
@@ -75,7 +76,8 @@ function inferMajor(rombelName) {
     return 'Rekayasa Perangkat Lunak (RPL)';
 }
 
-export default function AkademikJadwal({ classes = [], selectedClassFilter = 'all' }) {
+export default function AkademikJadwal({ selectedClassFilter = 'all' }) {
+    const classes = useSelector((state) => state.academic.classes);
     const defaultRombel = selectedClassFilter !== 'all' ? selectedClassFilter : classes[0]?.name || 'X RPL 1';
     const [selectedRombel, setSelectedRombel] = useState(defaultRombel);
     const [campusShift, setCampusShift] = useState('Putra');
@@ -212,8 +214,7 @@ export default function AkademikJadwal({ classes = [], selectedClassFilter = 'al
         <AppLayout
             title="Jadwal Pelajaran"
             breadcrumb={[
-                { label: 'Beranda', href: '/admin/dashboard' },
-                { label: 'Akademik & Kurikulum', href: '/akademik' },
+                { label: 'Kurikulum & KBM', href: '/akademik/jadwal' },
                 { label: 'Jadwal Pelajaran' },
             ]}
         >
@@ -373,48 +374,25 @@ export default function AkademikJadwal({ classes = [], selectedClassFilter = 'al
                 </div>
             </div>
 
-            {/* View Switcher Tabs */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="inline-flex rounded-sm border border-slate-200 bg-white p-1 gap-1 shadow-2xs">
-                    <button
-                        type="button"
-                        onClick={() => setViewMode('matrix')}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-xs font-semibold cursor-pointer transition-colors ${
-                            viewMode === 'matrix' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-50'
-                        }`}
-                    >
-                        <LayoutGrid className="w-3.5 h-3.5" />
-                        <span>Matriks Penuh (Semua Hari)</span>
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setViewMode('focus')}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-xs font-semibold cursor-pointer transition-colors ${
-                            viewMode === 'focus' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-50'
-                        }`}
-                    >
-                        <Clock className="w-3.5 h-3.5" />
-                        <span>Fokus 1 Hari (Tablet/Detail)</span>
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setViewMode('table')}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-xs font-semibold cursor-pointer transition-colors ${
-                            viewMode === 'table' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-50'
-                        }`}
-                    >
-                        <List className="w-3.5 h-3.5" />
-                        <span>Tabel Rinci</span>
-                    </button>
-                </div>
-                <p className="text-[11px] font-medium text-slate-500">
-                    Master Matriks Jadwal Mingguan KBM — {selectedRombel}
-                </p>
-            </div>
-
+            {/* Chrome-style Tabs Wrapper */}
+            <Tabs
+                activeTab={viewMode}
+                onChange={setViewMode}
+                bodyClassName={viewMode === 'table' ? 'p-0' : 'p-4'}
+                tabs={[
+                    { id: 'matrix', label: 'Matriks Penuh (Semua Hari)', icon: LayoutGrid },
+                    { id: 'focus', label: 'Fokus 1 Hari (Tablet/Detail)', icon: Clock },
+                    { id: 'table', label: 'Tabel Rinci', icon: List, badge: rombelSlots.length },
+                ]}
+                actions={(
+                    <p className="text-[11px] font-medium text-slate-500">
+                        Master Matriks Jadwal Mingguan KBM — {selectedRombel}
+                    </p>
+                )}
+            >
             {/* Mode 1: Full Weekly Schedule Matrix Grid */}
             {viewMode === 'matrix' ? (
-                <div className="bg-white rounded-sm border border-slate-200/90 shadow-2xs overflow-x-auto">
+                <div className="bg-white rounded-sm border border-slate-200/90 overflow-x-auto">
                     <table className="w-full min-w-[980px] text-xs border-collapse">
                         <thead>
                             <tr className="bg-[#044735] text-white">
@@ -579,6 +557,7 @@ export default function AkademikJadwal({ classes = [], selectedClassFilter = 'al
                     exportFilename={`jadwal-${selectedRombel.toLowerCase().replace(/\s+/g, '-')}.csv`}
                 />
             ) : null}
+            </Tabs>
 
             <Modal
                 open={showModal}

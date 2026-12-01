@@ -39,7 +39,7 @@ export default function PresensiNotifikasiWali() {
     );
 
     return (
-        <AppLayout title="Notifikasi Wali & Pesan" breadcrumb={[{ label: 'Beranda', href: '/admin/dashboard' }, { label: 'Monitoring Presensi', href: '/presensi' }, { label: 'Notifikasi Wali & Pesan' }]}>
+        <AppLayout title="Notifikasi Wali & Pesan" breadcrumb={[{ label: 'Gerbang RFID & Aturan', href: '/presensi/rfid' }, { label: 'Notifikasi Wali & Pesan' }]}>
             <PageHeader variant="list" title="Notifikasi Wali & Pesan" description="Pengiriman otomatis status kehadiran, keterlambatan, dan alpa siswa ke WhatsApp wali murid serta persiapan Aplikasi Pesan & Portal Wali Mandiri." />
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

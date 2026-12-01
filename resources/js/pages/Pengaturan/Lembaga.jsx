@@ -1,12 +1,14 @@
 import React from 'react';
+import { useSelector } from 'react-redux';
 import { Building2, School } from 'lucide-react';
 import AppLayout from '../../layouts/AppLayout';
 import PageHeader from '../../components/common/PageHeader';
 import StatCard from '../../components/common/StatCard';
 
-export default function PengaturanLembaga({ campuses = [], units = [] }) {
+export default function PengaturanLembaga() {
+    const { campuses, units } = useSelector((state) => state.settings);
     return (
-        <AppLayout title="Lembaga & Unit" breadcrumb={[{ label: 'Beranda', href: '/admin/dashboard' }, { label: 'Lembaga & Unit' }]}>
+        <AppLayout title="Lembaga & Unit" breadcrumb={[{ label: 'Lembaga & Satelit', href: '/pengaturan/lembaga' }, { label: 'Lembaga & Unit' }]}>
             <PageHeader variant="list" title="Lembaga & Unit Kerja" description="Profil lembaga, lokasi kampus terpisah (Putra & Putri), serta unit pendidikan aktif." />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

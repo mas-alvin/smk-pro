@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { Badge, Button, Checkbox, Input, Select } from '../ui';
+import { sanitizeCsvCell } from '../../utils/security';
 
 export default function DataTable({
     title = null,
@@ -143,10 +144,10 @@ export default function DataTable({
             (key) => typeof exportRows[0][key] !== 'object' || exportRows[0][key] === null,
         );
         const csvLines = [
-            headers.join(','),
+            headers.map((header) => sanitizeCsvCell(header)).join(','),
             ...exportRows.map((row) =>
                 headers
-                    .map((header) => `"${String(row[header] ?? '').replace(/"/g, '""')}"`)
+                    .map((header) => sanitizeCsvCell(row[header]))
                     .join(','),
             ),
         ];

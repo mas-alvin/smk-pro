@@ -8,7 +8,7 @@ use Tests\TestCase;
 class KesiswaanPresensiPengaturanTest extends TestCase
 {
     /**
-     * Test Kesiswaan routes render successfully via Inertia.
+     * Test Kesiswaan routes render successfully via Inertia (pure Redux state).
      */
     public function test_kesiswaan_routes_render_successfully(): void
     {
@@ -16,9 +16,6 @@ class KesiswaanPresensiPengaturanTest extends TestCase
             ->assertStatus(200)
             ->assertInertia(fn (Assert $page): Assert => $page
                 ->component('Kesiswaan/Perizinan')
-                ->has('stats')
-                ->has('permissions')
-                ->where('permissions.0.student_name', 'Randi Pangalila Putra')
             );
 
         $perizinanJsx = file_get_contents(resource_path('js/pages/Kesiswaan/Perizinan.jsx'));
@@ -29,18 +26,12 @@ class KesiswaanPresensiPengaturanTest extends TestCase
             ->assertStatus(200)
             ->assertInertia(fn (Assert $page): Assert => $page
                 ->component('Kesiswaan/Takzir')
-                ->has('stats')
-                ->has('violations')
-                ->where('violations.0.student_name', 'Ahmad Raziqin')
             );
 
         $this->get('/kesiswaan/asrama')
             ->assertStatus(200)
             ->assertInertia(fn (Assert $page): Assert => $page
                 ->component('Kesiswaan/Asrama')
-                ->has('stats')
-                ->has('dormitories')
-                ->where('dormitories.0.room_name', 'Kamar 01 - Abu Bakar Ash-Shiddiq')
             );
     }
 
@@ -53,19 +44,12 @@ class KesiswaanPresensiPengaturanTest extends TestCase
             ->assertStatus(200)
             ->assertInertia(fn (Assert $page): Assert => $page
                 ->component('Presensi/Monitoring')
-                ->has('stats')
-                ->has('records')
-                ->has('dormResidents')
-                ->where('records.0.gate', 'Gate Utama Putra #01')
             );
 
         $this->get('/presensi/gate')
             ->assertStatus(200)
             ->assertInertia(fn (Assert $page): Assert => $page
                 ->component('Presensi/TerminalGate')
-                ->has('terminals')
-                ->has('recentTaps')
-                ->where('terminals.0.code', 'GATE-PTRA-01')
             );
     }
 
@@ -78,26 +62,18 @@ class KesiswaanPresensiPengaturanTest extends TestCase
             ->assertStatus(200)
             ->assertInertia(fn (Assert $page): Assert => $page
                 ->component('Pengaturan/Lembaga')
-                ->has('campuses')
-                ->has('units')
-                ->where('campuses.0.name', 'Kampus Putra (Pondok & SMK)')
             );
 
         $this->get('/pengaturan/satelit')
             ->assertStatus(200)
             ->assertInertia(fn (Assert $page): Assert => $page
                 ->component('Pengaturan/Satelit')
-                ->has('applications')
-                ->where('applications.0.client_id', 'smk-gate-att-prod-2026')
             );
 
         $this->get('/pengaturan/setting')
             ->assertStatus(200)
             ->assertInertia(fn (Assert $page): Assert => $page
                 ->component('Pengaturan/Setting')
-                ->has('settings')
-                ->where('settings.gate_open_time', '05:30')
-                ->where('settings.academic_year', '2026/2027')
             );
 
         $this->get('/setting')
@@ -108,9 +84,9 @@ class KesiswaanPresensiPengaturanTest extends TestCase
     }
 
     /**
-     * Test shared Inertia props include user profile for sidebar.
+     * Test shared Inertia props include user profile for sidebar and no mock data PHP controllers exist.
      */
-    public function test_sidebar_contains_user_profile(): void
+    public function test_sidebar_contains_user_profile_and_no_fat_controllers_remain(): void
     {
         $this->get('/admin/dashboard')
             ->assertStatus(200)
@@ -119,5 +95,16 @@ class KesiswaanPresensiPengaturanTest extends TestCase
                 ->where('auth.user.role', 'Administrator Pusat')
                 ->where('auth.user.initials', 'SA')
             );
+
+        foreach ([
+            'DashboardController.php',
+            'CivitasController.php',
+            'AkademikController.php',
+            'KesiswaanController.php',
+            'PresensiController.php',
+            'PengaturanController.php',
+        ] as $deletedController) {
+            $this->assertFileDoesNotExist(app_path("Http/Controllers/{$deletedController}"));
+        }
     }
 }

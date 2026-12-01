@@ -37,7 +37,7 @@ export default function PresensiGuru() {
     );
 
     return (
-        <AppLayout title="Presensi Guru & Staf" breadcrumb={[{ label: 'Beranda', href: '/admin/dashboard' }, { label: 'Monitoring Presensi', href: '/presensi' }, { label: 'Presensi Guru & Staf' }]}>
+        <AppLayout title="Presensi Guru & Staf" breadcrumb={[{ label: 'Presensi Harian & Mapel', href: '/presensi/guru' }, { label: 'Presensi Guru & Staf' }]}>
             <PageHeader variant="list" title="Presensi Guru & Staf Multi-Lokasi" description="Evaluasi kehadiran guru di Kampus Putra maupun Kampus Putri sebelum membuka & mengisi jurnal mata pelajaran." />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

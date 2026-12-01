@@ -73,18 +73,28 @@ class UnifiedAbsensiAndNewFeaturesTest extends TestCase
             ->assertStatus(200)
             ->assertInertia(fn (Assert $page): Assert => $page->component('Kesiswaan/Pelanggaran'));
 
+        $this->get('/kesiswaan/pelanggaran/kategori')
+            ->assertStatus(200)
+            ->assertInertia(fn (Assert $page): Assert => $page->component('Kesiswaan/PelanggaranKategori'));
+
+        $this->get('/kesiswaan/pelanggaran/akumulasi')
+            ->assertStatus(200)
+            ->assertInertia(fn (Assert $page): Assert => $page->component('Kesiswaan/PelanggaranAkumulasi'));
+
         $prestasiJsx = file_get_contents(resource_path('js/pages/Kesiswaan/Prestasi.jsx'));
         $prestasiKategoriJsx = file_get_contents(resource_path('js/pages/Kesiswaan/PrestasiKategori.jsx'));
         $pelanggaranJsx = file_get_contents(resource_path('js/pages/Kesiswaan/Pelanggaran.jsx'));
+        $pelanggaranKategoriJsx = file_get_contents(resource_path('js/pages/Kesiswaan/PelanggaranKategori.jsx'));
         $this->assertNotFalse($prestasiJsx);
         $this->assertNotFalse($prestasiKategoriJsx);
         $this->assertNotFalse($pelanggaranJsx);
+        $this->assertNotFalse($pelanggaranKategoriJsx);
         $this->assertStringContainsString('Riwayat Prestasi & Poin Apresiasi Siswa', $prestasiJsx);
         $this->assertStringContainsString('+ Catat Prestasi Siswa', $prestasiJsx);
         $this->assertStringContainsString('+ Tambah Kategori Prestasi', $prestasiKategoriJsx);
-        $this->assertStringContainsString('Manajemen Pelanggaran & Pembinaan Disiplin', $pelanggaranJsx);
-        $this->assertStringContainsString('+ Catat Pelanggaran Siswa', $pelanggaranJsx);
-        $this->assertStringContainsString('+ Tambah Kategori Pelanggaran', $pelanggaranJsx);
+        $this->assertStringContainsString('Log Pelanggaran Siswa', $pelanggaranJsx);
+        $this->assertStringContainsString('Catat Pelanggaran Siswa', $pelanggaranJsx);
+        $this->assertStringContainsString('Tambah Kategori Pelanggaran', $pelanggaranKategoriJsx);
     }
 
     public function test_migrated_attendance_rfid_mapel_and_notifikasi_pages_render_inside_smk_pro(): void

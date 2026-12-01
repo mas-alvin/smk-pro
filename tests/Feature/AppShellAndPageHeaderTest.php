@@ -212,4 +212,50 @@ class AppShellAndPageHeaderTest extends TestCase
         $this->assertStringContainsString('Matriks Permission per Role', $rbacJsx);
         $this->assertStringContainsString('+ Tetapkan Role Pengguna', $rbacJsx);
     }
+
+    /**
+     * Ensure Chrome-style Tabs component, Jadwal Tabs, Rombel 4 StatCards, Mapel 6 StatCards, and breadcrumbs without Beranda.
+     */
+    public function test_chrome_tabs_jadwal_rombel_mapel_stats_and_clean_breadcrumbs(): void
+    {
+        $tabsJsx = file_get_contents(resource_path('js/components/ui/Tabs.jsx'));
+        $jadwalJsx = file_get_contents(resource_path('js/pages/Akademik/Jadwal.jsx'));
+        $rombelJsx = file_get_contents(resource_path('js/pages/Akademik/Rombel.jsx'));
+        $mapelJsx = file_get_contents(resource_path('js/pages/Akademik/Mapel.jsx'));
+
+        $this->assertNotFalse($tabsJsx);
+        $this->assertNotFalse($jadwalJsx);
+        $this->assertNotFalse($rombelJsx);
+        $this->assertNotFalse($mapelJsx);
+
+        $this->assertStringContainsString('ChromeTabFillet', $tabsJsx);
+        $this->assertStringContainsString('rounded-t-[6px]', $tabsJsx);
+        $this->assertStringContainsString('mr-2', $tabsJsx);
+        $this->assertStringContainsString('<Tabs', $jadwalJsx);
+        $this->assertSame(4, substr_count($rombelJsx, '<StatCard '));
+        $this->assertSame(6, substr_count($mapelJsx, '<StatCard '));
+
+        $this->assertFileExists(base_path('SECURITY.md'));
+        $securityJs = file_get_contents(resource_path('js/utils/security.js'));
+        $dataTableJsx = file_get_contents(resource_path('js/components/tables/DataTable.jsx'));
+        $this->assertNotFalse($securityJs);
+        $this->assertNotFalse($dataTableJsx);
+        $this->assertStringContainsString('useActionLock', $securityJs);
+        $this->assertStringContainsString('sanitizeCsvCell', $securityJs);
+        $this->assertStringContainsString('validateImageFile', $securityJs);
+        $this->assertStringContainsString('sanitizeCsvCell', $dataTableJsx);
+
+        $pageFiles = array_merge(
+            glob(resource_path('js/pages/*.jsx')) ?: [],
+            glob(resource_path('js/pages/**/*.jsx')) ?: [],
+            glob(resource_path('js/pages/**/**/*.jsx')) ?: [],
+        );
+        $this->assertNotEmpty($pageFiles);
+
+        foreach ($pageFiles as $file) {
+            $content = file_get_contents($file);
+            $this->assertNotFalse($content);
+            $this->assertStringNotContainsString("label: 'Beranda'", $content);
+        }
+    }
 }

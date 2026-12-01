@@ -1,12 +1,20 @@
 import React from 'react';
+import { useSelector } from 'react-redux';
 import { MapPin, UserCheck } from 'lucide-react';
 import AppLayout from '../../../layouts/AppLayout';
 import PageHeader from '../../../components/common/PageHeader';
 import StatCard from '../../../components/common/StatCard';
 
-export default function CivitasGuruPenugasan({ stats = {}, assignments = [] }) {
+export default function CivitasGuruPenugasan() {
+    const { stats, teacherAssignments: assignments } = useSelector((state) => state.civitas);
     return (
-        <AppLayout title="Penugasan Kampus" breadcrumb={[{ label: 'Beranda', href: '/admin/dashboard' }, { label: 'Penugasan Kampus' }]}>
+        <AppLayout
+            title="Penugasan Kampus"
+            breadcrumb={[
+                { label: 'Manajemen Guru', href: '/civitas/guru' },
+                { label: 'Penugasan Kampus' },
+            ]}
+        >
             <PageHeader variant="list" title="Penugasan Kampus Multi-Lokasi" description="Jadwal transit dan tap gerbang terpisah bagi guru yang bertugas di lebih dari satu kampus." />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Link, usePage } from '@inertiajs/react';
+import { useSelector } from 'react-redux';
 import {
     ArrowLeftRight,
     ArrowRight,
@@ -26,15 +27,16 @@ const HISTORY_TONES = {
     PERIZINAN: 'amber',
 };
 
-export default function DashboardIndex({
-    metrics = {},
-    rombelObservations = [],
-    programDistribution = [],
-    attendanceBreakdown = [],
-    recentActivities = [],
-    recentStudents = [],
-}) {
+export default function DashboardIndex() {
     const { institution } = usePage().props;
+    const {
+        dashboardMetrics: metrics,
+        rombelObservations,
+        programDistribution,
+        attendanceBreakdown,
+        recentActivities,
+        recentStudents,
+    } = useSelector((state) => state.attendance);
     const terms = institution?.terms || {};
     const studentSingular = terms.student || 'Siswa';
     const [historyFilter, setHistoryFilter] = useState('all');
@@ -47,10 +49,7 @@ export default function DashboardIndex({
     return (
         <AppLayout
             title="Dashboard"
-            breadcrumb={[
-                { label: 'Beranda', href: '/admin/dashboard' },
-                { label: 'Dashboard' },
-            ]}
+            breadcrumb={[{ label: 'Dashboard' }]}
         >
             <PageHeader
                 variant="hub"

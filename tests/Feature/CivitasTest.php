@@ -8,7 +8,7 @@ use Tests\TestCase;
 class CivitasTest extends TestCase
 {
     /**
-     * Test that Daftar Siswa Aktif renders via Inertia.
+     * Test that Daftar Siswa Aktif renders via Inertia with Redux state.
      */
     public function test_siswa_index_renders_successfully(): void
     {
@@ -16,21 +16,23 @@ class CivitasTest extends TestCase
             ->assertStatus(200)
             ->assertInertia(fn (Assert $page): Assert => $page
                 ->component('Civitas/Siswa/Index')
-                ->where('stats.total_siswa', 542)
-                ->has('students')
-                ->where('students.0.name', 'Randi Pangalila Putra')
-                ->where('students.1.name', 'Salsa Bila Ramadhani')
             );
 
         $siswaJsx = file_get_contents(resource_path('js/pages/Civitas/Siswa/Index.jsx'));
+        $civitasSliceJs = file_get_contents(resource_path('js/store/slices/civitasSlice.js'));
         $this->assertNotFalse($siswaJsx);
+        $this->assertNotFalse($civitasSliceJs);
+        $this->assertStringContainsString('useSelector', $siswaJsx);
         $this->assertStringContainsString('Buku Induk ${labelStudent} Terpadu', $siswaJsx);
-        $this->assertStringContainsString('+ Tambah {labelStudent}', $siswaJsx);
-        $this->assertStringNotContainsString('Mukim (Pondok)', $siswaJsx);
+        $this->assertStringContainsString('Tambah {labelStudent}', $siswaJsx);
+        $this->assertStringContainsString('Putra / Putri', $siswaJsx);
+        $this->assertStringNotContainsString('Status Santri / Asrama', $siswaJsx);
+        $this->assertStringContainsString('Randi Pangalila Putra', $civitasSliceJs);
+        $this->assertStringContainsString('Salsa Bila Ramadhani', $civitasSliceJs);
     }
 
     /**
-     * Test that Detail Siswa renders with student props and back navigation.
+     * Test that Detail Siswa renders with studentId param, two-column Tabs, and no StatCards.
      */
     public function test_siswa_detail_renders_successfully(): void
     {
@@ -38,14 +40,14 @@ class CivitasTest extends TestCase
             ->assertStatus(200)
             ->assertInertia(fn (Assert $page): Assert => $page
                 ->component('Civitas/Siswa/Show')
-                ->where('student.id', 'sis-001')
-                ->where('student.name', 'Randi Pangalila Putra')
+                ->where('studentId', 'sis-001')
             );
 
         $showJsx = file_get_contents(resource_path('js/pages/Civitas/Siswa/Show.jsx'));
         $this->assertNotFalse($showJsx);
         $this->assertStringContainsString('Kembali ke Direktori Siswa', $showJsx);
-        $this->assertStringContainsString('Direktori Siswa', $showJsx);
+        $this->assertStringContainsString('<Tabs', $showJsx);
+        $this->assertStringNotContainsString('StatCard', $showJsx);
     }
 
     /**
@@ -57,10 +59,12 @@ class CivitasTest extends TestCase
             ->assertStatus(200)
             ->assertInertia(fn (Assert $page): Assert => $page
                 ->component('Civitas/Siswa/Rfid')
-                ->has('cards')
-                ->where('cards.0.uid', 'E2:80:68:5A')
-                ->where('cards.0.terminal', 'Gate Utama Putra (Inbound-01)')
             );
+
+        $civitasSliceJs = file_get_contents(resource_path('js/store/slices/civitasSlice.js'));
+        $this->assertNotFalse($civitasSliceJs);
+        $this->assertStringContainsString('E2:80:68:5A', $civitasSliceJs);
+        $this->assertStringContainsString('Gate Utama Putra (Inbound-01)', $civitasSliceJs);
     }
 
     /**
@@ -72,9 +76,6 @@ class CivitasTest extends TestCase
             ->assertStatus(200)
             ->assertInertia(fn (Assert $page): Assert => $page
                 ->component('Civitas/Siswa/Mutasi')
-                ->has('mutations')
-                ->has('alumniHighlights')
-                ->where('mutations.0.name', 'Fahmi Ahmad Maulana')
             );
     }
 
@@ -87,10 +88,32 @@ class CivitasTest extends TestCase
             ->assertStatus(200)
             ->assertInertia(fn (Assert $page): Assert => $page
                 ->component('Civitas/Guru/Index')
-                ->has('teachers')
-                ->where('teachers.0.name', 'Ahmad Fauzi, S.Kom., M.T.')
-                ->where('teachers.1.name', 'Budi Santoso, S.T.')
             );
+
+        $guruIndexJsx = file_get_contents(resource_path('js/pages/Civitas/Guru/Index.jsx'));
+        $this->assertNotFalse($guruIndexJsx);
+        $this->assertStringContainsString('Tambah Guru', $guruIndexJsx);
+        $this->assertStringContainsString('GURU KEJURUAN PRODUKTIF', $guruIndexJsx);
+        $this->assertStringContainsString('WALI KELAS & KONSELOR BK', $guruIndexJsx);
+    }
+
+    /**
+     * Test that Detail Guru renders with teacherId param, Tabs, and no StatCards.
+     */
+    public function test_guru_detail_renders_successfully(): void
+    {
+        $this->get('/civitas/guru/gur-001')
+            ->assertStatus(200)
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('Civitas/Guru/Show')
+                ->where('teacherId', 'gur-001')
+            );
+
+        $guruShowJsx = file_get_contents(resource_path('js/pages/Civitas/Guru/Show.jsx'));
+        $this->assertNotFalse($guruShowJsx);
+        $this->assertStringContainsString('Kembali ke Direktori Guru', $guruShowJsx);
+        $this->assertStringContainsString('<Tabs', $guruShowJsx);
+        $this->assertStringNotContainsString('StatCard', $guruShowJsx);
     }
 
     /**
@@ -102,8 +125,6 @@ class CivitasTest extends TestCase
             ->assertStatus(200)
             ->assertInertia(fn (Assert $page): Assert => $page
                 ->component('Civitas/Guru/Penugasan')
-                ->has('assignments')
-                ->has('stats')
             );
     }
 
@@ -116,8 +137,6 @@ class CivitasTest extends TestCase
             ->assertStatus(200)
             ->assertInertia(fn (Assert $page): Assert => $page
                 ->component('Civitas/Guru/WaliBk')
-                ->has('waliClasses')
-                ->where('waliClasses.0.class', 'X RPL 1')
             );
     }
 
@@ -130,9 +149,6 @@ class CivitasTest extends TestCase
             ->assertStatus(200)
             ->assertInertia(fn (Assert $page): Assert => $page
                 ->component('Civitas/Staf/Index')
-                ->has('staffMembers')
-                ->where('staffMembers.0.name', 'H. Mulyadi, S.E.')
-                ->where('staffMembers.1.role', 'Admin Sistem & API Gateway')
             );
     }
 

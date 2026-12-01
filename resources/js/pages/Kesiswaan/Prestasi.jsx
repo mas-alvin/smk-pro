@@ -160,7 +160,6 @@ export default function KesiswaanPrestasi() {
         <AppLayout
             title="Riwayat Prestasi"
             breadcrumb={[
-                { label: 'Beranda', href: '/admin/dashboard' },
                 { label: 'Manajemen Prestasi', href: '/kesiswaan/prestasi' },
                 { label: 'Riwayat Prestasi' },
             ]}

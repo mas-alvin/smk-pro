@@ -10,6 +10,7 @@ import {
     ChevronRight,
     ClipboardCheck,
     Clock,
+    Cpu,
     GraduationCap,
     Home,
     IdCard,
@@ -172,6 +173,8 @@ function SidebarContent({ mobile = false }) {
     const isKurikulumActive =
         isExact('/akademik') ||
         isExact('/admin/akademik') ||
+        isPath('/akademik/tahun-ajaran') ||
+        isPath('/akademik/jurusan') ||
         isPath('/akademik/jadwal') ||
         isPath('/akademik/rombel') ||
         isPath('/akademik/mapel') ||
@@ -301,6 +304,20 @@ function SidebarContent({ mobile = false }) {
                     defaultOpen={isKurikulumActive}
                 >
                     <SidebarSubItem
+                        href="/akademik/tahun-ajaran"
+                        active={isPath('/akademik/tahun-ajaran')}
+                        onClick={closeMobile}
+                    >
+                        Tahun Ajaran
+                    </SidebarSubItem>
+                    <SidebarSubItem
+                        href="/akademik/jurusan"
+                        active={isPath('/akademik/jurusan')}
+                        onClick={closeMobile}
+                    >
+                        Jurusan &amp; Kompetensi
+                    </SidebarSubItem>
+                    <SidebarSubItem
                         href="/akademik/jadwal"
                         active={isExact('/akademik') || isExact('/admin/akademik') || isExact('/akademik/jadwal') || isExact('/admin/akademik/jadwal')}
                         onClick={closeMobile}
@@ -322,6 +339,13 @@ function SidebarContent({ mobile = false }) {
                         Mata Pelajaran
                     </SidebarSubItem>
                 </SidebarNavGroup>
+                <SidebarNavItem
+                    href="/akademik/kenaikan"
+                    active={isPath('/akademik/kenaikan')}
+                    title="Kenaikan & Kelulusan"
+                    icon={Cpu}
+                    onClick={closeMobile}
+                />
 
                 <NavSectionLabel label="PRESENSI & KEHADIRAN" />
                 <SidebarNavItem
@@ -395,13 +419,22 @@ function SidebarContent({ mobile = false }) {
                         Peringkat Poin Siswa
                     </SidebarSubItem>
                 </SidebarNavGroup>
-                <SidebarNavItem
-                    href="/kesiswaan/pelanggaran"
-                    active={isPath('/kesiswaan/pelanggaran') || isPath('/kesiswaan/takzir')}
+                <SidebarNavGroup
                     title="Manajemen Pelanggaran"
                     icon={ShieldAlert}
-                    onClick={closeMobile}
-                />
+                    active={isPath('/kesiswaan/pelanggaran') || isPath('/kesiswaan/takzir')}
+                    defaultOpen={isPath('/kesiswaan/pelanggaran') || isPath('/kesiswaan/takzir')}
+                >
+                    <SidebarSubItem href="/kesiswaan/pelanggaran" active={isExact('/kesiswaan/pelanggaran')} onClick={closeMobile}>
+                        Log Pelanggaran Siswa
+                    </SidebarSubItem>
+                    <SidebarSubItem href="/kesiswaan/pelanggaran/kategori" active={isPath('/kesiswaan/pelanggaran/kategori')} onClick={closeMobile}>
+                        Kategori &amp; Bobot Pelanggaran
+                    </SidebarSubItem>
+                    <SidebarSubItem href="/kesiswaan/pelanggaran/akumulasi" active={isPath('/kesiswaan/pelanggaran/akumulasi')} onClick={closeMobile}>
+                        Akumulasi Poin Pelanggaran
+                    </SidebarSubItem>
+                </SidebarNavGroup>
 
                 <NavSectionLabel label="PENGATURAN & INTEGRASI" />
                 <SidebarNavGroup
@@ -471,7 +504,10 @@ function SidebarContent({ mobile = false }) {
 }
 
 const QUICK_LINKS = [
-    { label: 'Direktori Siswa', desc: 'Daftar induk dan profil lengkap', href: '/civitas/siswa', icon: Users },
+    { label: 'Data Siswa', desc: 'Daftar induk dan profil lengkap', href: '/civitas/siswa', icon: Users },
+    { label: 'Tahun Ajaran', desc: 'Aktivasi periode tahun ajaran & semester', href: '/akademik/tahun-ajaran', icon: Calendar },
+    { label: 'Jurusan & Kompetensi', desc: 'Master kompetensi keahlian & Kaprog', href: '/akademik/jurusan', icon: Cpu },
+    { label: 'Kenaikan & Kelulusan', desc: 'Promosi kelas & penetapan alumni', href: '/akademik/kenaikan', icon: GraduationCap },
     { label: 'Kalender Akademik', desc: 'Event PKL/Magang, ujian & target rombel', href: '/akademik/kalender', icon: Calendar },
     { label: 'Presensi RFID Gerbang', desc: 'Mesin tap kartu siswa & guru real-time', href: '/presensi/rfid', icon: ScanLine },
     { label: 'Jadwal Presensi & Jam', desc: 'Minimal check-in, terlambat & maksimal check-out', href: '/presensi/jadwal', icon: Clock },
@@ -527,6 +563,7 @@ export default function AppLayout({ title, breadcrumb = [], children }) {
     const institutionName = props.institution?.name || "E-Al-Mujtama'";
     const copyright = props.institution?.copyright || "Hak Cipta © 2026 E-Al-Mujtama'";
     const user = props.auth?.user || { name: 'Super Admin', role: 'ADMIN_LEMBAGA', initials: 'SA' };
+    const visibleBreadcrumb = breadcrumb.filter((c) => c?.label && c.label !== 'Beranda');
 
     return (
         <div className="min-h-full flex flex-row bg-slate-50">
@@ -569,13 +606,13 @@ export default function AppLayout({ title, breadcrumb = [], children }) {
                             <Menu className="w-5 h-5" />
                         </button>
 
-                        {breadcrumb.length > 0 ? (
+                        {visibleBreadcrumb.length > 0 ? (
                             <>
                                 <div className="hidden sm:block h-4 w-px bg-slate-200 shrink-0" aria-hidden="true" />
                                 <nav aria-label="Breadcrumb" className="flex items-center text-[13px] leading-5 text-slate-500 min-w-0">
                                     <ol className="flex items-center gap-1.5 truncate">
-                                        {breadcrumb.map((crumb, idx) => {
-                                            const isLast = idx === breadcrumb.length - 1;
+                                        {visibleBreadcrumb.map((crumb, idx) => {
+                                            const isLast = idx === visibleBreadcrumb.length - 1;
                                             return (
                                                 <React.Fragment key={`${crumb.label}-${idx}`}>
                                                     {idx > 0 ? (
@@ -584,7 +621,6 @@ export default function AppLayout({ title, breadcrumb = [], children }) {
                                                         </li>
                                                     ) : null}
                                                     <li className="inline-flex items-center gap-1 truncate">
-                                                        {idx === 0 ? <Home className="w-3.5 h-3.5 text-slate-400 shrink-0" /> : null}
                                                         {isLast ? (
                                                             <span className="font-semibold text-slate-900 truncate" aria-current="page">
                                                                 {crumb.label}

@@ -65,7 +65,6 @@ export default function KesiswaanPrestasiPeringkat() {
         <AppLayout
             title="Peringkat Poin Siswa"
             breadcrumb={[
-                { label: 'Beranda', href: '/admin/dashboard' },
                 { label: 'Manajemen Prestasi', href: '/kesiswaan/prestasi' },
                 { label: 'Peringkat Poin Siswa' },
             ]}
