@@ -2,7 +2,7 @@
     <!-- Left Section: Toggle & Breadcrumb -->
     <div class="flex items-center gap-3">
         <!-- Universal Hamburger Menu Button (Collapses/Expands sidebar on desktop, opens drawer on mobile) -->
-        <button @click="if (window.innerWidth < 1024) { mobileSidebarOpen = true } else { sidebarCollapsed = !sidebarCollapsed }"
+        <button @click="if (window.innerWidth < 1024) { toggleMobileSidebar() } else { toggleSidebar() }"
                 type="button"
                 class="p-2 rounded-md text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
                 title="Collapse / Expand Sidebar">
@@ -82,18 +82,18 @@
                 <div class="px-3 py-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                     Sistem & Ekosistem Terkoneksi
                 </div>
-                <a href="{{ route('akademik.sesi') }}" class="flex items-center gap-2.5 px-3 py-2 text-xs text-slate-700 hover:bg-slate-50 hover:text-emerald-700">
+                <a href="{{ route('akademik.jadwal') }}" class="flex items-center gap-2.5 px-3 py-2 text-xs text-slate-700 hover:bg-slate-50 hover:text-emerald-700">
                     <div class="w-2 h-2 rounded-full bg-emerald-500"></div>
                     <div>
-                        <p class="font-medium">SMK Akademik KBM</p>
-                        <p class="text-[10px] text-slate-400">Jurnal & Absensi Kelas</p>
+                        <p class="font-medium">SMK Akademik</p>
+                        <p class="text-[10px] text-slate-400">Jadwal & Kurikulum</p>
                     </div>
                 </a>
-                <a href="#" class="flex items-center gap-2.5 px-3 py-2 text-xs text-slate-700 hover:bg-slate-50 hover:text-emerald-700">
+                <a href="{{ route('presensi.gate') }}" class="flex items-center gap-2.5 px-3 py-2 text-xs text-slate-700 hover:bg-slate-50 hover:text-emerald-700">
                     <div class="w-2 h-2 rounded-full bg-blue-500"></div>
                     <div>
                         <p class="font-medium">Terminal Gate Satpam</p>
-                        <p class="text-[10px] text-slate-400">RFID & QR Scanner Gerbang</p>
+                        <p class="text-[10px] text-slate-400">RFID & Reader Gerbang</p>
                     </div>
                 </a>
                 <a href="#" class="flex items-center gap-2.5 px-3 py-2 text-xs text-slate-700 hover:bg-slate-50 hover:text-emerald-700">

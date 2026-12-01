@@ -250,6 +250,11 @@ export function dashboard() {
         toggleSidebar() {
             this.sidebarCollapsed = !this.sidebarCollapsed;
             localStorage.setItem('sidebar_collapsed', this.sidebarCollapsed ? 'true' : 'false');
+            if (this.sidebarCollapsed) {
+                document.documentElement.classList.add('sidebar-is-collapsed');
+            } else {
+                document.documentElement.classList.remove('sidebar-is-collapsed');
+            }
         },
 
         toggleMobileSidebar() {
@@ -257,6 +262,15 @@ export function dashboard() {
         },
 
         init() {
+            this.$watch('sidebarCollapsed', (val) => {
+                localStorage.setItem('sidebar_collapsed', val ? 'true' : 'false');
+                if (val) {
+                    document.documentElement.classList.add('sidebar-is-collapsed');
+                } else {
+                    document.documentElement.classList.remove('sidebar-is-collapsed');
+                }
+            });
+
             window.addEventListener('keydown', (e) => {
                 if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
                     e.preventDefault();

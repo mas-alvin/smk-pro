@@ -28,8 +28,8 @@ class AkademikController extends Controller
             'stats' => [
                 'total_classes' => 18,
                 'total_subjects' => 34,
-                'today_sessions' => 12,
-                'journal_rate' => 94.2,
+                'active_teachers' => 28,
+                'weekly_schedules' => 72,
             ],
             'classes' => [
                 ['code' => 'X-RPL-1', 'name' => 'X RPL 1', 'campus' => 'Putra', 'homeroom' => 'Danang Prasetyo, M.Pd', 'students_count' => 32],

@@ -3,20 +3,23 @@
 use App\Http\Controllers\AkademikController;
 use App\Http\Controllers\CivitasController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\KesiswaanController;
+use App\Http\Controllers\PengaturanController;
+use App\Http\Controllers\PresensiController;
 use Illuminate\Support\Facades\Route;
 
 // Dashboard Utama
 Route::get('/', [DashboardController::class, 'index'])->name('home');
 Route::get('/admin/dashboard', [DashboardController::class, 'index'])->name('admin.dashboard');
 
-// Modul SMK Akademik (Standard RESTful Routes)
+// Modul SMK Akademik (Fokus Murni Transaksi: Jadwal, Rombel, Mapel, Kalender)
 Route::prefix('akademik')->name('akademik.')->group(function () {
-    Route::get('/', [AkademikController::class, 'sesi'])->name('index');
-    Route::get('/sesi', [AkademikController::class, 'sesi'])->name('sesi');
+    Route::get('/', [AkademikController::class, 'jadwal'])->name('index');
     Route::get('/jadwal', [AkademikController::class, 'jadwal'])->name('jadwal');
     Route::get('/rombel', [AkademikController::class, 'rombel'])->name('rombel');
     Route::get('/mapel', [AkademikController::class, 'mapel'])->name('mapel');
     Route::get('/kalender', [AkademikController::class, 'kalender'])->name('kalender');
+    Route::get('/sesi', [AkademikController::class, 'jadwal'])->name('sesi'); // Alias redirect to jadwal
 });
 
 // Modul Manajemen Pengguna & Civitas (Data Center)
@@ -35,15 +38,37 @@ Route::prefix('civitas')->name('civitas.')->group(function () {
     Route::get('/staf', [CivitasController::class, 'staf'])->name('staf.index');
 });
 
+// Modul Kesiswaan & Kepondokan
+Route::prefix('kesiswaan')->name('kesiswaan.')->group(function () {
+    Route::get('/', [KesiswaanController::class, 'perizinan'])->name('index');
+    Route::get('/perizinan', [KesiswaanController::class, 'perizinan'])->name('perizinan');
+    Route::get('/takzir', [KesiswaanController::class, 'takzir'])->name('takzir');
+    Route::get('/asrama', [KesiswaanController::class, 'asrama'])->name('asrama');
+});
+
+// Modul Presensi & Kartu Pintar
+Route::prefix('presensi')->name('presensi.')->group(function () {
+    Route::get('/', [PresensiController::class, 'index'])->name('index');
+    Route::get('/gate', [PresensiController::class, 'gate'])->name('gate');
+});
+
+// Modul Pengaturan & Master Sistem
+Route::prefix('pengaturan')->name('pengaturan.')->group(function () {
+    Route::get('/', [PengaturanController::class, 'setting'])->name('index');
+    Route::get('/lembaga', [PengaturanController::class, 'lembaga'])->name('lembaga');
+    Route::get('/satelit', [PengaturanController::class, 'satelit'])->name('satelit');
+    Route::get('/setting', [PengaturanController::class, 'setting'])->name('setting');
+});
+
 // Direct alias routes for quick navigation
 Route::get('/siswa', [CivitasController::class, 'siswa']);
 Route::get('/guru', [CivitasController::class, 'guru']);
 Route::get('/staf', [CivitasController::class, 'staf']);
+Route::get('/setting', [PengaturanController::class, 'setting']);
 
 // Admin Alias Routes
 Route::prefix('admin/akademik')->group(function () {
-    Route::get('/', [AkademikController::class, 'sesi']);
-    Route::get('/sesi', [AkademikController::class, 'sesi']);
+    Route::get('/', [AkademikController::class, 'jadwal']);
     Route::get('/jadwal', [AkademikController::class, 'jadwal']);
     Route::get('/rombel', [AkademikController::class, 'rombel']);
     Route::get('/mapel', [AkademikController::class, 'mapel']);

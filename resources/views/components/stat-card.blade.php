@@ -34,7 +34,7 @@ $subtitleColor = match($color) {
 
 <div {{ $attributes->merge(['class' => 'bg-white rounded-lg border border-slate-200/90 shadow-2xs hover:shadow-xs transition-all duration-200 flex overflow-hidden']) }}>
     <!-- Straight vertical accent line on the left (never curves with the card border) -->
-    <div class="w-1.5 shrink-0 {{ $accentBg }}"></div>
+    <div class="w-[3px] shrink-0 {{ $accentBg }}"></div>
 
     <!-- Main Card Body -->
     <div class="p-4 flex-1 flex items-center justify-between gap-3">

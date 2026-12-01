@@ -15,8 +15,8 @@ Dokumen ini merupakan blueprint sistem informasi terintegrasi untuk lembaga SMK 
 Sistem utama terdiri dari:
 
 1.  **SMK Data Center** — pusat identitas, data induk, unit/lokasi, penugasan, SSO, dan registrasi aplikasi.
-2.  **SMK Attendance** — absensi gerbang RFID, perangkat, event masuk/keluar, rekap harian, absensi guru per penugasan, dan perizinan yang berpengaruh pada absensi.
-3.  **SMK Akademik** — tahun ajaran, kelas, siswa per kelas, mata pelajaran, guru, jadwal, sesi pembelajaran, jurnal mengajar, dan absensi siswa per sesi pelajaran.
+2.  **SMK Attendance** — absensi gerbang RFID, perangkat, event masuk/keluar, rekap harian, absensi guru per penugasan, dan perizinan yang berpengaruh pada absensi. Seluruh urusan kehadiran fisik civitas terpusat di sini.
+3.  **SMK Akademik** — tahun ajaran, semester, kelas/rombel, penempatan siswa per kelas, kurikulum/mata pelajaran, guru pengampu, jadwal pelajaran mingguan, dan kalender akademik. Sistem Akademik TIDAK mengelola modul/materi ajar (LMS) dan TIDAK menyimpan transaksi absensi harian maupun per sesi. Seluruh absensi fisik terpusat di SMK Attendance. Data kehadiran hanya ditarik secara agregat (ringkasan) saat dibutuhkan untuk keperluan rapor/evaluasi.
 
 Ketiga aplikasi memiliki database terpisah. Integrasi dilakukan melalui API, SSO, UUID, webhook, dan queue. Tidak dibuat foreign key SQL lintas database. Aplikasi menyimpan UUID referensi dari sistem pemilik data.
 
@@ -153,19 +153,24 @@ Data yang dimiliki:
 
 ### 4.3 Project 3 — SMK Akademik
 
-**Tanggung jawab:** kegiatan akademik dan proses belajar mengajar.
+**Tanggung jawab:** administrasi kurikulum, struktur kelas, penempatan siswa, penetapan guru pengampu, dan penjadwalan akademik.
 
 Data yang dimiliki:
 
 *   Tahun ajaran dan semester.
-*   Kelas dan rombongan belajar.
-*   Keanggotaan siswa di kelas.
-*   Mata pelajaran.
-*   Jadwal guru dan kelas.
-*   Sesi pembelajaran aktual.
-*   Jurnal mengajar.
-*   Absensi siswa per sesi pelajaran.
-*   Rekap akademik terkait pembelajaran.
+*   Kelas dan rombongan belajar (rombel).
+*   Keanggotaan/penempatan siswa di kelas (`class_students`).
+*   Struktur kurikulum dan mata pelajaran.
+*   Penugasan guru pengampu mata pelajaran (`teacher_subject_assignments`).
+*   Jadwal pelajaran mingguan (`academic_schedules`).
+*   Kalender akademik dan agenda kegiatan pembelajaran.
+
+Data yang TIDAK disimpan di sini (bebas modul & bebas absensi):
+
+*   File modul pembelajaran / materi ajar / tugas siswa (karena bukan LMS).
+*   Log kehadiran harian atau log tap gerbang.
+*   Absensi siswa per jam/sesi pelajaran (`lesson_attendances`).
+*   Data kehadiran saat cetak rapor ditarik secara agregat (Batch API / Multi-Schema view) dari SMK Attendance. Siswa yang bolos pada jam tertentu dilaporkan melalui mekanisme Disiplin & Takzir di Kesiswaan.
 
 ### 4.4 Pemisahan database bukan berarti harus memakai tiga server
 
@@ -471,76 +476,32 @@ Rekap harian tidak menggantikan event mentah. Event mentah tetap disimpan untuk 
 
 ---
 
-## 9\. Modul Akademik
+## 9\. Modul SMK Akademik (Fokus Transaksi Murni)
 
-### 9.1 Manajemen akademik
+### 9.1 Ruang Lingkup Manajemen Akademik
 
-Modul yang disarankan:
+Modul SMK Akademik dirancang terfokus pada tata kelola kurikulum, kelas, penempatan siswa, guru pengampu, dan penjadwalan. Sistem ini **secara tegas tidak memuat modul pembelajaran/materi ajar (LMS)** dan **tidak memuat transaksi absensi harian maupun per jam pelajaran**.
 
-*   Tahun ajaran.
-*   Semester.
-*   Unit pendidikan.
-*   Kelas/rombongan belajar.
-*   Keanggotaan siswa pada kelas.
-*   Mata pelajaran.
-*   Guru pengampu.
-*   Jadwal pelajaran.
-*   Kalender akademik.
-*   Ruang/lokasi pembelajaran.
-*   Sesi pembelajaran.
-*   Jurnal mengajar.
-*   Absensi per sesi.
-*   Rekap pembelajaran.
+Fitur inti SMK Akademik:
 
-### 9.2 Jadwal dan sesi pelajaran
+*   **Tahun Ajaran & Semester**: Periode kalender pendidikan aktif.
+*   **Kelas & Rombel**: Rombongan belajar per jenjang/kejuruan pada kampus Putra dan Putri.
+*   **Penempatan Siswa (`class_students`)**: Mapping siswa aktif ke rombel per tahun ajaran.
+*   **Struktur Mata Pelajaran**: Muatan nasional, muatan kewilayahan, dan kejuruan produktif beserta beban jam belajar.
+*   **Penugasan Guru Pengampu**: Penetapan guru yang mengampu mata pelajaran pada kelas dan tahun ajaran tertentu.
+*   **Jadwal Pelajaran Mingguan (`academic_schedules`)**: Matriks jadwal KBM (Hari, Jam Mulai, Jam Selesai, Ruang Kelas, Guru, Mapel).
+*   **Kalender Akademik**: Agenda resmi (UTS, UAS, LKS, Libur Semester).
 
-`academic_schedules` adalah pola jadwal yang berulang, misalnya setiap Senin pukul 07.00–08.30.
+### 9.2 Mengapa Modul LMS dan Absensi per Sesi Ditiadakan dari Akademik?
 
-`teaching_sessions` adalah kejadian nyata pada tanggal tertentu yang berasal dari jadwal tersebut. Pemisahan ini diperlukan karena:
-
-*   Jadwal dapat berubah.
-*   Pelajaran dapat dibatalkan.
-*   Ada pengganti guru.
-*   Ada sesi tambahan.
-*   Jam aktual bisa berbeda dari jadwal.
-
-### 9.3 Alur jurnal dan absensi per pelajaran
-
-1.  Guru membuka sesi pelajaran yang menjadi tanggung jawabnya.
-2.  Guru mengisi jurnal atau membuka jurnal sesi tersebut.
-3.  Guru menekan **Ambil Status Kehadiran Siswa**.
-4.  Backend mengambil roster kelas pada tanggal sesi.
-5.  Backend mengambil rekap/event gerbang yang relevan, bukan seluruh event tanpa batas.
-6.  Backend memeriksa izin dan penugasan resmi yang disetujui.
-7.  Backend menghitung rekomendasi awal berdasarkan kebijakan dan waktu sesi.
-8.  Frontend menampilkan preview.
-9.  Guru memeriksa dan memperbaiki status jika diperlukan.
-10.  Guru menyimpan/finalisasi absensi.
-11.  Backend memvalidasi hak akses, roster, status, dan alasan perubahan.
-12.  Backend menyimpan seluruh absensi dalam satu transaksi.
-13.  Perubahan setelah finalisasi harus melalui revisi dan audit.
-
-Endpoint contoh:
-
-*   `POST /api/teaching-sessions/{id}/attendance/preview`
-*   `POST /api/teaching-sessions/{id}/attendance/finalize`
-*   `POST /api/teaching-sessions/{id}/attendance/revisions`
-
-Preview bukan catatan final. Hasil final merupakan snapshot pada saat guru mengonfirmasi.
-
-### 9.4 Waktu sesi dan status siswa
-
-Sistem perlu mempertimbangkan:
-
-*   Tanggal sesi.
-*   Jam mulai dan selesai.
-*   Waktu tap masuk/keluar yang relevan.
-*   Toleransi keterlambatan.
-*   Izin/penugasan resmi yang tumpang tindih.
-*   Kalender sekolah.
-*   Perubahan jadwal atau sesi pengganti.
-
-Tap gerbang pukul 06.45 tidak otomatis membuktikan siswa hadir di seluruh pelajaran. Tap pukul 07.40 untuk sesi 07.00 dapat menjadi indikasi terlambat, tetapi guru tetap memeriksa kondisi sebenarnya.
+1.  **Bebas Modul Pembelajaran (LMS)**:
+    Pengelolaan materi (PDF, video, upload tugas siswa) sering kali menyebabkan *bloat* pada kapasitas penyimpanan disk dan membebani server secara tidak perlu. Kebutuhan administrasi SMK berfokus pada penjadwalan dan data akademik resmi.
+2.  **Bebas Transaksi Absensi per Jam Pelajaran**:
+    Siswa telah melakukan tap kartu RFID di gerbang saat masuk sekolah dan tercatat di **SMK Attendance**. Mengharuskan guru mengabsen 30-36 siswa pada setiap pergantian jam pelajaran menimbulkan beban kerja ganda bagi guru serta membebani database dengan jutaan baris data absensi per semester.
+3.  **Penanganan Siswa Bolos di Jam Tertentu**:
+    Jika siswa hadir di gerbang pada pagi hari namun tidak mengikuti pelajaran pada jam tertentu (bolos), guru jam tersebut cukup mencatatnya melalui fitur **Disiplin & Takzir (Kesiswaan)** sebagai pelanggaran tata tertib, bukan dengan membuat tabel absensi siswa per jam di Akademik.
+4.  **Integrasi Rapor**:
+    Saat mencetak Buku Rapor di akhir semester, sistem Akademik memanggil endpoint rekap kehadiran agregat (Batch API) dari SMK Attendance untuk mendapatkan total Sakit, Izin, dan Alpa per siswa secara instan.
 
 ---
 
@@ -1070,98 +1031,24 @@ Jadwal berulang pelajaran.
 
 Tambahkan validasi `end_time > start_time` dan aturan bentrok jadwal guru/kelas.
 
-## C8. `teaching_sessions`
+## C8. `academic_calendar_events`
 
-Sesi nyata pada tanggal tertentu.
-
-| Kolom | Tipe | Keterangan |
-| --- | --- | --- |
-| id | BIGINT PK | ID sesi |
-| session\_uuid | UUID UNIQUE | Referensi sesi |
-| schedule\_id | BIGINT FK academic\_schedules.id | Asal jadwal |
-| session\_date | DATE | Tanggal |
-| planned\_start | TIMESTAMP | Jam rencana mulai |
-| planned\_end | TIMESTAMP | Jam rencana selesai |
-| actual\_start | TIMESTAMP NULL | Mulai aktual |
-| actual\_end | TIMESTAMP NULL | Selesai aktual |
-| teacher\_uuid | UUID | Guru aktual, dapat berbeda jika pengganti |
-| session\_status | VARCHAR(20) | SCHEDULED, COMPLETED, CANCELLED |
-| attendance\_finalized\_at | TIMESTAMP NULL | Waktu absensi difinalisasi |
-| created\_at | TIMESTAMP | Dibuat |
-| updated\_at | TIMESTAMP | Diperbarui |
-
-## C9. `teaching_journals`
-
-| Kolom | Tipe | Keterangan |
-| --- | --- | --- |
-| id | BIGINT PK | ID jurnal |
-| teaching\_session\_id | BIGINT FK teaching\_sessions.id UNIQUE | Satu jurnal per sesi |
-| learning\_material | TEXT NULL | Materi |
-| learning\_objective | TEXT NULL | Tujuan pembelajaran |
-| learning\_activity | TEXT NULL | Aktivitas |
-| teacher\_notes | TEXT NULL | Catatan |
-| journal\_status | VARCHAR(20) | DRAFT, SUBMITTED, VERIFIED |
-| submitted\_by\_uuid | UUID NULL | Guru pengirim |
-| submitted\_at | TIMESTAMP NULL | Waktu pengiriman |
-| verified\_by\_uuid | UUID NULL | Pemeriksa |
-| verified\_at | TIMESTAMP NULL | Waktu verifikasi |
-| created\_at | TIMESTAMP | Dibuat |
-| updated\_at | TIMESTAMP | Diperbarui |
-
-## C10. `lesson_attendances`
-
-Absensi siswa per sesi pelajaran. Ini adalah tabel penghubung antara sesi pelajaran dan siswa.
-
-| Kolom | Tipe | Keterangan |
-| --- | --- | --- |
-| id | BIGINT PK | ID |
-| attendance\_uuid | UUID UNIQUE | ID absensi |
-| teaching\_session\_id | BIGINT FK teaching\_sessions.id | Sesi pelajaran |
-| student\_uuid | UUID | Identitas siswa |
-| attendance\_status | VARCHAR(25) | PRESENT, LATE, SICK, LEAVE, OFFICIAL\_DUTY, ABSENT, EXCUSED |
-| source\_type | VARCHAR(20) | GATE, PERMISSION, TEACHER, MANUAL |
-| source\_daily\_attendance\_uuid | UUID NULL | Referensi rekap harian Attendance |
-| source\_permission\_uuid | UUID NULL | Referensi izin Attendance |
-| is\_overridden | BOOLEAN | Apakah guru mengubah rekomendasi |
-| original\_status | VARCHAR(25) NULL | Status rekomendasi sebelum perubahan |
-| override\_reason | TEXT NULL | Alasan perubahan |
-| recorded\_by\_uuid | UUID | Guru/petugas yang mengonfirmasi |
-| recorded\_at | TIMESTAMP | Waktu pencatatan |
-| created\_at | TIMESTAMP | Dibuat |
-| updated\_at | TIMESTAMP | Diperbarui |
-
-Unique: `(teaching_session_id, student_uuid)`.
-
-## C11. `lesson_attendance_revisions`
-
-Riwayat revisi setelah absensi difinalisasi.
-
-| Kolom | Tipe | Keterangan |
-| --- | --- | --- |
-| id | BIGINT PK | ID revisi |
-| lesson\_attendance\_id | BIGINT FK lesson\_attendances.id | Absensi yang direvisi |
-| old\_status | VARCHAR(25) | Status sebelumnya |
-| new\_status | VARCHAR(25) | Status baru |
-| reason | TEXT | Alasan revisi |
-| revised\_by\_uuid | UUID | Pelaku |
-| revised\_at | TIMESTAMP | Waktu revisi |
-
-## C12. `academic_calendar_events`
-
-Kalender akademik, libur, kegiatan, dan hari khusus.
+Kalender akademik, libur, kegiatan, ujian, dan hari khusus pembelajaran.
 
 | Kolom | Tipe | Keterangan |
 | --- | --- | --- |
 | id | BIGINT PK | ID |
 | campus\_uuid | UUID NULL | Lokasi khusus atau NULL untuk seluruh lembaga |
 | title | VARCHAR(160) | Nama kegiatan |
-| event\_type | VARCHAR(30) | HOLIDAY, EXAM, SCHOOL\_EVENT, OTHER |
+| event\_type | VARCHAR(30) | HOLIDAY, EXAM, SCHOOL\_EVENT, ACADEMIC |
 | start\_at | TIMESTAMP | Mulai |
 | end\_at | TIMESTAMP | Selesai |
 | affects\_schedule | BOOLEAN | Apakah jadwal reguler terdampak |
 | description | TEXT NULL | Keterangan |
 | created\_at | TIMESTAMP | Dibuat |
 | updated\_at | TIMESTAMP | Diperbarui |
+
+*(Catatan Arsitektur: Tabel `lesson_attendances`, `lesson_attendance_revisions`, dan jurnal modul pembelajaran resmi ditiadakan dari database SMK Akademik demi menjaga efisiensi I/O database dan isolasi domain).*
 
 ---
 
@@ -1204,9 +1091,7 @@ Kalender akademik, libur, kegiatan, dan hari khusus.
 | teachers ↔ subjects | M:N melalui teacher\_subject\_assignments |
 | classes → academic\_schedules | 1:M |
 | subjects → academic\_schedules | 1:M |
-| academic\_schedules → teaching\_sessions | 1:M |
-| teaching\_sessions → teaching\_journals | 1:0..1 |
-| teaching\_sessions ↔ students | M:N melalui lesson\_attendances |
+| campuses → academic\_calendar\_events | 1:M |
 
 ### 11.4 Relasi role-permission
 
@@ -1591,8 +1476,8 @@ Jangan menerapkan microservices kompleks sejak hari pertama. Tiga project terpis
 10.  Event RFID mentah disimpan terpisah dari rekap harian.
 11.  Izin yang disetujui dapat mengecualikan siswa/guru dari aturan absensi pada tanggal dan jam tertentu.
 12.  Penugasan luar sekolah tidak menghasilkan event RFID palsu; sistem menyimpan status pengecualian resmi.
-13.  Absensi jurnal mengambil rekomendasi dari data Attendance, waktu sesi, jadwal, dan izin, lalu guru memeriksa serta memfinalisasi.
-14.  Finalisasi dan revisi absensi harus tercatat dan dapat diaudit.
+13.  Seluruh transaksi absensi fisik civitas terpusat di SMK Attendance; SMK Akademik bebas dari tabel absensi dan bebas modul ajar (LMS).
+14.  Sistem Akademik fokus pada tata kelola tahun ajaran, rombel, kurikulum, guru pengampu, dan jadwal pelajaran; data kehadiran untuk rapor ditarik secara agregat (ringkasan) dari SMK Attendance. Siswa bolos dilaporkan via Disiplin & Takzir.
 
 ---
 

@@ -45,7 +45,7 @@
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         <!-- Stat 1: Total Siswa -->
         <div class="bg-white rounded-lg border border-slate-200/90 shadow-2xs hover:shadow-xs transition-all duration-200 flex overflow-hidden">
-            <div class="w-1.5 shrink-0 bg-emerald-500"></div>
+            <div class="w-[3px] shrink-0 bg-emerald-500"></div>
             <div class="p-3.5 flex-1 min-w-0">
                 <div class="flex items-center justify-between gap-2">
                     <span class="text-[10px] font-bold tracking-wider uppercase text-slate-400 truncate">TOTAL SISWA AKTIF</span>
@@ -67,7 +67,7 @@
 
         <!-- Stat 2: RFID Coverage -->
         <div class="bg-white rounded-lg border border-slate-200/90 shadow-2xs hover:shadow-xs transition-all duration-200 flex overflow-hidden">
-            <div class="w-1.5 shrink-0 bg-blue-500"></div>
+            <div class="w-[3px] shrink-0 bg-blue-500"></div>
             <div class="p-3.5 flex-1 min-w-0">
                 <div class="flex items-center justify-between gap-2">
                     <span class="text-[10px] font-bold tracking-wider uppercase text-slate-400 truncate">KARTU PINTAR RFID</span>
@@ -89,7 +89,7 @@
 
         <!-- Stat 3: Total Guru & Pendidik -->
         <div class="bg-white rounded-lg border border-slate-200/90 shadow-2xs hover:shadow-xs transition-all duration-200 flex overflow-hidden">
-            <div class="w-1.5 shrink-0 bg-purple-500"></div>
+            <div class="w-[3px] shrink-0 bg-purple-500"></div>
             <div class="p-3.5 flex-1 min-w-0">
                 <div class="flex items-center justify-between gap-2">
                     <span class="text-[10px] font-bold tracking-wider uppercase text-slate-400 truncate">GURU & ASATIDZ</span>
@@ -111,7 +111,7 @@
 
         <!-- Stat 4: Staf & Pengurus -->
         <div class="bg-white rounded-lg border border-slate-200/90 shadow-2xs hover:shadow-xs transition-all duration-200 flex overflow-hidden">
-            <div class="w-1.5 shrink-0 bg-amber-500"></div>
+            <div class="w-[3px] shrink-0 bg-amber-500"></div>
             <div class="p-3.5 flex-1 min-w-0">
                 <div class="flex items-center justify-between gap-2">
                     <span class="text-[10px] font-bold tracking-wider uppercase text-slate-400 truncate">STAF OPERASIONAL</span>

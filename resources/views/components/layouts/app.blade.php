@@ -27,7 +27,7 @@
 <body class="h-full font-sans antialiased text-slate-800 bg-[#f8fafc]" x-data="dashboard">
     <div class="min-h-full flex flex-row">
         <!-- Desktop Sidebar (Collapsible with static w-64 default) -->
-        <div :class="sidebarCollapsed ? 'w-20' : 'w-64'" class="w-64 hidden lg:block shrink-0 sticky top-0 h-screen z-30 transition-[width] duration-300 ease-[cubic-bezier(0.2,0,0,1)]">
+        <div :class="sidebarCollapsed ? 'w-20' : 'w-64'" class="desktop-sidebar-container w-64 hidden lg:block shrink-0 sticky top-0 h-screen z-30 transition-[width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]">
             <x-sidebar />
         </div>
 
@@ -75,7 +75,7 @@
 
     <!-- Quick Search / Command Palette Modal (Ctrl + K) -->
     <div x-show="searchOpen"
-         class="fixed inset-0 z-50 overflow-y-auto p-4 sm:p-6 md:p-20"
+         class="fixed inset-0 z-50 overflow-y-auto p-4 sm:p-6 md:p-20 flex items-start justify-center"
          role="dialog"
          aria-modal="true"
          style="display: none;">
@@ -88,7 +88,7 @@
              x-transition:leave-start="opacity-100"
              x-transition:leave-end="opacity-0"
              @click="searchOpen = false"
-             class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"></div>
+             class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"></div>
 
         <!-- Dialog Card -->
         <div x-show="searchOpen"
@@ -98,51 +98,64 @@
              x-transition:leave="ease-in duration-150"
              x-transition:leave-start="opacity-100 scale-100"
              x-transition:leave-end="opacity-0 scale-95"
-             class="mx-auto max-w-xl transform divide-y divide-slate-100 overflow-hidden rounded-lg bg-white shadow-2xl ring-1 ring-black/5 transition-all">
-            <div class="relative flex items-center px-4">
+             class="relative z-10 w-full max-w-xl transform overflow-hidden rounded-xl bg-white shadow-2xl border border-slate-200/90 transition-all divide-y divide-slate-100">
+            <!-- Search Input Header -->
+            <div class="relative flex items-center px-4 bg-white">
                 <svg class="w-5 h-5 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                 </svg>
                 <input id="search-input-modal"
                        type="text"
                        x-model="searchQuery"
-                       class="h-12 w-full border-0 bg-transparent pl-3 pr-4 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-hidden"
+                       class="h-13 w-full border-0 bg-transparent pl-3 pr-4 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-hidden"
                        placeholder="Cari santri, NIS, jadwal, atau sesi KBM..." />
-                <button @click="searchOpen = false" class="text-xs text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200 font-mono">
+                <button @click="searchOpen = false" class="text-xs text-slate-500 hover:text-slate-700 bg-slate-100 hover:bg-slate-200 px-2 py-1 rounded-md border border-slate-200 font-mono transition-colors cursor-pointer">
                     ESC
                 </button>
             </div>
 
             <!-- Search Quick Suggestions -->
-            <div class="max-h-72 overflow-y-auto p-2 text-xs">
+            <div class="max-h-80 overflow-y-auto p-2 text-xs bg-white">
                 <p class="px-3 py-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Aksi Cepat & Rekomendasi</p>
-                <a href="{{ route('akademik.sesi') }}" class="flex items-center gap-3 px-3 py-2 rounded-md hover:bg-slate-50 text-slate-700">
-                    <div class="w-6 h-6 rounded bg-emerald-50 text-emerald-600 flex items-center justify-center text-xs">
-                        🎓
-                    </div>
-                    <div>
-                        <p class="font-medium">Sesi KBM Hari Ini</p>
-                        <p class="text-[11px] text-slate-400">Verifikasi absensi kelas & jurnal mengajar</p>
-                    </div>
-                </a>
-                <a href="{{ route('akademik.jadwal') }}" class="flex items-center gap-3 px-3 py-2 rounded-md hover:bg-slate-50 text-slate-700">
-                    <div class="w-6 h-6 rounded bg-blue-50 text-blue-600 flex items-center justify-center text-xs">
+                <a href="{{ route('akademik.jadwal') }}" @click="searchOpen = false" class="flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-50 text-slate-700 transition-colors">
+                    <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center text-sm border border-emerald-100 shrink-0">
                         📅
                     </div>
                     <div>
-                        <p class="font-medium">Jadwal Mingguan KBM</p>
-                        <p class="text-[11px] text-slate-400">Pola jadwal pelajaran per hari & kelas</p>
+                        <p class="font-semibold text-slate-800 text-xs">Jadwal Mingguan KBM</p>
+                        <p class="text-[11px] text-slate-500">Pola jadwal pelajaran per hari & kelas</p>
                     </div>
                 </a>
-                <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-3 px-3 py-2 rounded-md hover:bg-slate-50 text-slate-700">
-                    <div class="w-6 h-6 rounded bg-purple-50 text-purple-600 flex items-center justify-center text-xs">
+                <a href="{{ route('akademik.rombel') }}" @click="searchOpen = false" class="flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-50 text-slate-700 transition-colors">
+                    <div class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center text-sm border border-blue-100 shrink-0">
+                        🎓
+                    </div>
+                    <div>
+                        <p class="font-semibold text-slate-800 text-xs">Kelas & Rombongan Belajar</p>
+                        <p class="text-[11px] text-slate-500">Manajemen rombel siswa & wali kelas</p>
+                    </div>
+                </a>
+                <a href="{{ route('admin.dashboard') }}" @click="searchOpen = false" class="flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-50 text-slate-700 transition-colors">
+                    <div class="w-8 h-8 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center text-sm border border-purple-100 shrink-0">
                         📊
                     </div>
                     <div>
-                        <p class="font-medium">Dashboard Pesantren Utama</p>
-                        <p class="text-[11px] text-slate-400">Monitoring gerbang & penerimaan santri</p>
+                        <p class="font-semibold text-slate-800 text-xs">Dashboard Pesantren Utama</p>
+                        <p class="text-[11px] text-slate-500">Monitoring gerbang & penerimaan santri</p>
                     </div>
                 </a>
+            </div>
+
+            <!-- Footer Hints -->
+            <div class="px-4 py-2.5 bg-slate-50/80 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+                <span class="flex items-center gap-1.5">
+                    <span class="font-mono bg-white px-1.5 py-0.5 rounded border border-slate-200 text-[10px] text-slate-600 shadow-2xs">↵</span>
+                    untuk navigasi cepat
+                </span>
+                <span class="flex items-center gap-1.5">
+                    <span class="font-mono bg-white px-1.5 py-0.5 rounded border border-slate-200 text-[10px] text-slate-600 shadow-2xs">ESC</span>
+                    tutup
+                </span>
             </div>
         </div>
     </div>

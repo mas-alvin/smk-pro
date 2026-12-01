@@ -1,1 +1,1 @@
-@include('akademik.sesi')
+@include('akademik.jadwal')
