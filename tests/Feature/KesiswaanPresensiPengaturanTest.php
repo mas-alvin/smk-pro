@@ -2,85 +2,118 @@
 
 namespace Tests\Feature;
 
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class KesiswaanPresensiPengaturanTest extends TestCase
 {
     /**
-     * Test Kesiswaan routes render successfully.
+     * Test Kesiswaan routes render successfully via Inertia.
      */
     public function test_kesiswaan_routes_render_successfully(): void
     {
-        $response = $this->get('/kesiswaan/perizinan');
-        $response->assertStatus(200);
-        $response->assertSee('E-Perizinan');
-        $response->assertSee('Randi Pangalila Putra');
-        $response->assertDontSee('Gate Attendance Automation');
+        $this->get('/kesiswaan/perizinan')
+            ->assertStatus(200)
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('Kesiswaan/Perizinan')
+                ->has('stats')
+                ->has('permissions')
+                ->where('permissions.0.student_name', 'Randi Pangalila Putra')
+            );
 
-        $response = $this->get('/kesiswaan/takzir');
-        $response->assertStatus(200);
-        $response->assertSee('Pelanggaran');
-        $response->assertSee('Disiplin');
-        $response->assertSee('Ahmad Raziqin');
+        $this->get('/kesiswaan/takzir')
+            ->assertStatus(200)
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('Kesiswaan/Takzir')
+                ->has('stats')
+                ->has('violations')
+                ->where('violations.0.student_name', 'Ahmad Raziqin')
+            );
 
-        $response = $this->get('/kesiswaan/asrama');
-        $response->assertStatus(200);
-        $response->assertSee('Asrama');
-        $response->assertSee('Kamar 01 - Abu Bakar Ash-Shiddiq');
+        $this->get('/kesiswaan/asrama')
+            ->assertStatus(200)
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('Kesiswaan/Asrama')
+                ->has('stats')
+                ->has('dormitories')
+                ->where('dormitories.0.room_name', 'Kamar 01 - Abu Bakar Ash-Shiddiq')
+            );
     }
 
     /**
-     * Test Presensi routes render successfully.
+     * Test Presensi routes render successfully via Inertia.
      */
     public function test_presensi_routes_render_successfully(): void
     {
-        $response = $this->get('/presensi');
-        $response->assertStatus(200);
-        $response->assertSee('Monitoring Presensi');
-        $response->assertSee('Gate Utama Putra #01');
+        $this->get('/presensi')
+            ->assertStatus(200)
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('Presensi/Monitoring')
+                ->has('stats')
+                ->has('records')
+                ->has('dormResidents')
+                ->where('records.0.gate', 'Gate Utama Putra #01')
+            );
 
-        $response = $this->get('/presensi/gate');
-        $response->assertStatus(200);
-        $response->assertSee('Terminal Gerbang');
-        $response->assertSee('GATE-PTRA-01');
+        $this->get('/presensi/gate')
+            ->assertStatus(200)
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('Presensi/TerminalGate')
+                ->has('terminals')
+                ->has('recentTaps')
+                ->where('terminals.0.code', 'GATE-PTRA-01')
+            );
     }
 
     /**
-     * Test Pengaturan routes render successfully.
+     * Test Pengaturan routes render successfully via Inertia.
      */
     public function test_pengaturan_routes_render_successfully(): void
     {
-        $response = $this->get('/pengaturan/lembaga');
-        $response->assertStatus(200);
-        $response->assertSee('Lembaga');
-        $response->assertSee('Kampus Putra');
-        $response->assertSee('SMK Al-Mujtama');
+        $this->get('/pengaturan/lembaga')
+            ->assertStatus(200)
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('Pengaturan/Lembaga')
+                ->has('campuses')
+                ->has('units')
+                ->where('campuses.0.name', 'Kampus Putra (Pondok & SMK)')
+            );
 
-        $response = $this->get('/pengaturan/satelit');
-        $response->assertStatus(200);
-        $response->assertSee('Aplikasi Satelit');
-        $response->assertSee('smk_attendance');
-        $response->assertSee('OAuth 2.0');
+        $this->get('/pengaturan/satelit')
+            ->assertStatus(200)
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('Pengaturan/Satelit')
+                ->has('applications')
+                ->where('applications.0.client_id', 'smk-gate-att-prod-2026')
+            );
 
-        $response = $this->get('/pengaturan/setting');
-        $response->assertStatus(200);
-        $response->assertSee('Pengaturan Sistem');
-        $response->assertSee('Jam Buka Gerbang Pagi');
-        $response->assertDontSee('Core Preferences');
+        $this->get('/pengaturan/setting')
+            ->assertStatus(200)
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('Pengaturan/Setting')
+                ->has('settings')
+                ->where('settings.gate_open_time', '05:30')
+                ->where('settings.academic_year', '2026/2027')
+            );
 
-        // Alias /setting
-        $response = $this->get('/setting');
-        $response->assertStatus(200);
+        $this->get('/setting')
+            ->assertStatus(200)
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('Pengaturan/Setting')
+            );
     }
 
     /**
-     * Test user profile exists in sidebar HTML.
+     * Test shared Inertia props include user profile for sidebar.
      */
     public function test_sidebar_contains_user_profile(): void
     {
-        $response = $this->get('/admin/dashboard');
-        $response->assertStatus(200);
-        $response->assertSee('Super Admin');
-        $response->assertSee('Administrator Pusat');
+        $this->get('/admin/dashboard')
+            ->assertStatus(200)
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->where('auth.user.name', 'Super Admin')
+                ->where('auth.user.role', 'Administrator Pusat')
+                ->where('auth.user.initials', 'SA')
+            );
     }
 }

@@ -2,14 +2,15 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Contracts\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class KesiswaanController extends Controller
 {
     /**
      * Display E-Perizinan Santri & Tugas Luar Sekolah.
      */
-    public function perizinan(): View
+    public function perizinan(): Response
     {
         $stats = [
             'total_requests' => 28,
@@ -133,13 +134,13 @@ class KesiswaanController extends Controller
             ],
         ];
 
-        return view('kesiswaan.perizinan', compact('stats', 'permissions'));
+        return Inertia::render('Kesiswaan/Perizinan', compact('stats', 'permissions'));
     }
 
     /**
      * Display Catatan Disiplin & Takzir Pelanggaran Santri.
      */
-    public function takzir(): View
+    public function takzir(): Response
     {
         $stats = [
             'total_violations' => 38,
@@ -221,13 +222,13 @@ class KesiswaanController extends Controller
             ],
         ];
 
-        return view('kesiswaan.takzir', compact('stats', 'violations'));
+        return Inertia::render('Kesiswaan/Takzir', compact('stats', 'violations'));
     }
 
     /**
      * Display Manajemen Asrama & Kamar Santri Mukim.
      */
-    public function asrama(): View
+    public function asrama(): Response
     {
         $stats = [
             'total_dorms' => 10,
@@ -289,14 +290,14 @@ class KesiswaanController extends Controller
             ],
         ];
 
-        return view('kesiswaan.asrama', compact('stats', 'dormitories'));
+        return Inertia::render('Kesiswaan/Asrama', compact('stats', 'dormitories'));
     }
 
     /**
      * Display Prestasi & Pelanggaran Siswa Berbasis Poin.
      */
-    public function prestasi(): View
+    public function prestasi(): Response
     {
-        return view('kesiswaan.prestasi');
+        return Inertia::render('Kesiswaan/Prestasi');
     }
 }

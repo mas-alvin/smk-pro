@@ -2,81 +2,83 @@
 
 namespace Tests\Feature;
 
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class AkademikTest extends TestCase
 {
     /**
-     * Test that the /akademik portal loads successfully with scheduling & curriculum master.
+     * Test that the /akademik portal renders Akademik/Jadwal via Inertia with expected metrics & classes.
      */
     public function test_akademik_portal_renders_successfully(): void
     {
         $response = $this->get('/akademik');
 
         $response->assertStatus(200);
+        $response->assertInertia(fn (Assert $page): Assert => $page
+            ->component('Akademik/Jadwal')
+            ->where('stats.total_classes', 18)
+            ->where('stats.total_subjects', 34)
+            ->where('stats.active_teachers', 28)
+            ->where('stats.weekly_schedules', 72)
+            ->where('selectedClassFilter', 'all')
+            ->has('classes', 7)
+        );
 
-        // Header & Title (consistent naming, zero technical badges)
-        $response->assertSee('Jadwal Pelajaran');
-        $response->assertDontSee('Module: Academic 2.0');
-
-        // Metrics
-        $response->assertSee('TOTAL KELAS');
-        $response->assertSee('18');
-        $response->assertSee('MATA PELAJARAN');
-        $response->assertSee('34');
-        $response->assertSee('GURU PENGAMPU');
-        $response->assertSee('28');
-        $response->assertSee('JADWAL MINGGUAN');
-        $response->assertSee('72');
-
-        // Scheduling Content
-        $response->assertSee('Master Matriks Jadwal Mingguan KBM');
-        $response->assertSee('Filter Kelas');
-        $response->assertSee('Pemrograman Web');
-        $response->assertSee('Administrasi Server');
-        $response->assertSee('Matematika Terapan');
+        $jadwalJsx = file_get_contents(resource_path('js/pages/Akademik/Jadwal.jsx'));
+        $this->assertNotFalse($jadwalJsx);
+        $this->assertStringContainsString('Master Matriks Jadwal Mingguan KBM', $jadwalJsx);
+        $this->assertStringContainsString('Filter Kelas', $jadwalJsx);
+        $this->assertStringContainsString('Pemrograman Web', $jadwalJsx);
+        $this->assertStringNotContainsString('Module: Academic 2.0', $jadwalJsx);
     }
 
     /**
-     * Test that each specific academic sub-route renders its dedicated view.
+     * Test that each specific academic sub-route renders its dedicated Inertia React component.
      */
     public function test_all_akademik_sub_routes_render_successfully(): void
     {
-        // 1. Jadwal Mingguan (Primary)
-        $jadwalResponse = $this->get('/akademik/jadwal');
-        $jadwalResponse->assertStatus(200);
-        $jadwalResponse->assertSee('Master Matriks Jadwal Mingguan KBM');
-        $jadwalResponse->assertSee('Filter Kelas');
+        $this->get('/akademik/jadwal')
+            ->assertStatus(200)
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('Akademik/Jadwal')
+                ->has('classes')
+                ->has('stats')
+            );
 
-        // 2. Rombel
-        $rombelResponse = $this->get('/akademik/rombel');
-        $rombelResponse->assertStatus(200);
-        $rombelResponse->assertSee('Daftar Rombongan Belajar (Rombel)');
-        $rombelResponse->assertSee('+ Tambah Rombel');
+        $this->get('/akademik/rombel')
+            ->assertStatus(200)
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('Akademik/Rombel')
+                ->has('classes', 7)
+                ->has('stats')
+            );
 
-        // 3. Mapel / Kurikulum
-        $mapelResponse = $this->get('/akademik/mapel');
-        $mapelResponse->assertStatus(200);
-        $mapelResponse->assertSee('Mata Pelajaran');
-        $mapelResponse->assertSee('Guru Pengampu');
-        $mapelResponse->assertSee('+ Tambah Mapel');
+        $this->get('/akademik/mapel')
+            ->assertStatus(200)
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('Akademik/Mapel')
+                ->has('subjects', 7)
+                ->where('subjects.0.name', 'Pemrograman Web & Perangkat Bergerak')
+            );
 
-        // 4. Kalender Akademik
-        $kalenderResponse = $this->get('/akademik/kalender');
-        $kalenderResponse->assertStatus(200);
-        $kalenderResponse->assertSee('Kalender Akademik');
-        $kalenderResponse->assertSee('+ Tambah Agenda');
+        $this->get('/akademik/kalender')
+            ->assertStatus(200)
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('Akademik/Kalender')
+            );
     }
 
     /**
-     * Test that /admin/akademik also resolves correctly.
+     * Test that /admin/akademik resolves cleanly.
      */
     public function test_admin_akademik_alias_resolves_successfully(): void
     {
-        $response = $this->get('/admin/akademik');
-
-        $response->assertStatus(200);
-        $response->assertSee('SMK Akademik');
-        $response->assertSee('Master Matriks Jadwal Mingguan KBM');
+        $this->get('/admin/akademik')
+            ->assertStatus(200)
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('Akademik/Jadwal')
+                ->has('classes')
+            );
     }
 }

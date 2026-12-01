@@ -3,7 +3,8 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class AkademikController extends Controller
 {
@@ -55,7 +56,7 @@ class AkademikController extends Controller
     /**
      * Display Sesi Pembelajaran & Jurnal Mengajar Hari Ini.
      */
-    public function sesi(Request $request): View
+    public function sesi(Request $request): Response
     {
         $data = $this->getCommonData();
         $data['currentRoute'] = 'akademik.sesi';
@@ -224,49 +225,58 @@ class AkademikController extends Controller
             ],
         ];
 
-        return view('akademik.sesi', $data);
+        return Inertia::render('Akademik/Jadwal', [
+            'stats' => $data['stats'],
+            'classes' => $data['classes'],
+            'selectedClassFilter' => 'all',
+        ]);
     }
 
     /**
      * Display Jadwal Pelajaran Mingguan.
      */
-    public function jadwal(Request $request): View
+    public function jadwal(Request $request): Response
     {
         $data = $this->getCommonData();
-        $data['currentRoute'] = 'akademik.jadwal';
 
-        $data['selectedClassFilter'] = $request->query('kelas', 'all');
-
-        return view('akademik.jadwal', $data);
+        return Inertia::render('Akademik/Jadwal', [
+            'stats' => $data['stats'],
+            'classes' => $data['classes'],
+            'selectedClassFilter' => $request->query('kelas', 'all'),
+        ]);
     }
 
     /**
      * Display Manajemen Kelas & Rombel.
      */
-    public function rombel(Request $request): View
+    public function rombel(Request $request): Response
     {
         $data = $this->getCommonData();
-        $data['currentRoute'] = 'akademik.rombel';
 
-        return view('akademik.rombel', $data);
+        return Inertia::render('Akademik/Rombel', [
+            'stats' => $data['stats'],
+            'classes' => $data['classes'],
+        ]);
     }
 
     /**
      * Display Kurikulum & Mata Pelajaran.
      */
-    public function mapel(Request $request): View
+    public function mapel(Request $request): Response
     {
         $data = $this->getCommonData();
-        $data['currentRoute'] = 'akademik.mapel';
 
-        return view('akademik.mapel', $data);
+        return Inertia::render('Akademik/Mapel', [
+            'stats' => $data['stats'],
+            'subjects' => $data['subjects'],
+        ]);
     }
 
     /**
      * Display Kalender Global / Akademik dengan Manajemen Target Kelas & Rombel.
      */
-    public function kalender(Request $request): View
+    public function kalender(Request $request): Response
     {
-        return view('akademik.kalender');
+        return Inertia::render('Akademik/Kalender');
     }
 }

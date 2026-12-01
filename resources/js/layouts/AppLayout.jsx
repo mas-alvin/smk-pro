@@ -1,0 +1,738 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { Head, Link, usePage } from '@inertiajs/react';
+import { useDispatch, useSelector } from 'react-redux';
+import {
+    Bell,
+    BookOpen,
+    Building2,
+    Calendar,
+    ChevronDown,
+    ChevronRight,
+    ClipboardCheck,
+    Clock,
+    GraduationCap,
+    Home,
+    IdCard,
+    LayoutGrid,
+    Lock,
+    LogOut,
+    Menu,
+    MessageSquare,
+    Radio,
+    ScanLine,
+    Search,
+    Settings,
+    Trophy,
+    UserCheck,
+    Users,
+    X,
+    Zap,
+} from 'lucide-react';
+import { syncAuthContext } from '../store/slices/authSlice';
+import {
+    setMobileSidebarOpen,
+    setSearchOpen,
+    setSearchQuery,
+    toggleSidebar,
+} from '../store/slices/uiSlice';
+
+function NavSectionLabel({ label }) {
+    return (
+        <div className="px-4 pt-3.5 pb-1 overflow-hidden">
+            <p className="desktop-sidebar-hide-collapsed text-[10px] font-bold text-white/70 uppercase tracking-wider whitespace-nowrap max-w-xs max-h-5 opacity-100 translate-x-0">
+                {label}
+            </p>
+            <div className="sidebar-divider w-0 opacity-0 h-0 my-0 overflow-hidden pointer-events-none bg-white/20 mx-auto" />
+        </div>
+    );
+}
+
+function SidebarNavItem({ href, active, title, icon: Icon, badge = null, onClick }) {
+    return (
+        <Link
+            href={href}
+            title={title}
+            onClick={onClick}
+            className={`desktop-sidebar-nav-item group flex items-center text-xs relative shrink-0 cursor-pointer w-full justify-between px-4 py-2 border-l-[3px] rounded-none transition-colors ${
+                active
+                    ? 'border-lime-300 bg-black/25 text-lime-300 font-semibold'
+                    : 'border-transparent font-medium text-white/70 hover:text-white hover:bg-white/10'
+            }`}
+        >
+            <div className="desktop-sidebar-nav-item-inner flex items-center min-w-0 gap-2.5">
+                <span
+                    className={`shrink-0 flex items-center justify-center w-5 h-5 transition-colors ${
+                        active ? 'text-lime-300' : 'text-white/70 group-hover:text-white'
+                    }`}
+                >
+                    <Icon className="w-4 h-4" />
+                </span>
+                <span className="desktop-sidebar-hide-collapsed overflow-hidden whitespace-nowrap truncate">
+                    {title}
+                </span>
+            </div>
+            {badge ? (
+                <span
+                    className={`desktop-sidebar-hide-collapsed px-1.5 py-0.5 rounded-sm text-[10px] font-bold ${
+                        active ? 'bg-lime-300/20 text-lime-200' : 'bg-emerald-950/60 text-white/70'
+                    }`}
+                >
+                    {badge}
+                </span>
+            ) : null}
+        </Link>
+    );
+}
+
+function SidebarNavGroup({ title, icon: Icon, active, defaultOpen, children }) {
+    const [open, setOpen] = useState(Boolean(defaultOpen));
+
+    useEffect(() => {
+        if (active) setOpen(true);
+    }, [active]);
+
+    return (
+        <div className="space-y-0.5">
+            <button
+                type="button"
+                onClick={() => setOpen((v) => !v)}
+                className={`desktop-sidebar-nav-item group flex items-center text-xs relative shrink-0 cursor-pointer w-full justify-between px-4 py-2 border-l-[3px] rounded-none transition-colors ${
+                    active
+                        ? 'is-group-active border-transparent text-white font-semibold'
+                        : 'border-transparent font-medium text-white/70 hover:text-white hover:bg-white/10'
+                }`}
+            >
+                <div className="desktop-sidebar-nav-item-inner flex items-center min-w-0 gap-2.5">
+                    <span
+                        className={`shrink-0 flex items-center justify-center w-5 h-5 transition-colors ${
+                            active ? 'text-white' : 'text-white/70 group-hover:text-white'
+                        }`}
+                    >
+                        <Icon className="w-4 h-4" />
+                    </span>
+                    <span className="desktop-sidebar-hide-collapsed overflow-hidden whitespace-nowrap truncate">
+                        {title}
+                    </span>
+                </div>
+                <ChevronDown
+                    className={`desktop-sidebar-hide-collapsed sidebar-accordion-chevron w-3.5 h-3.5 text-white/70 ${
+                        open ? 'is-open' : ''
+                    }`}
+                />
+            </button>
+
+            <div className={`sidebar-accordion ${open ? 'is-open' : ''}`}>
+                <div className="overflow-hidden">
+                    <div className="relative py-0.5 space-y-0.5">
+                        <div
+                            aria-hidden="true"
+                            className="absolute left-[26px] top-1.5 bottom-1.5 w-px bg-white/30 pointer-events-none"
+                        />
+                        {children}
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+function SidebarSubItem({ href, active, children, onClick }) {
+    return (
+        <Link
+            href={href}
+            onClick={onClick}
+            className={`flex items-center text-xs w-full pl-11 pr-4 py-2 border-l-[3px] rounded-none transition-colors truncate ${
+                active
+                    ? 'border-lime-300 bg-black/25 text-lime-300 font-semibold'
+                    : 'border-transparent font-medium text-white/70 hover:text-white hover:bg-white/10'
+            }`}
+        >
+            <span className="truncate">{children}</span>
+        </Link>
+    );
+}
+
+function SidebarContent({ mobile = false }) {
+    const dispatch = useDispatch();
+    const { url, props } = usePage();
+    const institution = props.institution || {};
+    const terms = institution.terms || {};
+    const user = props.auth?.user || { name: 'Super Admin', role: 'Administrator Pusat', initials: 'SA' };
+
+    const closeMobile = () => {
+        if (mobile) dispatch(setMobileSidebarOpen(false));
+    };
+
+    const isPath = (prefix) => url === prefix || url.startsWith(`${prefix}/`);
+    const isExact = (target) => url === target;
+
+    const isSiswaActive = isPath('/civitas/siswa') || isExact('/siswa');
+    const isGuruActive = isPath('/civitas/guru') || isExact('/guru');
+    const isKurikulumActive =
+        isExact('/akademik') ||
+        isExact('/admin/akademik') ||
+        isPath('/akademik/jadwal') ||
+        isPath('/akademik/rombel') ||
+        isPath('/akademik/mapel') ||
+        isPath('/admin/akademik/jadwal') ||
+        isPath('/admin/akademik/rombel') ||
+        isPath('/admin/akademik/mapel');
+    const isPresensiHarianActive =
+        isPath('/presensi/siswa') || isPath('/presensi/mapel') || isPath('/presensi/guru');
+    const isPresensiRfidActive =
+        isPath('/presensi/rfid') ||
+        isPath('/presensi/gate') ||
+        isPath('/presensi/jadwal') ||
+        isPath('/presensi/otomatis') ||
+        isPath('/presensi/notifikasi');
+    const isDisiplinActive = isPath('/kesiswaan/prestasi') || isPath('/kesiswaan/takzir');
+    const isLembagaActive = isPath('/pengaturan/lembaga') || isPath('/pengaturan/satelit');
+    const isSistemActive =
+        isPath('/pengaturan/rbac') || isPath('/pengaturan/setting') || isExact('/pengaturan') || isExact('/setting');
+
+    return (
+        <aside className="w-full bg-[#044735] border-r border-emerald-950/30 text-white flex flex-col h-screen shrink-0 overflow-hidden select-none">
+            {/* Brand / Logo Lembaga */}
+            <div className="desktop-sidebar-brand-header h-14 flex items-center justify-between border-b border-white/15 shrink-0 px-4">
+                <Link
+                    href="/admin/dashboard"
+                    onClick={closeMobile}
+                    className="desktop-sidebar-brand-link flex items-center gap-2.5 group overflow-hidden"
+                >
+                    <div className="w-8 h-8 rounded-full bg-white/15 ring-1 ring-white/25 p-1 flex items-center justify-center shrink-0">
+                        <img
+                            src="/images/logo-almujtama.png"
+                            alt={`Logo ${institution.name || "E-Al-Mujtama'"}`}
+                            className="w-full h-full object-contain transition-transform duration-200 group-hover:scale-105"
+                        />
+                    </div>
+                    <div className="desktop-sidebar-hide-collapsed overflow-hidden whitespace-nowrap max-w-[165px]">
+                        <h1 className="font-bold text-white text-[13px] tracking-tight truncate flex items-center gap-1">
+                            {institution.name || "E-Al-Mujtama'"} <span className="text-lime-300 font-semibold text-xs">Pro</span>
+                        </h1>
+                        <p className="text-[9px] font-semibold tracking-wider text-emerald-100/90 uppercase truncate">
+                            {institution.subtitle || 'Sistem Akademik & Kurikulum'}
+                        </p>
+                    </div>
+                </Link>
+
+                {mobile ? (
+                    <button
+                        type="button"
+                        onClick={() => dispatch(setMobileSidebarOpen(false))}
+                        aria-label="Tutup Sidebar"
+                        className="ml-auto lg:hidden text-white/80 hover:text-white p-1 cursor-pointer"
+                    >
+                        <X className="w-5 h-5" />
+                    </button>
+                ) : null}
+            </div>
+
+            {/* Categorized Entity Dropdown Navigation */}
+            <div className="desktop-sidebar-nav-container sidebar-dark-scroll flex-1 overflow-y-auto space-y-0.5 text-xs px-0 py-2">
+                <NavSectionLabel label="NAVIGASI UTAMA" />
+                <SidebarNavItem
+                    href="/admin/dashboard"
+                    active={url === '/' || isExact('/admin/dashboard')}
+                    title="Dashboard"
+                    icon={LayoutGrid}
+                    onClick={closeMobile}
+                />
+
+                <NavSectionLabel label="MANAJEMEN PENGGUNA & CIVITAS" />
+                <SidebarNavGroup
+                    title={`Manajemen ${terms.student || 'Siswa'}`}
+                    icon={Users}
+                    active={isSiswaActive}
+                    defaultOpen={isSiswaActive}
+                >
+                    <SidebarSubItem
+                        href="/civitas/siswa"
+                        active={isExact('/civitas/siswa') || isExact('/siswa') || (isPath('/civitas/siswa') && !isPath('/civitas/siswa/rfid') && !isPath('/civitas/siswa/mutasi'))}
+                        onClick={closeMobile}
+                    >
+                        Data {terms.student || 'Siswa'}
+                    </SidebarSubItem>
+                    <SidebarSubItem href="/civitas/siswa/rfid" active={isPath('/civitas/siswa/rfid')} onClick={closeMobile}>
+                        Kartu RFID {terms.student || 'Siswa'}
+                    </SidebarSubItem>
+                    <SidebarSubItem href="/civitas/siswa/mutasi" active={isPath('/civitas/siswa/mutasi')} onClick={closeMobile}>
+                        Mutasi &amp; Alumni
+                    </SidebarSubItem>
+                </SidebarNavGroup>
+
+                <SidebarNavGroup
+                    title={`Manajemen ${terms.teacher_label || 'Guru'}`}
+                    icon={UserCheck}
+                    active={isGuruActive}
+                    defaultOpen={isGuruActive}
+                >
+                    <SidebarSubItem href="/civitas/guru" active={isExact('/civitas/guru') || isExact('/guru')} onClick={closeMobile}>
+                        Data {terms.teacher_label || 'Guru'}
+                    </SidebarSubItem>
+                    <SidebarSubItem href="/civitas/guru/penugasan" active={isPath('/civitas/guru/penugasan')} onClick={closeMobile}>
+                        Penugasan Kampus
+                    </SidebarSubItem>
+                    <SidebarSubItem href="/civitas/guru/wali-bk" active={isPath('/civitas/guru/wali-bk')} onClick={closeMobile}>
+                        Wali Kelas &amp; BK
+                    </SidebarSubItem>
+                </SidebarNavGroup>
+
+                <SidebarNavItem
+                    href="/civitas/staf"
+                    active={isPath('/civitas/staf') || isExact('/staf')}
+                    title="Pengurus & Staf"
+                    icon={IdCard}
+                    onClick={closeMobile}
+                />
+
+                <NavSectionLabel label="AKADEMIK & KURIKULUM" />
+                <SidebarNavItem
+                    href="/akademik/kalender"
+                    active={isPath('/akademik/kalender') || isPath('/admin/akademik/kalender')}
+                    title="Kalender Akademik"
+                    icon={Calendar}
+                    onClick={closeMobile}
+                />
+                <SidebarNavGroup
+                    title="Kurikulum & KBM"
+                    icon={GraduationCap}
+                    active={isKurikulumActive}
+                    defaultOpen={isKurikulumActive}
+                >
+                    <SidebarSubItem
+                        href="/akademik/jadwal"
+                        active={isExact('/akademik') || isExact('/admin/akademik') || isExact('/akademik/jadwal') || isExact('/admin/akademik/jadwal')}
+                        onClick={closeMobile}
+                    >
+                        Jadwal Pelajaran
+                    </SidebarSubItem>
+                    <SidebarSubItem
+                        href="/akademik/rombel"
+                        active={isPath('/akademik/rombel') || isPath('/admin/akademik/rombel')}
+                        onClick={closeMobile}
+                    >
+                        Rombel (Kelas)
+                    </SidebarSubItem>
+                    <SidebarSubItem
+                        href="/akademik/mapel"
+                        active={isPath('/akademik/mapel') || isPath('/admin/akademik/mapel')}
+                        onClick={closeMobile}
+                    >
+                        Mata Pelajaran
+                    </SidebarSubItem>
+                </SidebarNavGroup>
+
+                <NavSectionLabel label="PRESENSI & KEHADIRAN" />
+                <SidebarNavItem
+                    href="/presensi"
+                    active={isExact('/presensi')}
+                    title="Monitoring Presensi"
+                    icon={ClipboardCheck}
+                    onClick={closeMobile}
+                />
+                <SidebarNavGroup
+                    title="Presensi Harian & Mapel"
+                    icon={BookOpen}
+                    active={isPresensiHarianActive}
+                    defaultOpen={isPresensiHarianActive}
+                >
+                    <SidebarSubItem href="/presensi/siswa" active={isPath('/presensi/siswa')} onClick={closeMobile}>
+                        Presensi {terms.student || 'Siswa'}
+                    </SidebarSubItem>
+                    <SidebarSubItem href="/presensi/mapel" active={isPath('/presensi/mapel')} onClick={closeMobile}>
+                        Absensi &amp; Jurnal Mapel
+                    </SidebarSubItem>
+                    <SidebarSubItem href="/presensi/guru" active={isPath('/presensi/guru')} onClick={closeMobile}>
+                        Presensi Guru &amp; Staf
+                    </SidebarSubItem>
+                </SidebarNavGroup>
+
+                <SidebarNavGroup
+                    title="Gerbang RFID & Aturan"
+                    icon={Radio}
+                    active={isPresensiRfidActive}
+                    defaultOpen={isPresensiRfidActive}
+                >
+                    <SidebarSubItem href="/presensi/rfid" active={isPath('/presensi/rfid')} onClick={closeMobile}>
+                        Presensi RFID Gerbang
+                    </SidebarSubItem>
+                    <SidebarSubItem href="/presensi/gate" active={isPath('/presensi/gate')} onClick={closeMobile}>
+                        Terminal Gerbang
+                    </SidebarSubItem>
+                    <SidebarSubItem href="/presensi/jadwal" active={isPath('/presensi/jadwal')} onClick={closeMobile}>
+                        Jadwal Presensi &amp; Jam
+                    </SidebarSubItem>
+                    <SidebarSubItem href="/presensi/otomatis" active={isPath('/presensi/otomatis')} onClick={closeMobile}>
+                        Presensi Otomatis (Piket)
+                    </SidebarSubItem>
+                    <SidebarSubItem href="/presensi/notifikasi" active={isPath('/presensi/notifikasi')} onClick={closeMobile}>
+                        Notifikasi Wali &amp; Pesan
+                    </SidebarSubItem>
+                </SidebarNavGroup>
+
+                <NavSectionLabel label="KESISWAAN & DISIPLIN" />
+                <SidebarNavItem
+                    href="/kesiswaan/perizinan"
+                    active={isPath('/kesiswaan/perizinan') || isExact('/kesiswaan')}
+                    title={terms.permit_menu || 'E-Perizinan'}
+                    icon={ClipboardCheck}
+                    onClick={closeMobile}
+                />
+                <SidebarNavGroup
+                    title="Prestasi & Disiplin"
+                    icon={Trophy}
+                    active={isDisiplinActive}
+                    defaultOpen={isDisiplinActive}
+                >
+                    <SidebarSubItem href="/kesiswaan/prestasi" active={isPath('/kesiswaan/prestasi')} onClick={closeMobile}>
+                        Prestasi &amp; Poin
+                    </SidebarSubItem>
+                    <SidebarSubItem href="/kesiswaan/takzir" active={isPath('/kesiswaan/takzir')} onClick={closeMobile}>
+                        {terms.discipline_menu || 'Pelanggaran & Disiplin'}
+                    </SidebarSubItem>
+                </SidebarNavGroup>
+                <SidebarNavItem
+                    href="/kesiswaan/asrama"
+                    active={isPath('/kesiswaan/asrama')}
+                    title={terms.dorm_section || 'Asrama'}
+                    icon={Home}
+                    onClick={closeMobile}
+                />
+
+                <NavSectionLabel label="PENGATURAN & INTEGRASI" />
+                <SidebarNavGroup
+                    title="Lembaga & Satelit"
+                    icon={Building2}
+                    active={isLembagaActive}
+                    defaultOpen={isLembagaActive}
+                >
+                    <SidebarSubItem href="/pengaturan/lembaga" active={isPath('/pengaturan/lembaga')} onClick={closeMobile}>
+                        Lembaga &amp; Unit
+                    </SidebarSubItem>
+                    <SidebarSubItem href="/pengaturan/satelit" active={isPath('/pengaturan/satelit')} onClick={closeMobile}>
+                        Aplikasi Satelit
+                    </SidebarSubItem>
+                </SidebarNavGroup>
+
+                <SidebarNavGroup
+                    title="Akses & Sistem"
+                    icon={Settings}
+                    active={isSistemActive}
+                    defaultOpen={isSistemActive}
+                >
+                    <SidebarSubItem href="/pengaturan/rbac" active={isPath('/pengaturan/rbac')} onClick={closeMobile}>
+                        Role &amp; Hak Akses
+                    </SidebarSubItem>
+                    <SidebarSubItem
+                        href="/pengaturan/setting"
+                        active={isPath('/pengaturan/setting') || isExact('/pengaturan') || isExact('/setting')}
+                        onClick={closeMobile}
+                    >
+                        Pengaturan Sistem
+                    </SidebarSubItem>
+                </SidebarNavGroup>
+            </div>
+
+            {/* Dark Sidebar Profile Footer */}
+            <div className="p-3 border-t border-white/15 shrink-0 bg-black/15">
+                <div className="desktop-sidebar-profile-wrap flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="relative shrink-0">
+                            <div className="w-8 h-8 rounded-full bg-white/15 text-white border border-white/25 font-bold flex items-center justify-center text-xs">
+                                {user.initials}
+                            </div>
+                            <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-lime-400 border-2 border-[#044735] rounded-full" />
+                        </div>
+
+                        <div className="desktop-sidebar-hide-collapsed overflow-hidden whitespace-nowrap max-w-[125px]">
+                            <p className="font-semibold text-xs text-white truncate leading-tight">{user.name}</p>
+                            <p className="text-[10px] text-emerald-100/90 font-medium truncate leading-tight mt-0.5">
+                                {user.role}
+                            </p>
+                        </div>
+                    </div>
+
+                    <Link
+                        href="/"
+                        title="Keluar Sistem"
+                        aria-label="Keluar Sistem"
+                        className="desktop-sidebar-hide-collapsed p-1.5 rounded-sm text-white/80 hover:text-white hover:bg-white/10 transition-colors shrink-0 inline-flex"
+                    >
+                        <LogOut className="w-4 h-4" />
+                    </Link>
+                </div>
+            </div>
+        </aside>
+    );
+}
+
+const QUICK_LINKS = [
+    { label: 'Direktori Siswa', desc: 'Daftar induk dan profil lengkap', href: '/civitas/siswa', icon: Users },
+    { label: 'Kalender Akademik', desc: 'Event PKL/Magang, ujian & target rombel', href: '/akademik/kalender', icon: Calendar },
+    { label: 'Presensi RFID Gerbang', desc: 'Mesin tap kartu siswa & guru real-time', href: '/presensi/rfid', icon: ScanLine },
+    { label: 'Jadwal Presensi & Jam', desc: 'Minimal check-in, terlambat & maksimal check-out', href: '/presensi/jadwal', icon: Clock },
+    { label: 'Presensi Otomatis', desc: 'Jadwal piket pesantren terus-menerus', href: '/presensi/otomatis', icon: Zap },
+    { label: 'Absensi & Jurnal Mapel', desc: 'Matriks P1-P16 & tarik data tap gerbang', href: '/presensi/mapel', icon: BookOpen },
+    { label: 'Prestasi & Pelanggaran', desc: 'Catatan poin positif & negatif siswa', href: '/kesiswaan/prestasi', icon: Trophy },
+    { label: 'Notifikasi Wali & Pesan', desc: 'WhatsApp & Aplikasi Pesan Wali Mandiri', href: '/presensi/notifikasi', icon: MessageSquare },
+    { label: 'Role & Hak Akses', desc: 'RBAC multi-role lintas modul', href: '/pengaturan/rbac', icon: Lock },
+];
+
+export default function AppLayout({ title, breadcrumb = [], children }) {
+    const dispatch = useDispatch();
+    const { props } = usePage();
+    const { sidebarCollapsed, mobileSidebarOpen, searchOpen, searchQuery } = useSelector((state) => state.ui);
+    const [notifOpen, setNotifOpen] = useState(false);
+
+    useEffect(() => {
+        if (props.auth?.user || props.institution) {
+            dispatch(syncAuthContext({ user: props.auth?.user, institution: props.institution }));
+        }
+    }, [dispatch, props.auth?.user, props.institution]);
+
+    useEffect(() => {
+        const handleKeyDown = (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+                e.preventDefault();
+                dispatch(setSearchOpen(true));
+            } else if (e.key === 'Escape') {
+                dispatch(setSearchOpen(false));
+                setNotifOpen(false);
+            }
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [dispatch]);
+
+    const filteredQuickLinks = useMemo(() => {
+        const q = searchQuery.trim().toLowerCase();
+        if (!q) return QUICK_LINKS;
+        return QUICK_LINKS.filter(
+            (item) => item.label.toLowerCase().includes(q) || item.desc.toLowerCase().includes(q),
+        );
+    }, [searchQuery]);
+
+    const handleSidebarToggle = () => {
+        if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+            dispatch(setMobileSidebarOpen(!mobileSidebarOpen));
+        } else {
+            dispatch(toggleSidebar());
+        }
+    };
+
+    const institutionName = props.institution?.name || "E-Al-Mujtama'";
+    const copyright = props.institution?.copyright || "Hak Cipta © 2026 E-Al-Mujtama'";
+    const user = props.auth?.user || { name: 'Super Admin', role: 'ADMIN_LEMBAGA', initials: 'SA' };
+
+    return (
+        <div className="min-h-full flex flex-row bg-slate-50">
+            <Head title={title ? `${title} — ${institutionName}` : institutionName} />
+
+            {/* Desktop & Tablet Dark Green Sidebar */}
+            <div
+                className={`desktop-sidebar-container ${
+                    sidebarCollapsed ? 'w-16' : 'w-[240px]'
+                } hidden lg:block shrink-0 sticky top-0 h-screen z-30`}
+            >
+                <SidebarContent />
+            </div>
+
+            {/* Mobile Off-Canvas Sidebar Drawer */}
+            {mobileSidebarOpen ? (
+                <div className="fixed inset-0 z-50 lg:hidden flex" role="dialog" aria-modal="true">
+                    <div
+                        onClick={() => dispatch(setMobileSidebarOpen(false))}
+                        className="fixed inset-0 bg-slate-950/65 backdrop-blur-xs transition-opacity"
+                    />
+                    <div className="animate-drawer-in relative mr-16 flex w-[240px] flex-1 max-w-[240px]">
+                        <SidebarContent mobile />
+                    </div>
+                </div>
+            ) : null}
+
+            {/* Main Application Column */}
+            <div className="flex-1 flex flex-col min-w-0 min-h-screen">
+                {/* TopBar Navbar */}
+                <header className="h-14 bg-white border-b border-slate-200/90 px-4 xl:px-6 flex items-center justify-between gap-4 sticky top-0 z-20 shrink-0">
+                    <div className="flex items-center gap-3 min-w-0">
+                        <button
+                            type="button"
+                            onClick={handleSidebarToggle}
+                            aria-label="Toggle Sidebar"
+                            title="Lipat / Buka Sidebar"
+                            className="p-2 -ml-1 rounded-sm text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+                        >
+                            <Menu className="w-5 h-5" />
+                        </button>
+
+                        {breadcrumb.length > 0 ? (
+                            <>
+                                <div className="hidden sm:block h-4 w-px bg-slate-200 shrink-0" aria-hidden="true" />
+                                <nav aria-label="Breadcrumb" className="flex items-center text-[13px] leading-5 text-slate-500 min-w-0">
+                                    <ol className="flex items-center gap-1.5 truncate">
+                                        {breadcrumb.map((crumb, idx) => {
+                                            const isLast = idx === breadcrumb.length - 1;
+                                            return (
+                                                <React.Fragment key={`${crumb.label}-${idx}`}>
+                                                    {idx > 0 ? (
+                                                        <li className="inline-flex items-center text-slate-300 shrink-0" aria-hidden="true">
+                                                            <ChevronRight className="w-3.5 h-3.5" />
+                                                        </li>
+                                                    ) : null}
+                                                    <li className="inline-flex items-center gap-1 truncate">
+                                                        {idx === 0 ? <Home className="w-3.5 h-3.5 text-slate-400 shrink-0" /> : null}
+                                                        {isLast ? (
+                                                            <span className="font-semibold text-slate-900 truncate" aria-current="page">
+                                                                {crumb.label}
+                                                            </span>
+                                                        ) : crumb.href ? (
+                                                            <Link href={crumb.href} className="hover:text-emerald-700 transition-colors truncate">
+                                                                {crumb.label}
+                                                            </Link>
+                                                        ) : (
+                                                            <span className="text-slate-500 truncate">{crumb.label}</span>
+                                                        )}
+                                                    </li>
+                                                </React.Fragment>
+                                            );
+                                        })}
+                                    </ol>
+                                </nav>
+                            </>
+                        ) : null}
+                    </div>
+
+                    <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+                        <div className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm border border-slate-200 bg-white text-[11px] font-semibold text-slate-700">
+                            <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                            <span>Central API</span>
+                        </div>
+
+                        <button
+                            type="button"
+                            onClick={() => dispatch(setSearchOpen(true))}
+                            aria-label="Pencarian Global"
+                            title="Pencarian Global (Ctrl + K)"
+                            className="p-2 rounded-sm text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
+                        >
+                            <Search className="w-4 h-4" />
+                        </button>
+
+                        <div className="relative">
+                            <button
+                                type="button"
+                                onClick={() => setNotifOpen((v) => !v)}
+                                aria-label="Notifikasi"
+                                className="relative p-2 rounded-sm text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
+                            >
+                                <Bell className="w-4 h-4" />
+                                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white" />
+                            </button>
+                            {notifOpen ? (
+                                <div className="absolute right-0 mt-1.5 w-72 bg-white rounded-sm shadow-lg border border-slate-200/90 py-2 z-30 text-xs">
+                                    <p className="px-3 py-1.5 font-bold text-slate-800 border-b border-slate-100">
+                                        Notifikasi Sistem Terbaru
+                                    </p>
+                                    <Link
+                                        href="/presensi/rfid"
+                                        onClick={() => setNotifOpen(false)}
+                                        className="block px-3 py-2 hover:bg-slate-50 text-slate-700"
+                                    >
+                                        4 Terminal Gate RFID aktif dan sinkronisasi normal.
+                                    </Link>
+                                    <Link
+                                        href="/presensi/notifikasi"
+                                        onClick={() => setNotifOpen(false)}
+                                        className="block px-3 py-2 hover:bg-slate-50 text-slate-700"
+                                    >
+                                        548 pesan kehadiran hari ini terkirim ke wali.
+                                    </Link>
+                                </div>
+                            ) : null}
+                        </div>
+
+                        <div className="hidden sm:flex items-center gap-2 pl-2.5 border-l border-slate-200">
+                            <div className="w-7 h-7 rounded-full bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-bold flex items-center justify-center shrink-0">
+                                {user.initials}
+                            </div>
+                            <div className="leading-tight hidden lg:block">
+                                <p className="text-xs font-semibold text-slate-800 truncate max-w-[160px]">{user.name}</p>
+                                <p className="text-[10px] font-medium text-emerald-700 flex items-center gap-1">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block" />
+                                    SSO Aktif ({user.role})
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </header>
+
+                {/* Main Content Area */}
+                <main className="flex-1">
+                    <div className="max-w-[1440px] mx-auto w-full px-4 xl:px-6 py-6 space-y-6">
+                        {children}
+                    </div>
+                </main>
+
+                <footer className="border-t border-slate-200/80 bg-white px-6 py-3.5 text-center sm:text-left text-xs text-slate-400">
+                    {copyright}
+                </footer>
+            </div>
+
+            {/* Global Command Palette Modal (Ctrl + K) */}
+            {searchOpen ? (
+                <div className="fixed inset-0 z-50 overflow-y-auto p-4 sm:p-6 md:p-20 flex items-start justify-center" role="dialog" aria-modal="true">
+                    <div
+                        onClick={() => dispatch(setSearchOpen(false))}
+                        className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
+                    />
+                    <div className="relative z-10 w-full max-w-xl transform overflow-hidden rounded-sm bg-white shadow-2xl border border-slate-200/90 divide-y divide-slate-100">
+                        <div className="relative flex items-center px-4 bg-white">
+                            <Search className="w-5 h-5 text-slate-400 shrink-0" />
+                            <input
+                                type="text"
+                                autoFocus
+                                value={searchQuery}
+                                onChange={(e) => dispatch(setSearchQuery(e.target.value))}
+                                className="h-13 w-full border-0 bg-transparent pl-3 pr-4 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-hidden"
+                                placeholder="Cari halaman, jadwal, siswa, atau fitur presensi..."
+                            />
+                            <button
+                                type="button"
+                                onClick={() => dispatch(setSearchOpen(false))}
+                                className="text-xs text-slate-500 hover:text-slate-700 bg-slate-100 hover:bg-slate-200 px-2 py-1 rounded-sm border border-slate-200 font-mono transition-colors cursor-pointer"
+                            >
+                                ESC
+                            </button>
+                        </div>
+
+                        <div className="max-h-80 overflow-y-auto p-2 text-xs bg-white">
+                            <p className="px-3 py-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                                Navigasi Cepat
+                            </p>
+                            {filteredQuickLinks.map((item) => {
+                                const ItemIcon = item.icon;
+                                return (
+                                    <Link
+                                        key={item.href}
+                                        href={item.href}
+                                        onClick={() => dispatch(setSearchOpen(false))}
+                                        className="flex items-center gap-3 px-3 py-2.5 rounded-sm hover:bg-slate-50 text-slate-700 transition-colors"
+                                    >
+                                        <span className="w-8 h-8 rounded-sm bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100 shrink-0">
+                                            <ItemIcon className="w-4 h-4" />
+                                        </span>
+                                        <div>
+                                            <p className="font-semibold text-slate-800 text-xs">{item.label}</p>
+                                            <p className="text-[11px] text-slate-500">{item.desc}</p>
+                                        </div>
+                                    </Link>
+                                );
+                            })}
+                        </div>
+                    </div>
+                </div>
+            ) : null}
+        </div>
+    );
+}

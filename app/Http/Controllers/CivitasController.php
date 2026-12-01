@@ -2,7 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Contracts\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class CivitasController extends Controller
 {
@@ -149,29 +150,29 @@ class CivitasController extends Controller
     /**
      * Display Direktori Siswa Aktif.
      */
-    public function siswa(): View
+    public function siswa(): Response
     {
         $stats = $this->getCivitasStats();
         $students = $this->getStudentsData();
 
-        return view('civitas.siswa.index', compact('stats', 'students'));
+        return Inertia::render('Civitas/Siswa/Index', compact('stats', 'students'));
     }
 
     /**
      * Display Detail Siswa.
      */
-    public function siswaShow(string $id): View
+    public function siswaShow(string $id): Response
     {
         $students = $this->getStudentsData();
         $student = collect($students)->firstWhere('id', $id) ?? $students[0];
 
-        return view('civitas.siswa.show', compact('student'));
+        return Inertia::render('Civitas/Siswa/Show', compact('student'));
     }
 
     /**
      * Display Kartu RFID Siswa & Perangkat Pintar.
      */
-    public function siswaRfid(): View
+    public function siswaRfid(): Response
     {
         $stats = $this->getCivitasStats();
 
@@ -244,13 +245,13 @@ class CivitasController extends Controller
             ],
         ];
 
-        return view('civitas.siswa.rfid', compact('stats', 'cards'));
+        return Inertia::render('Civitas/Siswa/Rfid', compact('stats', 'cards'));
     }
 
     /**
      * Display Mutasi & Alumni.
      */
-    public function siswaMutasi(): View
+    public function siswaMutasi(): Response
     {
         $stats = $this->getCivitasStats();
 
@@ -294,13 +295,13 @@ class CivitasController extends Controller
             ],
         ];
 
-        return view('civitas.siswa.mutasi', compact('stats', 'mutations', 'alumniHighlights'));
+        return Inertia::render('Civitas/Siswa/Mutasi', compact('stats', 'mutations', 'alumniHighlights'));
     }
 
     /**
      * Display Data Induk Pendidik (Guru & Asatidz).
      */
-    public function guru(): View
+    public function guru(): Response
     {
         $stats = $this->getCivitasStats();
 
@@ -397,13 +398,13 @@ class CivitasController extends Controller
             ],
         ];
 
-        return view('civitas.guru.index', compact('stats', 'teachers'));
+        return Inertia::render('Civitas/Guru/Index', compact('stats', 'teachers'));
     }
 
     /**
      * Display Penugasan Kampus (Multi-lokasi Guru sesuai Blueprint).
      */
-    public function guruPenugasan(): View
+    public function guruPenugasan(): Response
     {
         $stats = $this->getCivitasStats();
 
@@ -461,13 +462,13 @@ class CivitasController extends Controller
             ],
         ];
 
-        return view('civitas.guru.penugasan', compact('stats', 'assignments'));
+        return Inertia::render('Civitas/Guru/Penugasan', compact('stats', 'assignments'));
     }
 
     /**
      * Display Wali Kelas & Konselor BK.
      */
-    public function guruWaliBk(): View
+    public function guruWaliBk(): Response
     {
         $stats = $this->getCivitasStats();
 
@@ -483,13 +484,13 @@ class CivitasController extends Controller
             ['class' => 'XII TB 1', 'campus' => 'Putri', 'wali' => 'Siti Aminah, S.Sn.', 'students' => 27, 'bk' => 'Ustazah Fatimah Azzahra, S.Psi.'],
         ];
 
-        return view('civitas.guru.wali-bk', compact('stats', 'waliClasses'));
+        return Inertia::render('Civitas/Guru/WaliBk', compact('stats', 'waliClasses'));
     }
 
     /**
      * Display Pengurus & Staf Tenaga Kependidikan.
      */
-    public function staf(): View
+    public function staf(): Response
     {
         $stats = $this->getCivitasStats();
 
@@ -562,6 +563,6 @@ class CivitasController extends Controller
             ],
         ];
 
-        return view('civitas.staf.index', compact('stats', 'staffMembers'));
+        return Inertia::render('Civitas/Staf/Index', compact('stats', 'staffMembers'));
     }
 }

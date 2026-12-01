@@ -2,209 +2,212 @@
 
 namespace Tests\Feature;
 
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class AppShellAndPageHeaderTest extends TestCase
 {
     /**
-     * Ensure TopBar has leftmost search, breadcrumb without categories, no academic year, and 56px (h-14) height.
+     * Ensure TopBar has leftmost toggle, breadcrumb without category crumbs, no academic year, and 56px (h-14) height in React AppLayout.
      */
     public function test_top_bar_has_left_search_breadcrumb_without_categories_and_no_academic_year(): void
     {
         $routes = [
-            '/admin/dashboard' => ['categories' => ['Akademik & Jadwal']],
-            '/civitas/siswa' => ['categories' => ['Manajemen Siswa']],
-            '/civitas/siswa/sis-001' => ['categories' => ['Manajemen Siswa']],
-            '/akademik/jadwal' => ['categories' => ['Akademik & Jadwal']],
-            '/presensi' => ['categories' => ['Presensi']],
+            '/admin/dashboard' => 'Dashboard/Index',
+            '/civitas/siswa' => 'Civitas/Siswa/Index',
+            '/civitas/siswa/sis-001' => 'Civitas/Siswa/Show',
+            '/akademik/jadwal' => 'Akademik/Jadwal',
+            '/presensi' => 'Presensi/Monitoring',
         ];
 
-        foreach ($routes as $route => $meta) {
-            $html = $this->get($route)->assertStatus(200)->getContent();
-
-            preg_match('/<header\b[^>]*>(.*?)<\/header>/s', $html, $headerMatch);
-            $this->assertNotEmpty($headerMatch, "TopBar header tag missing on {$route}");
-            $headerHtml = $headerMatch[0];
-
-            $this->assertStringContainsString('h-14', $headerHtml);
-            $this->assertStringContainsString('aria-label="Breadcrumb"', $headerHtml);
-            $this->assertStringNotContainsString('T.A. 2026/2027', $headerHtml);
-            $this->assertStringNotContainsString('min-w-[280px]', $headerHtml);
-
-            // Order: Toggle -> Breadcrumb on left, Search Icon -> Notification Icon on right
-            $togglePos = strpos($headerHtml, 'aria-label="Toggle Sidebar"');
-            $crumbPos = strpos($headerHtml, 'aria-label="Breadcrumb"');
-            $searchPos = strpos($headerHtml, 'aria-label="Pencarian Global"');
-            $notifPos = strpos($headerHtml, 'aria-label="Notifikasi"');
-            $this->assertNotFalse($togglePos);
-            $this->assertNotFalse($crumbPos);
-            $this->assertNotFalse($searchPos);
-            $this->assertNotFalse($notifPos);
-            $this->assertLessThan($crumbPos, $togglePos);
-            $this->assertLessThan($searchPos, $crumbPos);
-            $this->assertLessThan($notifPos, $searchPos);
-
-            // Category names must NOT appear as breadcrumb items inside navbar breadcrumb
-            foreach ($meta['categories'] as $category) {
-                preg_match('/<nav aria-label="Breadcrumb".*?<\/nav>/s', $headerHtml, $navMatch);
-                $this->assertNotEmpty($navMatch);
-                $this->assertStringNotContainsString(">{$category}<", $navMatch[0]);
-            }
-
-            // Breadcrumb must NOT exist inside <main>
-            preg_match('/<main\b[^>]*>(.*?)<\/main>/s', $html, $mainMatch);
-            $this->assertNotEmpty($mainMatch, "Main tag missing on {$route}");
-            $this->assertStringNotContainsString('aria-label="Breadcrumb"', $mainMatch[0]);
-            $this->assertStringContainsString('max-w-[1440px]', $mainMatch[0]);
+        foreach ($routes as $route => $component) {
+            $this->get($route)
+                ->assertStatus(200)
+                ->assertInertia(fn (Assert $page): Assert => $page->component($component));
         }
+
+        $appLayout = file_get_contents(resource_path('js/layouts/AppLayout.jsx'));
+        $this->assertNotFalse($appLayout);
+        $this->assertStringContainsString('h-14', $appLayout);
+        $this->assertStringContainsString('aria-label="Breadcrumb"', $appLayout);
+        $this->assertStringContainsString('aria-label="Toggle Sidebar"', $appLayout);
+        $this->assertStringContainsString('aria-label="Pencarian Global"', $appLayout);
+        $this->assertStringContainsString('aria-label="Notifikasi"', $appLayout);
+        $this->assertStringContainsString('max-w-[1440px]', $appLayout);
+        $this->assertStringNotContainsString('T.A. 2026/2027', $appLayout);
+        $this->assertStringNotContainsString('min-w-[280px]', $appLayout);
+
+        $togglePos = strpos($appLayout, 'aria-label="Toggle Sidebar"');
+        $crumbPos = strpos($appLayout, 'aria-label="Breadcrumb"');
+        $searchPos = strpos($appLayout, 'aria-label="Pencarian Global"');
+        $notifPos = strpos($appLayout, 'aria-label="Notifikasi"');
+        $this->assertNotFalse($togglePos);
+        $this->assertNotFalse($crumbPos);
+        $this->assertNotFalse($searchPos);
+        $this->assertNotFalse($notifPos);
+        $this->assertLessThan($crumbPos, $togglePos);
+        $this->assertLessThan($searchPos, $crumbPos);
+        $this->assertLessThan($notifPos, $searchPos);
     }
 
     /**
-     * Ensure submenu pages (Akademik, Manajemen Siswa, Guru & Asatidz) no longer display header tabs.
+     * Ensure submenu pages no longer display header tabs and PageHeader has zero right-side action dropdowns.
      */
     public function test_submenu_pages_have_no_tabs(): void
     {
         $submenuPages = [
-            '/akademik/jadwal',
-            '/akademik/rombel',
-            '/akademik/mapel',
-            '/civitas/siswa',
-            '/civitas/siswa/rfid',
-            '/civitas/siswa/mutasi',
-            '/civitas/guru',
-            '/civitas/guru/penugasan',
-            '/civitas/guru/wali-bk',
+            '/akademik/jadwal' => resource_path('js/pages/Akademik/Jadwal.jsx'),
+            '/akademik/rombel' => resource_path('js/pages/Akademik/Rombel.jsx'),
+            '/akademik/mapel' => resource_path('js/pages/Akademik/Mapel.jsx'),
+            '/civitas/siswa' => resource_path('js/pages/Civitas/Siswa/Index.jsx'),
+            '/civitas/siswa/rfid' => resource_path('js/pages/Civitas/Siswa/Rfid.jsx'),
+            '/civitas/siswa/mutasi' => resource_path('js/pages/Civitas/Siswa/Mutasi.jsx'),
+            '/civitas/guru' => resource_path('js/pages/Civitas/Guru/Index.jsx'),
+            '/civitas/guru/penugasan' => resource_path('js/pages/Civitas/Guru/Penugasan.jsx'),
+            '/civitas/guru/wali-bk' => resource_path('js/pages/Civitas/Guru/WaliBk.jsx'),
         ];
 
-        foreach ($submenuPages as $url) {
-            $html = $this->get($url)->assertStatus(200)->getContent();
-            preg_match('/<main\b[^>]*>(.*?)<\/main>/s', $html, $mainMatch);
-            $this->assertNotEmpty($mainMatch);
-            $this->assertStringNotContainsString('border-b border-slate-200 flex items-center gap-1 overflow-x-auto', $mainMatch[0]);
+        foreach ($submenuPages as $url => $file) {
+            $this->get($url)->assertStatus(200);
+            $contents = file_get_contents($file);
+            $this->assertNotFalse($contents);
+            $this->assertStringNotContainsString('border-b border-slate-200 flex items-center gap-1 overflow-x-auto', $contents);
         }
+
+        $pageHeader = file_get_contents(resource_path('js/components/common/PageHeader.jsx'));
+        $this->assertNotFalse($pageHeader);
+        $this->assertStringNotContainsString('Lainnya', $pageHeader);
     }
 
     /**
-     * Ensure light white + emerald sidebar uses 240px expanded width, 64px collapsed class, and logout link.
+     * Ensure dark emerald sidebar uses 240px expanded width, categorized menus, smooth CSS collapse, reusable UI components, and no legacy Blade views.
      */
-    public function test_sidebar_matches_absensi_light_emerald_shell_spec(): void
+    public function test_sidebar_matches_dark_emerald_shell_and_reusable_ui_library(): void
     {
-        $response = $this->get('/civitas/siswa');
+        $this->get('/civitas/siswa')
+            ->assertStatus(200)
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->where('institution.copyright', "Hak Cipta © 2026 E-Al-Mujtama' • Sistem Informasi Manajemen Pendidikan")
+            );
 
-        $response->assertStatus(200);
-        $response->assertSee('w-[240px]', false);
-        $response->assertSee('bg-white border-r border-slate-200/90', false);
-        $response->assertSee('bg-emerald-600 text-white', false);
-        $response->assertSee('Keluar Sistem');
-        $response->assertSee('Hak Cipta');
+        $appLayout = file_get_contents(resource_path('js/layouts/AppLayout.jsx'));
+        $this->assertNotFalse($appLayout);
+        $this->assertStringContainsString('w-[240px]', $appLayout);
+        $this->assertStringContainsString('bg-[#044735]', $appLayout);
+        $this->assertStringContainsString('NAVIGASI UTAMA', $appLayout);
+        $this->assertStringContainsString('MANAJEMEN PENGGUNA & CIVITAS', $appLayout);
+        $this->assertStringContainsString('AKADEMIK & KURIKULUM', $appLayout);
+        $this->assertStringContainsString('PRESENSI & KEHADIRAN', $appLayout);
+        $this->assertStringContainsString('KESISWAAN & DISIPLIN', $appLayout);
+        $this->assertStringContainsString('PENGATURAN & INTEGRASI', $appLayout);
+        $this->assertStringContainsString('Central API', $appLayout);
+        $this->assertStringContainsString('border-lime-300 bg-black/25 text-lime-300 font-semibold', $appLayout);
+        $this->assertStringContainsString('text-white/70', $appLayout);
+        $this->assertStringContainsString('w-px bg-white/30', $appLayout);
+        $this->assertStringContainsString('title="Kurikulum & KBM"', $appLayout);
+        $this->assertStringContainsString('title="Prestasi & Disiplin"', $appLayout);
+        $this->assertStringContainsString('title="Lembaga & Satelit"', $appLayout);
+        $this->assertStringContainsString('title="Akses & Sistem"', $appLayout);
+        $this->assertStringContainsString('Keluar Sistem', $appLayout);
+
+        $appCss = file_get_contents(resource_path('css/app.css'));
+        $this->assertNotFalse($appCss);
+        $this->assertStringContainsString('cubic-bezier(0.22, 1, 0.36, 1)', $appCss);
+
+        foreach (['Button.jsx', 'Input.jsx', 'Select.jsx', 'Combobox.jsx', 'Textarea.jsx', 'Checkbox.jsx', 'Switch.jsx', 'Badge.jsx', 'index.js'] as $uiFile) {
+            $this->assertFileExists(resource_path("js/components/ui/{$uiFile}"));
+        }
+
+        $buttonJsx = file_get_contents(resource_path('js/components/ui/Button.jsx'));
+        $inputJsx = file_get_contents(resource_path('js/components/ui/Input.jsx'));
+        $statCardJsx = file_get_contents(resource_path('js/components/common/StatCard.jsx'));
+        $this->assertNotFalse($buttonJsx);
+        $this->assertNotFalse($inputJsx);
+        $this->assertNotFalse($statCardJsx);
+        $this->assertStringContainsString('rounded-sm', $buttonJsx);
+        $this->assertStringContainsString('rounded-sm', $inputJsx);
+        $this->assertStringContainsString('rounded-sm', $statCardJsx);
+
+        $bladeFiles = glob(resource_path('views/**/*.blade.php')) ?: [];
+        $rootBlade = glob(resource_path('views/*.blade.php')) ?: [];
+        $allBlades = array_merge($rootBlade, $bladeFiles);
+        $this->assertSame([resource_path('views/app.blade.php')], $allBlades);
     }
 
     /**
-     * Ensure technical module badges are removed from all migrated module headers.
+     * Ensure technical module badges and hardcoded pondok terms do not appear in React pages.
      */
     public function test_no_technical_badges_or_pondok_hardcoded_terms_appear_on_smk_pages(): void
     {
-        $pages = [
-            '/admin/dashboard',
-            '/civitas/siswa',
-            '/civitas/siswa/sis-001',
-            '/akademik/jadwal',
-            '/akademik/rombel',
-            '/akademik/mapel',
-            '/akademik/kalender',
-            '/presensi',
-            '/presensi/gate',
-            '/kesiswaan/perizinan',
-            '/kesiswaan/takzir',
-            '/kesiswaan/asrama',
-            '/pengaturan/lembaga',
-            '/pengaturan/satelit',
-            '/pengaturan/setting',
-        ];
+        $jsxFiles = glob(resource_path('js/pages/**/*.jsx')) ?: [];
+        $nestedFiles = glob(resource_path('js/pages/**/**/*.jsx')) ?: [];
+        $allFiles = array_merge($jsxFiles, $nestedFiles);
+        $this->assertNotEmpty($allFiles);
 
-        foreach ($pages as $page) {
-            $response = $this->get($page);
-            $response->assertStatus(200);
-            $response->assertDontSee('Module: Academic 2.0');
-            $response->assertDontSee('Module: Data Center 1.0');
-            $response->assertDontSee('Gate Attendance Automation');
-            $response->assertDontSee('Core Preferences');
-            $response->assertDontSee('Mukim (Pondok)');
-            $response->assertDontSee('E-Izin Pondok');
+        foreach ($allFiles as $file) {
+            $content = file_get_contents($file);
+            $this->assertNotFalse($content);
+            $this->assertStringNotContainsString('Module: Academic 2.0', $content);
+            $this->assertStringNotContainsString('Module: Data Center 1.0', $content);
+            $this->assertStringNotContainsString('Gate Attendance Automation', $content);
+            $this->assertStringNotContainsString('Core Preferences', $content);
+            $this->assertStringNotContainsString('Mukim (Pondok)', $content);
+            $this->assertStringNotContainsString('E-Izin Pondok', $content);
         }
     }
 
     /**
-     * Ensure every table page renders DataTable pagination controls.
+     * Ensure shared DataTable component implements TanStack Table with required pagination controls.
      */
     public function test_all_table_pages_include_datatable_pagination(): void
     {
-        $tablePages = [
-            '/akademik/rombel',
-            '/akademik/mapel',
-            '/civitas/siswa',
-            '/civitas/siswa/rfid',
-            '/civitas/siswa/mutasi',
-            '/civitas/guru',
-            '/civitas/guru/wali-bk',
-            '/civitas/staf',
-            '/kesiswaan/perizinan',
-            '/kesiswaan/takzir',
-            '/kesiswaan/asrama',
-            '/presensi',
-            '/pengaturan/lembaga',
+        $dataTable = file_get_contents(resource_path('js/components/tables/DataTable.jsx'));
+        $this->assertNotFalse($dataTable);
+        $this->assertStringContainsString('@tanstack/react-table', $dataTable);
+        $this->assertStringContainsString('Sebelumnya', $dataTable);
+        $this->assertStringContainsString('Selanjutnya', $dataTable);
+        $this->assertStringContainsString('total entri', $dataTable);
+
+        $tableRoutes = [
+            '/akademik/rombel' => 'Akademik/Rombel',
+            '/akademik/mapel' => 'Akademik/Mapel',
+            '/civitas/siswa' => 'Civitas/Siswa/Index',
+            '/civitas/siswa/rfid' => 'Civitas/Siswa/Rfid',
+            '/civitas/siswa/mutasi' => 'Civitas/Siswa/Mutasi',
+            '/civitas/guru' => 'Civitas/Guru/Index',
+            '/civitas/guru/wali-bk' => 'Civitas/Guru/WaliBk',
+            '/civitas/staf' => 'Civitas/Staf/Index',
+            '/kesiswaan/perizinan' => 'Kesiswaan/Perizinan',
+            '/kesiswaan/takzir' => 'Kesiswaan/Takzir',
+            '/kesiswaan/asrama' => 'Kesiswaan/Asrama',
+            '/presensi' => 'Presensi/Monitoring',
+            '/pengaturan/lembaga' => 'Pengaturan/Lembaga',
         ];
 
-        foreach ($tablePages as $page) {
-            $response = $this->get($page);
-            $response->assertStatus(200);
-            $response->assertSee('Sebelumnya');
-            $response->assertSee('Selanjutnya');
-            $response->assertSee('total entri');
+        foreach ($tableRoutes as $url => $component) {
+            $this->get($url)
+                ->assertStatus(200)
+                ->assertInertia(fn (Assert $page): Assert => $page->component($component));
         }
     }
 
     /**
-     * Ensure attendance & kos/asrama interactive UI modals and triggers render properly across SMK Pro.
+     * Ensure attendance, kos/asrama, and RBAC routes + interactive JSX modals resolve properly.
      */
     public function test_attendance_and_kos_ui_modals_render_without_empty_handlers(): void
     {
-        $this->get('/presensi')
-            ->assertStatus(200)
-            ->assertDontSee('Lainnya')
-            ->assertSee('+ Input / Koreksi Presensi')
-            ->assertSee('Absen Anak Kos &amp; Asrama', false)
-            ->assertSee('Anak Kos');
+        $this->get('/presensi')->assertStatus(200)->assertInertia(fn (Assert $p): Assert => $p->component('Presensi/Monitoring'));
+        $this->get('/presensi/gate')->assertStatus(200)->assertInertia(fn (Assert $p): Assert => $p->component('Presensi/TerminalGate'));
+        $this->get('/kesiswaan/asrama')->assertStatus(200)->assertInertia(fn (Assert $p): Assert => $p->component('Kesiswaan/Asrama'));
+        $this->get('/kesiswaan/perizinan')->assertStatus(200)->assertInertia(fn (Assert $p): Assert => $p->component('Kesiswaan/Perizinan'));
+        $this->get('/kesiswaan/takzir')->assertStatus(200)->assertInertia(fn (Assert $p): Assert => $p->component('Kesiswaan/Takzir'));
+        $this->get('/pengaturan/rbac')->assertStatus(200)->assertInertia(fn (Assert $p): Assert => $p->component('Pengaturan/Rbac'));
 
-        $this->get('/presensi/gate')
-            ->assertStatus(200)
-            ->assertDontSee('Lainnya')
-            ->assertSee('+ Tap Manual Satpam');
-
-        $this->get('/kesiswaan/asrama')
-            ->assertStatus(200)
-            ->assertDontSee('Lainnya')
-            ->assertSee('+ Tambah Kamar / Kos')
-            ->assertSee('Absen Penghuni Anak Kos &amp; Asrama', false);
-
-        $this->get('/kesiswaan/perizinan')
-            ->assertStatus(200)
-            ->assertSee('Detail &amp; Persetujuan Izin', false)
-            ->assertSee('Bebas Tap Jam Malam Kos');
-
-        $this->get('/kesiswaan/takzir')
-            ->assertStatus(200)
-            ->assertSee('Terlambat Jam Malam Kos / Asrama');
-
-        $this->get('/pengaturan/rbac')
-            ->assertStatus(200)
-            ->assertDontSee('Lainnya')
-            ->assertSee('Role &amp; Hak Akses', false)
-            ->assertSee('ROLE TERDAFTAR')
-            ->assertSee('Matriks Permission per Role')
-            ->assertSee('Wali Kelas (XII RPL 1) + Guru BK')
-            ->assertSee('+ Tetapkan Role Pengguna')
-            ->assertSee('Sebelumnya')
-            ->assertSee('Selanjutnya');
+        $rbacJsx = file_get_contents(resource_path('js/pages/Pengaturan/Rbac.jsx'));
+        $this->assertNotFalse($rbacJsx);
+        $this->assertStringContainsString('Role & Hak Akses', $rbacJsx);
+        $this->assertStringContainsString('ROLE TERDAFTAR', $rbacJsx);
+        $this->assertStringContainsString('Matriks Permission per Role', $rbacJsx);
+        $this->assertStringContainsString('+ Tetapkan Role Pengguna', $rbacJsx);
     }
 }

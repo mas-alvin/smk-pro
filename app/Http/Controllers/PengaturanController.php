@@ -2,14 +2,15 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Contracts\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class PengaturanController extends Controller
 {
     /**
      * Display Lembaga & Unit Kerja Pendidikan.
      */
-    public function lembaga(): View
+    public function lembaga(): Response
     {
         $campuses = [
             [
@@ -51,13 +52,13 @@ class PengaturanController extends Controller
             ],
         ];
 
-        return view('pengaturan.lembaga', compact('campuses', 'units'));
+        return Inertia::render('Pengaturan/Lembaga', compact('campuses', 'units'));
     }
 
     /**
      * Display Aplikasi Satelit & OAuth 2.0 Clients.
      */
-    public function satelit(): View
+    public function satelit(): Response
     {
         $applications = [
             [
@@ -98,13 +99,13 @@ class PengaturanController extends Controller
             ],
         ];
 
-        return view('pengaturan.satelit', compact('applications'));
+        return Inertia::render('Pengaturan/Satelit', compact('applications'));
     }
 
     /**
      * Display Pengaturan Umum Sistem.
      */
-    public function setting(): View
+    public function setting(): Response
     {
         $settings = [
             'app_name' => 'E-Al-Mujtama\' Pro - Sistem Akademik Pusat',
@@ -120,14 +121,14 @@ class PengaturanController extends Controller
             'backup_retention_days' => 30,
         ];
 
-        return view('pengaturan.setting', compact('settings'));
+        return Inertia::render('Pengaturan/Setting', compact('settings'));
     }
 
     /**
      * Display RBAC roles, permission matrix, and multi-app user assignments.
      */
-    public function rbac(): View
+    public function rbac(): Response
     {
-        return view('pengaturan.rbac');
+        return Inertia::render('Pengaturan/Rbac');
     }
 }

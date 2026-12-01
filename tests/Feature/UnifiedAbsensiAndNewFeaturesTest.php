@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class UnifiedAbsensiAndNewFeaturesTest extends TestCase
@@ -10,97 +11,91 @@ class UnifiedAbsensiAndNewFeaturesTest extends TestCase
     {
         $this->get('/akademik/kalender')
             ->assertStatus(200)
-            ->assertDontSee('Lainnya')
-            ->assertSee('Kalender Akademik')
-            ->assertSee('Praktik Kerja Lapangan (PKL / Magang) Industri TI')
-            ->assertSee('Semua Kelas &amp; Jurusan', false)
-            ->assertSee('Jurusan: XII RPL &amp; XII TKJ', false)
-            ->assertSee('Rombel: XI TB 1', false)
-            ->assertSee('+ Tambah Agenda')
-            ->assertSee('Terapkan Agenda Pada')
-            ->assertSee('Sebelumnya')
-            ->assertSee('Selanjutnya');
+            ->assertInertia(fn (Assert $page): Assert => $page->component('Akademik/Kalender'));
+
+        $kalenderJsx = file_get_contents(resource_path('js/pages/Akademik/Kalender.jsx'));
+        $academicSlice = file_get_contents(resource_path('js/store/slices/academicSlice.js'));
+        $this->assertNotFalse($kalenderJsx);
+        $this->assertNotFalse($academicSlice);
+        $this->assertStringContainsString('Kalender Akademik', $kalenderJsx);
+        $this->assertStringContainsString('Terapkan Agenda Pada', $kalenderJsx);
+        $this->assertStringContainsString('Praktik Kerja Lapangan (PKL / Magang) Industri TI', $academicSlice);
+        $this->assertStringContainsString('Semua Kelas & Jurusan', $academicSlice);
+        $this->assertStringContainsString('Jurusan: XII RPL & XII TKJ', $academicSlice);
+        $this->assertStringContainsString('Rombel: XI TB 1', $academicSlice);
     }
 
     public function test_presensi_otomatis_page_renders_special_schedule_rules_and_forever_mode(): void
     {
         $this->get('/presensi/otomatis')
             ->assertStatus(200)
-            ->assertDontSee('Lainnya')
-            ->assertSee('Presensi Otomatis (Jadwal Khusus)')
-            ->assertSee('Piket Dapur Pesantren')
-            ->assertSee('Terus-Menerus (Tanpa Batas)')
-            ->assertSee('Pilih Hari Berlaku')
-            ->assertSee('+ Tambah Presensi Otomatis')
-            ->assertSee('Sebelumnya')
-            ->assertSee('Selanjutnya');
+            ->assertInertia(fn (Assert $page): Assert => $page->component('Presensi/Otomatis'));
+
+        $otomatisJsx = file_get_contents(resource_path('js/pages/Presensi/Otomatis.jsx'));
+        $attendanceSlice = file_get_contents(resource_path('js/store/slices/attendanceSlice.js'));
+        $this->assertNotFalse($otomatisJsx);
+        $this->assertNotFalse($attendanceSlice);
+        $this->assertStringContainsString('Presensi Otomatis (Jadwal Khusus)', $otomatisJsx);
+        $this->assertStringContainsString('Terus-Menerus (Tanpa Batas)', $otomatisJsx);
+        $this->assertStringContainsString('Pilih Hari Berlaku', $otomatisJsx);
+        $this->assertStringContainsString('Piket Dapur Pesantren', $attendanceSlice);
     }
 
     public function test_jadwal_presensi_page_renders_min_max_checkin_and_checkout_rules(): void
     {
         $this->get('/presensi/jadwal')
             ->assertStatus(200)
-            ->assertDontSee('Lainnya')
-            ->assertSee('Jadwal Presensi &amp; Batas Jam Check-In / Check-Out', false)
-            ->assertSee('MINIMAL BUKA CHECK-IN')
-            ->assertSee('06:30')
-            ->assertSee('07:00')
-            ->assertSee('07:30')
-            ->assertSee('BATAS MAKSIMAL CHECK-OUT')
-            ->assertSee('Simulasi Uji Aturan Jam Presensi')
-            ->assertSee('Sebelumnya')
-            ->assertSee('Selanjutnya');
+            ->assertInertia(fn (Assert $page): Assert => $page->component('Presensi/Jadwal'));
+
+        $jadwalJsx = file_get_contents(resource_path('js/pages/Presensi/Jadwal.jsx'));
+        $this->assertNotFalse($jadwalJsx);
+        $this->assertStringContainsString('Jadwal Presensi & Batas Jam Check-In / Check-Out', $jadwalJsx);
+        $this->assertStringContainsString('MINIMAL BUKA CHECK-IN', $jadwalJsx);
+        $this->assertStringContainsString('BATAS MAKSIMAL CHECK-OUT', $jadwalJsx);
+        $this->assertStringContainsString('Simulasi Uji Aturan Jam Presensi', $jadwalJsx);
     }
 
     public function test_prestasi_and_pelanggaran_points_page_renders(): void
     {
         $this->get('/kesiswaan/prestasi')
             ->assertStatus(200)
-            ->assertDontSee('Lainnya')
-            ->assertSee('Prestasi &amp; Pelanggaran Siswa', false)
-            ->assertSee('+ Catat Prestasi (+ Poin)')
-            ->assertSee('+ Catat Pelanggaran (- Poin)')
-            ->assertSee('+50 Poin')
-            ->assertSee('-25 Poin')
-            ->assertSee('Rekap Poin per Siswa')
-            ->assertSee('Katalog Bobot Poin')
-            ->assertSee('Sebelumnya')
-            ->assertSee('Selanjutnya');
+            ->assertInertia(fn (Assert $page): Assert => $page->component('Kesiswaan/Prestasi'));
+
+        $prestasiJsx = file_get_contents(resource_path('js/pages/Kesiswaan/Prestasi.jsx'));
+        $this->assertNotFalse($prestasiJsx);
+        $this->assertStringContainsString('Prestasi & Pelanggaran Siswa', $prestasiJsx);
+        $this->assertStringContainsString('+ Catat Prestasi (+ Poin)', $prestasiJsx);
+        $this->assertStringContainsString('+ Catat Pelanggaran (- Poin)', $prestasiJsx);
+        $this->assertStringContainsString('Rekap Akumulasi Poin per Siswa', $prestasiJsx);
     }
 
     public function test_migrated_attendance_rfid_mapel_and_notifikasi_pages_render_inside_smk_pro(): void
     {
         foreach ([
-            '/presensi/siswa' => 'Presensi Siswa',
-            '/presensi/guru' => 'Presensi Guru &amp; Staf Multi-Lokasi',
-            '/presensi/mapel' => 'Absensi &amp; Jurnal Mata Pelajaran',
-            '/presensi/rfid' => 'Presensi RFID Gerbang',
-            '/presensi/notifikasi' => 'Notifikasi Wali &amp; Pesan',
-        ] as $url => $title) {
-            $html = $this->get($url)
+            '/presensi/siswa' => 'Presensi/Siswa',
+            '/presensi/guru' => 'Presensi/Guru',
+            '/presensi/mapel' => 'Presensi/Mapel',
+            '/presensi/rfid' => 'Presensi/RfidGerbang',
+            '/presensi/notifikasi' => 'Presensi/NotifikasiWali',
+        ] as $url => $component) {
+            $this->get($url)
                 ->assertStatus(200)
-                ->assertDontSee('Lainnya')
-                ->assertSee($title, false)
-                ->assertSee('Sebelumnya')
-                ->assertSee('Selanjutnya')
-                ->getContent();
-
-            preg_match('/<main\b[^>]*>(.*?)<\/main>/s', $html, $mainMatch);
-            $this->assertNotEmpty($mainMatch);
-            $this->assertStringNotContainsString('border-b border-slate-200 flex items-center gap-1 overflow-x-auto', $mainMatch[0]);
+                ->assertInertia(fn (Assert $page): Assert => $page->component($component));
         }
 
         $this->get('/presensi/mapel/MKB-RPL-01')
             ->assertStatus(200)
-            ->assertSee('Matriks Kehadiran Siswa (16 Rencana Tatap Muka)')
-            ->assertSee('/presensi/mapel/MKB-RPL-01/pertemuan/12');
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('Presensi/MapelShow')
+                ->where('code', 'MKB-RPL-01')
+            );
 
         $this->get('/presensi/mapel/MKB-RPL-01/pertemuan/12')
             ->assertStatus(200)
-            ->assertSee('Ambil Data Tap Gerbang Hari Ini')
-            ->assertSee('OTOMATIS ALPA (BELUM TAP)')
-            ->assertSee('Jurnal Pertemuan Mata Pelajaran')
-            ->assertSee('Sebelumnya')
-            ->assertSee('Selanjutnya');
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('Presensi/MapelMeeting')
+                ->where('code', 'MKB-RPL-01')
+                ->where('meetingNumber', 12)
+            );
     }
 }

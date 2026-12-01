@@ -2,14 +2,15 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Contracts\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class PresensiController extends Controller
 {
     /**
      * Display Rekap Presensi & Log Tap RFID Terpusat.
      */
-    public function index(): View
+    public function index(): Response
     {
         $stats = [
             'attendance_rate' => '97.2%',
@@ -133,13 +134,13 @@ class PresensiController extends Controller
             ['id' => 4, 'name' => 'Faris Dimas Hidayatullah', 'class' => 'XI TKJ 1', 'type' => 'Anak Kos', 'location' => 'Kos Putra Pak Hendra (Kamar 02)', 'curator' => 'Bapak Hendra', 'status' => 'LATE'],
         ];
 
-        return view('presensi.index', compact('stats', 'records', 'dormResidents'));
+        return Inertia::render('Presensi/Monitoring', compact('stats', 'records', 'dormResidents'));
     }
 
     /**
      * Display Terminal Gate Satpam & Monitoring Perangkat.
      */
-    public function gate(): View
+    public function gate(): Response
     {
         $terminals = [
             [
@@ -214,47 +215,47 @@ class PresensiController extends Controller
             ],
         ];
 
-        return view('presensi.gate', compact('terminals', 'recentTaps'));
+        return Inertia::render('Presensi/TerminalGate', compact('terminals', 'recentTaps'));
     }
 
     /**
      * Display Presensi Siswa Harian & Anak Kos/Asrama.
      */
-    public function siswa(): View
+    public function siswa(): Response
     {
-        return view('presensi.siswa');
+        return Inertia::render('Presensi/Siswa');
     }
 
     /**
      * Display Presensi Guru & Staf Multi-Lokasi.
      */
-    public function guru(): View
+    public function guru(): Response
     {
-        return view('presensi.guru');
+        return Inertia::render('Presensi/Guru');
     }
 
     /**
      * Display Level 1 Daftar Mata Pelajaran & Realisasi Tatap Muka.
      */
-    public function mapel(): View
+    public function mapel(): Response
     {
-        return view('presensi.mapel');
+        return Inertia::render('Presensi/Mapel');
     }
 
     /**
      * Display Level 2 Matriks 16 Pertemuan per Mata Pelajaran.
      */
-    public function mapelShow(string $code): View
+    public function mapelShow(string $code): Response
     {
-        return view('presensi.mapel-show', ['code' => $code]);
+        return Inertia::render('Presensi/MapelShow', ['code' => $code]);
     }
 
     /**
      * Display Level 3 Detail Kehadiran Pertemuan & Sinkron Tap Gerbang.
      */
-    public function mapelMeeting(string $code, int $meeting = 12): View
+    public function mapelMeeting(string $code, int $meeting = 12): Response
     {
-        return view('presensi.mapel-meeting', [
+        return Inertia::render('Presensi/MapelMeeting', [
             'code' => $code,
             'meetingNumber' => max(1, min(16, $meeting)),
         ]);
@@ -263,32 +264,32 @@ class PresensiController extends Controller
     /**
      * Display Layar Mesin Tap Presensi RFID Gerbang.
      */
-    public function rfid(): View
+    public function rfid(): Response
     {
-        return view('presensi.rfid');
+        return Inertia::render('Presensi/RfidGerbang');
     }
 
     /**
      * Display Manajemen Presensi Otomatis Siswa Jadwal Khusus / Piket Pesantren.
      */
-    public function otomatis(): View
+    public function otomatis(): Response
     {
-        return view('presensi.otomatis');
+        return Inertia::render('Presensi/Otomatis');
     }
 
     /**
      * Display Jadwal Presensi Minimal, Toleransi Terlambat & Maksimal Check-Out.
      */
-    public function jadwal(): View
+    public function jadwal(): Response
     {
-        return view('presensi.jadwal');
+        return Inertia::render('Presensi/Jadwal');
     }
 
     /**
      * Display Notifikasi Wali (WhatsApp & Aplikasi Pesan Wali Mandiri).
      */
-    public function notifikasi(): View
+    public function notifikasi(): Response
     {
-        return view('presensi.notifikasi');
+        return Inertia::render('Presensi/NotifikasiWali');
     }
 }
