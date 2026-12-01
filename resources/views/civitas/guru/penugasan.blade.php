@@ -5,12 +5,12 @@
         ['label' => 'Penugasan Kampus'],
     ]"
 >
-    <div class="space-y-6">
+    <div x-data="{ showAssignModal: false, selectedTeacher: '' }" class="space-y-6">
         <x-page-header
             variant="list"
             title="Penugasan Kampus"
             description="Pemetaan jadwal tugas mengajar guru pada Kampus Putra dan Kampus Putri."
-            :primaryAction="['label' => 'Tambah Penugasan', 'onClick' => '']"
+            :primaryAction="['label' => 'Tambah Penugasan', 'onClick' => 'selectedTeacher = \'\'; showAssignModal = true']"
             :secondaryActions="[
                 ['label' => 'Direktori Guru', 'href' => route('civitas.guru.index')],
                 ['label' => 'Wali Kelas & BK', 'href' => route('civitas.guru.wali-bk')],
@@ -83,7 +83,7 @@
 
                     <div class="mt-3.5 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
                         <p class="text-slate-500 italic">{{ $a['notes'] }}</p>
-                        <button type="button" class="text-emerald-700 hover:text-emerald-800 font-semibold text-xs flex items-center gap-1 cursor-pointer">
+                        <button type="button" @click="selectedTeacher = '{{ addslashes($a['teacher']) }}'; showAssignModal = true" class="text-emerald-700 hover:text-emerald-800 font-semibold text-xs flex items-center gap-1 cursor-pointer">
                             <span>Detail Penugasan</span>
                             <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
@@ -92,6 +92,47 @@
                     </div>
                 </div>
             @endforeach
+        </div>
+
+        <!-- Modal Tambah / Edit Penugasan Kampus -->
+        <div x-show="showAssignModal" class="fixed inset-0 z-50 overflow-y-auto p-4 flex items-center justify-center" style="display: none;">
+            <div @click="showAssignModal = false" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"></div>
+            <div class="relative bg-white rounded-lg max-w-md w-full p-6 shadow-2xl border border-slate-200 z-10 text-xs">
+                <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                    <div>
+                        <h3 class="font-bold text-slate-900 text-sm md:text-base">Atur Penugasan Kampus Guru</h3>
+                        <p class="text-[11px] text-slate-500 mt-0.5" x-text="selectedTeacher ? ('Pengampu: ' + selectedTeacher) : 'Tambah Slot Penugasan Baru'"></p>
+                    </div>
+                    <button type="button" @click="showAssignModal = false" class="text-slate-400 hover:text-slate-600 p-1 cursor-pointer">✕</button>
+                </div>
+                <div class="space-y-3 mt-4">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Guru Pengampu</label>
+                        <input type="text" x-model="selectedTeacher" placeholder="Ketik nama guru..." class="w-full bg-white border border-slate-200 rounded-md px-3 py-2">
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block font-semibold text-slate-700 mb-1">Lokasi Kampus</label>
+                            <select class="w-full bg-white border border-slate-200 rounded-md px-3 py-2">
+                                <option>Kampus Putra</option>
+                                <option>Kampus Putri</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-slate-700 mb-1">Sesi / Waktu</label>
+                            <input type="text" value="07:00 - 11:30" class="w-full bg-white border border-slate-200 rounded-md px-3 py-2 font-mono">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Mata Pelajaran &amp; Ruang</label>
+                        <input type="text" placeholder="Contoh: Pemrograman Web - Lab RPL 1" class="w-full bg-white border border-slate-200 rounded-md px-3 py-2">
+                    </div>
+                </div>
+                <div class="mt-5 flex justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" @click="showAssignModal = false" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md font-semibold cursor-pointer">Batal</button>
+                    <button type="button" @click="showAssignModal = false; window.showToast('Penugasan kampus guru berhasil disimpan.')" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md font-semibold cursor-pointer">Simpan Penugasan</button>
+                </div>
+            </div>
         </div>
     </div>
 </x-app-shell>

@@ -25,6 +25,8 @@ class PresensiController extends Controller
                 'id_number' => '2024001',
                 'role' => 'Siswa (XII RPL 1)',
                 'campus' => 'Putra',
+                'residence_type' => 'Anak Kos',
+                'residence_detail' => 'Kos Putra Pak Hendra (Kamar 04)',
                 'rfid_uid' => 'E2:80:68:5A',
                 'tap_in' => '06:24:18',
                 'tap_out' => '16:05:22',
@@ -38,10 +40,12 @@ class PresensiController extends Controller
                 'id_number' => '2024002',
                 'role' => 'Siswa (XI TKJ 2)',
                 'campus' => 'Putri',
+                'residence_type' => 'Asrama',
+                'residence_detail' => 'Asrama Putri Al-Khadijah (A-102)',
                 'rfid_uid' => 'C4:12:88:9F',
                 'tap_in' => '-',
                 'tap_out' => '-',
-                'gate' => 'UKS Pondok Putri',
+                'gate' => 'UKS Putri / Asrama',
                 'status' => 'SICK',
                 'status_label' => 'Sakit (Disetujui)',
             ],
@@ -51,6 +55,8 @@ class PresensiController extends Controller
                 'id_number' => '2024003',
                 'role' => 'Siswa (XII RPL 1)',
                 'campus' => 'Putra',
+                'residence_type' => 'Reguler',
+                'residence_detail' => 'Pulang Pergi (Orang Tua)',
                 'rfid_uid' => 'A9:44:32:1B',
                 'tap_in' => '-',
                 'tap_out' => '-',
@@ -64,6 +70,8 @@ class PresensiController extends Controller
                 'id_number' => '2024004',
                 'role' => 'Siswa (X TB 1)',
                 'campus' => 'Putri',
+                'residence_type' => 'Anak Kos',
+                'residence_detail' => 'Kos Putri Melati Bu Dewi (Kamar 07)',
                 'rfid_uid' => 'F1:90:54:2C',
                 'tap_in' => '06:31:05',
                 'tap_out' => '15:45:10',
@@ -77,6 +85,8 @@ class PresensiController extends Controller
                 'id_number' => '2024005',
                 'role' => 'Siswa (XI TKJ 1)',
                 'campus' => 'Putra',
+                'residence_type' => 'Anak Kos',
+                'residence_detail' => 'Kos Putra Pak Hendra (Kamar 02)',
                 'rfid_uid' => 'D8:71:09:44',
                 'tap_in' => '06:52:40',
                 'tap_out' => '-',
@@ -90,6 +100,8 @@ class PresensiController extends Controller
                 'id_number' => '198804152015051001',
                 'role' => 'Guru (Kaprog RPL)',
                 'campus' => 'Putra',
+                'residence_type' => 'Guru / Staf',
+                'residence_detail' => 'Kampus Putra',
                 'rfid_uid' => 'G1:88:22:90',
                 'tap_in' => '06:15:30',
                 'tap_out' => '16:30:11',
@@ -103,6 +115,8 @@ class PresensiController extends Controller
                 'id_number' => '198709222014042003',
                 'role' => 'Guru (Bahasa Inggris)',
                 'campus' => 'Putri',
+                'residence_type' => 'Guru / Staf',
+                'residence_detail' => 'Kampus Putri',
                 'rfid_uid' => 'H9:33:41:2B',
                 'tap_in' => '06:20:15',
                 'tap_out' => '15:50:00',
@@ -112,7 +126,14 @@ class PresensiController extends Controller
             ],
         ];
 
-        return view('presensi.index', compact('stats', 'records'));
+        $dormResidents = [
+            ['id' => 1, 'name' => 'Randi Pangalila Putra', 'class' => 'XII RPL 1', 'type' => 'Anak Kos', 'location' => 'Kos Putra Pak Hendra (Kamar 04)', 'curator' => 'Bapak Hendra', 'status' => 'PRESENT'],
+            ['id' => 2, 'name' => 'Salsa Bila Ramadhani', 'class' => 'XI TKJ 2', 'type' => 'Asrama', 'location' => 'Asrama Putri Al-Khadijah (A-102)', 'curator' => 'Ustadzah Aminah', 'status' => 'SICK'],
+            ['id' => 3, 'name' => 'Aisyah Putri Azzahra', 'class' => 'X TB 1', 'type' => 'Anak Kos', 'location' => 'Kos Putri Melati Bu Dewi (Kamar 07)', 'curator' => 'Ibu Dewi', 'status' => 'PRESENT'],
+            ['id' => 4, 'name' => 'Faris Dimas Hidayatullah', 'class' => 'XI TKJ 1', 'type' => 'Anak Kos', 'location' => 'Kos Putra Pak Hendra (Kamar 02)', 'curator' => 'Bapak Hendra', 'status' => 'LATE'],
+        ];
+
+        return view('presensi.index', compact('stats', 'records', 'dormResidents'));
     }
 
     /**

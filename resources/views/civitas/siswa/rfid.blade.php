@@ -11,6 +11,8 @@
 >
     <div x-data="{
         showAssignModal: false,
+        showCardActionModal: false,
+        selectedCard: null,
         readerActive: false
     }" class="space-y-6">
         <x-page-header
@@ -120,17 +122,17 @@
                     </td>
                     <td class="px-5 py-3.5 text-right">
                         <template x-if="c.status === 'Aktif'">
-                            <button type="button" class="px-2 py-1 text-[11px] text-rose-600 hover:bg-rose-50 rounded font-medium border border-rose-200 cursor-pointer transition-colors">
+                            <button type="button" @click="selectedCard = c; showCardActionModal = true" class="px-2 py-1 text-[11px] text-rose-600 hover:bg-rose-50 rounded font-medium border border-rose-200 cursor-pointer transition-colors">
                                 Blokir Kartu
                             </button>
                         </template>
                         <template x-if="c.status === 'Terblokir'">
-                            <button type="button" class="px-2 py-1 text-[11px] text-emerald-600 hover:bg-emerald-50 rounded font-medium border border-emerald-200 cursor-pointer transition-colors">
+                            <button type="button" @click="selectedCard = c; showCardActionModal = true" class="px-2 py-1 text-[11px] text-emerald-600 hover:bg-emerald-50 rounded font-medium border border-emerald-200 cursor-pointer transition-colors">
                                 Buka Blokir
                             </button>
                         </template>
                         <template x-if="c.status === 'Belum Ditautkan'">
-                            <button type="button" class="px-2 py-1 text-[11px] text-blue-600 hover:bg-blue-50 rounded font-medium border border-blue-200 cursor-pointer transition-colors">
+                            <button type="button" @click="showAssignModal = true" class="px-2 py-1 text-[11px] text-blue-600 hover:bg-blue-50 rounded font-medium border border-blue-200 cursor-pointer transition-colors">
                                 Tautkan Siswa
                             </button>
                         </template>
@@ -186,9 +188,41 @@
                     <button @click="showAssignModal = false" type="button" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-md text-xs cursor-pointer">
                         Batal
                     </button>
-                    <button @click="showAssignModal = false" type="button" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-md text-xs shadow-xs cursor-pointer">
+                    <button @click="showAssignModal = false; window.showToast('Kartu RFID berhasil ditautkan ke data civitas.')" type="button" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-md text-xs shadow-xs cursor-pointer">
                         Simpan Penautan
                     </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal Kelola Status Kartu -->
+        <div x-show="showCardActionModal" class="fixed inset-0 z-50 overflow-y-auto p-4 flex items-center justify-center" style="display: none;">
+            <div @click="showCardActionModal = false" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"></div>
+            <div class="relative bg-white rounded-lg max-w-md w-full p-6 shadow-2xl border border-slate-200 z-10 text-xs">
+                <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                    <div>
+                        <h3 class="font-bold text-slate-900 text-sm md:text-base">Kelola Status Kartu RFID</h3>
+                        <p class="text-[11px] text-slate-500 mt-0.5" x-text="selectedCard ? (selectedCard.owner + ' • UID ' + selectedCard.uid) : ''"></p>
+                    </div>
+                    <button type="button" @click="showCardActionModal = false" class="text-slate-400 hover:text-slate-600 p-1 cursor-pointer">✕</button>
+                </div>
+                <div class="space-y-3 mt-4">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Aksi Kartu</label>
+                        <select class="w-full bg-white border border-slate-200 rounded-md px-3 py-2">
+                            <option>Blokir Kartu (Hilang / Rusak)</option>
+                            <option>Aktifkan Kembali Kartu</option>
+                            <option>Ganti UID Kartu Baru</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Alasan / Catatan Petugas</label>
+                        <textarea rows="2" placeholder="Alasan pemblokiran atau penggantian kartu..." class="w-full bg-white border border-slate-200 rounded-md px-3 py-2"></textarea>
+                    </div>
+                </div>
+                <div class="mt-5 flex justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" @click="showCardActionModal = false" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md font-semibold cursor-pointer">Batal</button>
+                    <button type="button" @click="showCardActionModal = false; window.showToast('Perubahan status kartu RFID berhasil disimpan.')" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md font-semibold cursor-pointer">Konfirmasi</button>
                 </div>
             </div>
         </div>

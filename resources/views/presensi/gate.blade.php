@@ -5,12 +5,15 @@
         ['label' => 'Terminal Gerbang'],
     ]"
 >
-    <div class="space-y-6">
+    <div x-data="{ showTapModal: false }" class="space-y-6">
         <x-page-header
             variant="hub"
             title="Terminal Gerbang"
             description="Pemantauan status perangkat reader kartu RFID, gerbang masuk keluar, dan stream verifikasi langsung."
-            :primaryAction="['label' => 'Monitoring Presensi', 'href' => route('presensi.index')]"
+            :primaryAction="['label' => 'Tap Manual Satpam', 'onClick' => 'showTapModal = true']"
+            :secondaryActions="[
+                ['label' => 'Monitoring Presensi', 'href' => route('presensi.index')],
+            ]"
         />
 
         <!-- Terminal Gate Cards Grid -->
@@ -77,6 +80,48 @@
                         </div>
                     </div>
                 @endforeach
+            </div>
+        </div>
+
+        <!-- Modal Tap Manual Satpam -->
+        <div x-show="showTapModal" class="fixed inset-0 z-50 overflow-y-auto p-4 flex items-center justify-center" style="display: none;">
+            <div @click="showTapModal = false" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"></div>
+            <div class="relative bg-white rounded-lg max-w-md w-full p-6 shadow-2xl border border-slate-200 z-10 text-xs">
+                <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                    <h3 class="font-bold text-slate-900 text-sm md:text-base">Input Tap Manual Satpam / Pos Kos</h3>
+                    <button type="button" @click="showTapModal = false" class="text-slate-400 hover:text-slate-600 p-1 cursor-pointer">✕</button>
+                </div>
+                <div class="space-y-3 mt-4">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Cari Siswa / Anak Kos / Guru</label>
+                        <input type="text" placeholder="Ketik nama atau NIS/NIP..." class="w-full bg-white border border-slate-200 rounded-md px-3 py-2">
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block font-semibold text-slate-700 mb-1">Gerbang / Pos</label>
+                            <select class="w-full bg-white border border-slate-200 rounded-md px-3 py-2">
+                                <option>Gate Utama Putra</option>
+                                <option>Gate Utama Putri</option>
+                                <option>Pos Asrama &amp; Kos Mitra</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-slate-700 mb-1">Arah Event</label>
+                            <select class="w-full bg-white border border-slate-200 rounded-md px-3 py-2">
+                                <option value="CHECK_IN">Masuk Sekolah (CHECK_IN)</option>
+                                <option value="CHECK_OUT">Pulang / Kembali ke Kos</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Keterangan (Misal: Kartu Tertinggal)</label>
+                        <input type="text" placeholder="Tercatat sebagai input manual..." class="w-full bg-white border border-slate-200 rounded-md px-3 py-2">
+                    </div>
+                </div>
+                <div class="mt-5 flex justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" @click="showTapModal = false" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md font-semibold cursor-pointer">Batal</button>
+                    <button type="button" @click="showTapModal = false; window.showToast('Event tap manual berhasil dikirim ke log gerbang.')" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md font-semibold cursor-pointer">Catat Tap Manual</button>
+                </div>
             </div>
         </div>
     </div>

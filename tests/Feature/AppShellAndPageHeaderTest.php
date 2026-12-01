@@ -163,4 +163,34 @@ class AppShellAndPageHeaderTest extends TestCase
             $response->assertSee('total entri');
         }
     }
+
+    /**
+     * Ensure attendance & kos/asrama interactive UI modals and triggers render properly across SMK Pro.
+     */
+    public function test_attendance_and_kos_ui_modals_render_without_empty_handlers(): void
+    {
+        $this->get('/presensi')
+            ->assertStatus(200)
+            ->assertSee('Input / Koreksi Presensi')
+            ->assertSee('Absen Anak Kos &amp; Asrama', false)
+            ->assertSee('Anak Kos');
+
+        $this->get('/presensi/gate')
+            ->assertStatus(200)
+            ->assertSee('Tap Manual Satpam');
+
+        $this->get('/kesiswaan/asrama')
+            ->assertStatus(200)
+            ->assertSee('Tambah Kamar / Kos')
+            ->assertSee('Absen Penghuni Anak Kos &amp; Asrama', false);
+
+        $this->get('/kesiswaan/perizinan')
+            ->assertStatus(200)
+            ->assertSee('Detail &amp; Persetujuan Izin', false)
+            ->assertSee('Bebas Tap Jam Malam Kos');
+
+        $this->get('/kesiswaan/takzir')
+            ->assertStatus(200)
+            ->assertSee('Terlambat Jam Malam Kos / Asrama');
+    }
 }

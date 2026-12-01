@@ -10,7 +10,7 @@
             variant="form"
             title="Pengaturan Sistem"
             description="Konfigurasi ambang batas kehadiran gerbang, sinkronisasi Dapodik, dan parameter sistem pusat."
-            :primaryAction="['label' => 'Simpan Perubahan', 'onClick' => '']"
+            :primaryAction="['label' => 'Simpan Perubahan', 'onClick' => 'window.showToast(\'Pengaturan jam gerbang dan sistem pusat berhasil disimpan.\')']"
             :secondaryActions="[
                 ['label' => 'Aplikasi Satelit', 'href' => route('pengaturan.satelit')],
             ]"
@@ -98,7 +98,7 @@
                     <p class="text-xs text-emerald-100 mt-1 leading-relaxed">
                         Seluruh rekaman presensi gerbang, kurikulum, dan data civitas dienkripsi dan di-backup secara otomatis ke cold-storage.
                     </p>
-                    <button type="button" class="mt-3 px-3 py-1.5 bg-white text-emerald-800 rounded-md font-semibold text-xs shadow-xs hover:bg-emerald-50 transition-colors cursor-pointer">
+                    <button type="button" @click="window.showToast('Snapshot database berhasil disiapkan untuk diunduh.')" class="mt-3 px-3 py-1.5 bg-white text-emerald-800 rounded-md font-semibold text-xs shadow-xs hover:bg-emerald-50 transition-colors cursor-pointer">
                         Download Snapshot (.sql)
                     </button>
                 </div>

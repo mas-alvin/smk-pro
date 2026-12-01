@@ -9,13 +9,14 @@
         ['label' => $terms['dorm_section']],
     ]"
 >
-    <div class="space-y-6">
+    <div x-data="{ showRoomModal: false, showRollCallModal: false, selectedRoom: null }" class="space-y-6">
         <x-page-header
             variant="list"
             :title="$terms['dorm_section']"
-            description="Pemetaan gedung asrama putra dan putri, kapasitas kamar, serta penanggung jawab pembinaan."
-            :primaryAction="['label' => 'Tambah Kamar', 'onClick' => '']"
+            description="Pemetaan gedung asrama, rumah kos mitra putra dan putri, kapasitas kamar, serta absensi malam penghuni."
+            :primaryAction="['label' => 'Tambah Kamar / Kos', 'onClick' => 'showRoomModal = true']"
             :secondaryActions="[
+                ['label' => 'Absen Anak Kos & Asrama', 'onClick' => 'selectedRoom = null; showRollCallModal = true'],
                 ['label' => $terms['student_directory'], 'href' => route('civitas.siswa.index')],
             ]"
         />
@@ -111,12 +112,120 @@
                         </span>
                     </td>
                     <td class="px-5 py-3.5 text-right">
-                        <button type="button" class="text-xs text-purple-600 hover:text-purple-800 font-semibold cursor-pointer">
-                            Kelola Kamar →
+                        <button type="button"
+                                @click="selectedRoom = d; showRollCallModal = true"
+                                class="text-xs text-purple-600 hover:text-purple-800 font-semibold cursor-pointer">
+                            Absen &amp; Kelola →
                         </button>
                     </td>
                 </tr>
             </template>
         </x-datatable>
+
+        <!-- Modal Tambah Kamar / Rumah Kos -->
+        <div x-show="showRoomModal" class="fixed inset-0 z-50 overflow-y-auto p-4 flex items-center justify-center" style="display: none;">
+            <div @click="showRoomModal = false" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"></div>
+            <div class="relative bg-white rounded-lg max-w-md w-full p-6 shadow-2xl border border-slate-200 z-10 text-xs">
+                <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                    <h3 class="font-bold text-slate-900 text-sm md:text-base">Tambah Unit Kamar Asrama / Kos Mitra</h3>
+                    <button type="button" @click="showRoomModal = false" class="text-slate-400 hover:text-slate-600 p-1 cursor-pointer">✕</button>
+                </div>
+                <div class="space-y-3 mt-4">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block font-semibold text-slate-700 mb-1">Jenis Hunian</label>
+                            <select class="w-full bg-white border border-slate-200 rounded-md px-3 py-2">
+                                <option>Asrama Sekolah</option>
+                                <option>Rumah Kos Mitra</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-slate-700 mb-1">Lokasi Kampus</label>
+                            <select class="w-full bg-white border border-slate-200 rounded-md px-3 py-2">
+                                <option>Putra</option>
+                                <option>Putri</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block font-semibold text-slate-700 mb-1">Kode Unit / Kamar</label>
+                            <input type="text" placeholder="KOS-PA-01 / A-204" class="w-full bg-white border border-slate-200 rounded-md px-3 py-2 font-mono">
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-slate-700 mb-1">Kapasitas Bed</label>
+                            <input type="number" value="8" class="w-full bg-white border border-slate-200 rounded-md px-3 py-2">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Nama Kamar / Alamat Rumah Kos</label>
+                        <input type="text" placeholder="Contoh: Kos Putra Pak Hendra - Jl. Melati 12" class="w-full bg-white border border-slate-200 rounded-md px-3 py-2">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Pembina / Pemilik Kos</label>
+                        <input type="text" placeholder="Contoh: Bapak Hendra / Ustadz Fikri" class="w-full bg-white border border-slate-200 rounded-md px-3 py-2">
+                    </div>
+                </div>
+                <div class="mt-5 flex justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" @click="showRoomModal = false" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md font-semibold cursor-pointer">Batal</button>
+                    <button type="button" @click="showRoomModal = false; window.showToast('Data kamar / unit kos baru berhasil ditambahkan.')" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md font-semibold cursor-pointer">Simpan Unit</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal Absen Malam Anak Kos & Penghuni Asrama -->
+        <div x-show="showRollCallModal" class="fixed inset-0 z-50 overflow-y-auto p-4 flex items-center justify-center" style="display: none;">
+            <div @click="showRollCallModal = false" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"></div>
+            <div class="relative bg-white rounded-lg max-w-xl w-full p-6 shadow-2xl border border-slate-200 z-10 text-xs">
+                <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                    <div>
+                        <h3 class="font-bold text-slate-900 text-sm md:text-base">Absen Penghuni Anak Kos &amp; Asrama</h3>
+                        <p class="text-[11px] text-slate-500 mt-0.5" x-text="selectedRoom ? (selectedRoom.room_name + ' • Pembina: ' + selectedRoom.supervisor) : 'Semua Unit Kos & Asrama Aktif'"></p>
+                    </div>
+                    <button type="button" @click="showRollCallModal = false" class="text-slate-400 hover:text-slate-600 p-1 cursor-pointer">✕</button>
+                </div>
+                <div class="space-y-3 mt-4">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block font-semibold text-slate-700 mb-1">Sesi Absensi</label>
+                            <select class="w-full bg-white border border-slate-200 rounded-md px-3 py-2">
+                                <option>Cek Jam Malam (21:00 WIB)</option>
+                                <option>Absen Berangkat Pagi (06:15 WIB)</option>
+                                <option>Laporan Izin Pulang Akhir Pekan</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-slate-700 mb-1">Tanggal</label>
+                            <input type="date" value="2026-12-01" class="w-full bg-white border border-slate-200 rounded-md px-3 py-2">
+                        </div>
+                    </div>
+                    <div class="border border-slate-200 rounded-lg divide-y divide-slate-100 max-h-64 overflow-y-auto">
+                        @foreach([
+                            ['name' => 'Randi Pangalila Putra', 'class' => 'XII RPL 1', 'unit' => 'Anak Kos'],
+                            ['name' => 'Faris Dimas Hidayatullah', 'class' => 'XI TKJ 1', 'unit' => 'Anak Kos'],
+                            ['name' => 'Salsa Bila Ramadhani', 'class' => 'XI TKJ 2', 'unit' => 'Asrama'],
+                            ['name' => 'Aisyah Putri Azzahra', 'class' => 'X TB 1', 'unit' => 'Anak Kos'],
+                        ] as $resident)
+                            <div class="p-3 flex items-center justify-between gap-2">
+                                <div>
+                                    <p class="font-semibold text-slate-800">{{ $resident['name'] }}</p>
+                                    <p class="text-[11px] text-slate-500">{{ $resident['class'] }} &bull; {{ $resident['unit'] }}</p>
+                                </div>
+                                <select class="border border-slate-200 rounded-md px-2.5 py-1.5 text-xs bg-white">
+                                    <option>Ada di Kamar</option>
+                                    <option>Izin Keluar / Pulang</option>
+                                    <option>Terlambat Jam Malam</option>
+                                    <option>Alpa / Tanpa Kabar</option>
+                                </select>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+                <div class="mt-5 flex justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" @click="showRollCallModal = false" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md font-semibold cursor-pointer">Tutup</button>
+                    <button type="button" @click="showRollCallModal = false; window.showToast('Absensi penghuni kos & asrama berhasil disimpan.')" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md font-semibold cursor-pointer">Simpan Absen</button>
+                </div>
+            </div>
+        </div>
     </div>
 </x-app-shell>

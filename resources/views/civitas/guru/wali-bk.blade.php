@@ -5,12 +5,12 @@
         ['label' => 'Wali Kelas & BK'],
     ]"
 >
-    <div class="space-y-6">
+    <div x-data="{ showWaliModal: false, selectedRow: null }" class="space-y-6">
         <x-page-header
             variant="list"
             title="Wali Kelas & BK"
             description="Penetapan wali kelas dan konselor bimbingan konseling per rombongan belajar."
-            :primaryAction="['label' => 'Ubah Penetapan', 'onClick' => '']"
+            :primaryAction="['label' => 'Ubah Penetapan', 'onClick' => 'selectedRow = null; showWaliModal = true']"
             :secondaryActions="[
                 ['label' => 'Direktori Guru', 'href' => route('civitas.guru.index')],
                 ['label' => 'Penugasan Kampus', 'href' => route('civitas.guru.penugasan')],
@@ -78,12 +78,44 @@
                     <td class="px-5 py-3.5 text-slate-800 font-medium" x-text="w.wali"></td>
                     <td class="px-5 py-3.5 text-slate-700" x-text="w.bk"></td>
                     <td class="px-5 py-3.5 text-right">
-                        <button type="button" class="text-xs text-emerald-600 hover:text-emerald-800 font-medium cursor-pointer">
+                        <button type="button" @click="selectedRow = w; showWaliModal = true" class="text-xs text-emerald-600 hover:text-emerald-800 font-medium cursor-pointer">
                             Edit
                         </button>
                     </td>
                 </tr>
             </template>
         </x-datatable>
+
+        <!-- Modal Penetapan Wali Kelas & BK -->
+        <div x-show="showWaliModal" class="fixed inset-0 z-50 overflow-y-auto p-4 flex items-center justify-center" style="display: none;">
+            <div @click="showWaliModal = false" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"></div>
+            <div class="relative bg-white rounded-lg max-w-md w-full p-6 shadow-2xl border border-slate-200 z-10 text-xs">
+                <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                    <div>
+                        <h3 class="font-bold text-slate-900 text-sm md:text-base">Penetapan Wali Kelas &amp; BK</h3>
+                        <p class="text-[11px] text-slate-500 mt-0.5" x-text="selectedRow ? ('Rombel: ' + selectedRow.class) : 'Pilih Rombel & Pengampu'"></p>
+                    </div>
+                    <button type="button" @click="showWaliModal = false" class="text-slate-400 hover:text-slate-600 p-1 cursor-pointer">✕</button>
+                </div>
+                <div class="space-y-3 mt-4">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Rombongan Belajar</label>
+                        <input type="text" :value="selectedRow?.class || 'XII RPL 1'" class="w-full bg-white border border-slate-200 rounded-md px-3 py-2">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Wali Kelas</label>
+                        <input type="text" :value="selectedRow?.wali || ''" placeholder="Ketik nama guru wali kelas..." class="w-full bg-white border border-slate-200 rounded-md px-3 py-2">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Konselor BP / BK</label>
+                        <input type="text" :value="selectedRow?.bk || ''" placeholder="Ketik nama konselor BK..." class="w-full bg-white border border-slate-200 rounded-md px-3 py-2">
+                    </div>
+                </div>
+                <div class="mt-5 flex justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" @click="showWaliModal = false" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md font-semibold cursor-pointer">Batal</button>
+                    <button type="button" @click="showWaliModal = false; window.showToast('Penetapan wali kelas & konselor BK berhasil diperbarui.')" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md font-semibold cursor-pointer">Simpan Penetapan</button>
+                </div>
+            </div>
+        </div>
     </div>
 </x-app-shell>

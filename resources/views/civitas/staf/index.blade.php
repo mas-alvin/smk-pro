@@ -5,12 +5,12 @@
         ['label' => 'Direktori Staf'],
     ]"
 >
-    <div x-data class="space-y-6">
+    <div x-data="{ showStaffModal: false, selectedStaff: null }" class="space-y-6">
         <x-page-header
             variant="list"
             title="Direktori Staf"
             description="Daftar tenaga kependidikan, tata usaha, tim TI, keamanan gerbang, dan pengelola fasilitas."
-            :primaryAction="['label' => 'Tambah Staf', 'onClick' => '']"
+            :primaryAction="['label' => 'Tambah Staf', 'onClick' => 'selectedStaff = null; showStaffModal = true']"
             :secondaryActions="[
                 ['label' => 'Direktori Guru', 'href' => route('civitas.guru.index')],
             ]"
@@ -39,7 +39,7 @@
 
             <!-- Actions Slot -->
             <x-slot:actions>
-                <button type="button" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-semibold shadow-xs flex items-center gap-1.5 cursor-pointer transition-colors">
+                <button type="button" @click="selectedStaff = null; showStaffModal = true" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-semibold shadow-xs flex items-center gap-1.5 cursor-pointer transition-colors">
                     <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
                     </svg>
@@ -96,12 +96,48 @@
                         <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700" x-text="st.status"></span>
                     </td>
                     <td class="px-5 py-3.5 text-right">
-                        <button type="button" class="text-xs text-blue-600 hover:text-blue-800 font-medium cursor-pointer">
+                        <button type="button" @click="selectedStaff = st; showStaffModal = true" class="text-xs text-blue-600 hover:text-blue-800 font-medium cursor-pointer">
                             Edit
                         </button>
                     </td>
                 </tr>
             </template>
         </x-datatable>
+
+        <!-- Modal Tambah / Edit Staf -->
+        <div x-show="showStaffModal" class="fixed inset-0 z-50 overflow-y-auto p-4 flex items-center justify-center" style="display: none;">
+            <div @click="showStaffModal = false" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"></div>
+            <div class="relative bg-white rounded-lg max-w-md w-full p-6 shadow-2xl border border-slate-200 z-10 text-xs">
+                <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                    <h3 class="font-bold text-slate-900 text-sm md:text-base" x-text="selectedStaff ? ('Edit Staf: ' + selectedStaff.name) : 'Tambah Tenaga Kependidikan / Staf'"></h3>
+                    <button type="button" @click="showStaffModal = false" class="text-slate-400 hover:text-slate-600 p-1 cursor-pointer">✕</button>
+                </div>
+                <div class="space-y-3 mt-4">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Nama Lengkap Staf</label>
+                        <input type="text" :value="selectedStaff?.name || ''" placeholder="Masukkan nama lengkap..." class="w-full bg-white border border-slate-200 rounded-md px-3 py-2">
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block font-semibold text-slate-700 mb-1">Jabatan</label>
+                            <input type="text" :value="selectedStaff?.position || ''" placeholder="Contoh: Satpam Gerbang / TU" class="w-full bg-white border border-slate-200 rounded-md px-3 py-2">
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-slate-700 mb-1">Unit Kerja</label>
+                            <select class="w-full bg-white border border-slate-200 rounded-md px-3 py-2">
+                                <option>Administrasi Pusat</option>
+                                <option>Satpam &amp; Keamanan Gerbang</option>
+                                <option>Pembina Asrama &amp; Kos</option>
+                                <option>Pusat Data &amp; Jaringan</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-5 flex justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" @click="showStaffModal = false" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md font-semibold cursor-pointer">Batal</button>
+                    <button type="button" @click="showStaffModal = false; window.showToast('Data staf berhasil disimpan.')" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md font-semibold cursor-pointer">Simpan Staf</button>
+                </div>
+            </div>
+        </div>
     </div>
 </x-app-shell>

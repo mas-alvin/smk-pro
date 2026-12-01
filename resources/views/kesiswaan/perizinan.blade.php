@@ -11,6 +11,8 @@
 >
     <div x-data="{
         showModal: false,
+        showDetailModal: false,
+        selectedPermit: null,
         activeTab: 'perizinan'
     }" class="space-y-6">
         <x-page-header
@@ -129,7 +131,9 @@
                         </span>
                     </td>
                     <td class="px-5 py-3.5 text-right">
-                        <button type="button" class="text-xs text-emerald-600 hover:text-emerald-800 font-medium cursor-pointer">
+                        <button type="button"
+                                @click="selectedPermit = p; showDetailModal = true"
+                                class="text-xs text-emerald-600 hover:text-emerald-800 font-medium cursor-pointer">
                             Detail →
                         </button>
                     </td>
@@ -162,6 +166,7 @@
                                 <option value="SAKIT">Sakit</option>
                                 <option value="DISPENSASI">Dispensasi Jam KBM</option>
                                 <option value="IZIN">Izin Keluarga</option>
+                                <option value="IZIN_KOS">Izin Keluar / Pulang Anak Kos &amp; Asrama</option>
                                 <option value="LOMBA/KEGIATAN">Lomba / Kegiatan</option>
                             </select>
                         </div>
@@ -171,13 +176,58 @@
                         </div>
                     </div>
                     <div>
+                        <label class="block font-medium text-slate-700 mb-1">Dampak Absensi Target</label>
+                        <select class="w-full bg-white border border-slate-200 rounded-md px-3 py-2 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-hidden">
+                            <option>Bebas Tap Gerbang Sekolah</option>
+                            <option>Bebas Tap Jam Malam Kos / Asrama</option>
+                            <option>Keduanya (Gerbang Sekolah &amp; Jam Malam Kos)</option>
+                        </select>
+                    </div>
+                    <div>
                         <label class="block font-medium text-slate-700 mb-1">Alasan / Rincian Penugasan</label>
                         <textarea rows="3" placeholder="Jelaskan alasan atau penugasan resmi..." class="w-full bg-white border border-slate-200 rounded-md px-3 py-2 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-hidden"></textarea>
                     </div>
                 </div>
                 <div class="mt-5 flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
                     <button @click="showModal = false" type="button" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md font-semibold cursor-pointer">Batal</button>
-                    <button @click="showModal = false" type="button" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md font-semibold shadow-xs cursor-pointer">Simpan & Ajukan</button>
+                    <button @click="showModal = false; window.showToast('Pengajuan izin berhasil dikirim untuk persetujuan.')" type="button" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md font-semibold shadow-xs cursor-pointer">Simpan &amp; Ajukan</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal Detail & Persetujuan Izin -->
+        <div x-show="showDetailModal" class="fixed inset-0 z-50 overflow-y-auto p-4 flex items-center justify-center" style="display: none;">
+            <div @click="showDetailModal = false" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"></div>
+            <div class="relative bg-white rounded-lg max-w-md w-full p-6 shadow-2xl border border-slate-200 z-10 text-xs">
+                <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                    <div>
+                        <h3 class="font-bold text-slate-900 text-sm md:text-base">Detail &amp; Persetujuan Izin</h3>
+                        <p class="text-[11px] text-slate-500 mt-0.5" x-text="selectedPermit ? (selectedPermit.id + ' • ' + selectedPermit.student_name) : ''"></p>
+                    </div>
+                    <button type="button" @click="showDetailModal = false" class="text-slate-400 hover:text-slate-600 p-1 cursor-pointer">✕</button>
+                </div>
+                <div class="space-y-3 mt-4">
+                    <div class="bg-slate-50 border border-slate-200 rounded-md p-3 space-y-1">
+                        <p><strong class="text-slate-700">Jenis Izin:</strong> <span x-text="selectedPermit?.type_label || '-'"></span></p>
+                        <p><strong class="text-slate-700">Rentang:</strong> <span x-text="selectedPermit ? (selectedPermit.start_date + ' (' + selectedPermit.duration + ')') : '-'"></span></p>
+                        <p><strong class="text-slate-700">Alasan:</strong> <span x-text="selectedPermit?.reason || '-'"></span></p>
+                        <p><strong class="text-slate-700">Dampak Gerbang:</strong> <span x-text="selectedPermit?.attendance_impact || '-'"></span></p>
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Keputusan Verifikator</label>
+                        <select class="w-full bg-white border border-slate-200 rounded-md px-3 py-2">
+                            <option value="APPROVED">Setujui Pengajuan</option>
+                            <option value="REJECTED">Tolak Pengajuan</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Catatan Persetujuan</label>
+                        <textarea rows="2" placeholder="Catatan untuk siswa, wali kelas, dan pembina kos..." class="w-full bg-white border border-slate-200 rounded-md px-3 py-2"></textarea>
+                    </div>
+                </div>
+                <div class="mt-5 flex justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" @click="showDetailModal = false" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md font-semibold cursor-pointer">Tutup</button>
+                    <button type="button" @click="showDetailModal = false; window.showToast('Status persetujuan perizinan berhasil diperbarui.')" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md font-semibold cursor-pointer">Simpan Keputusan</button>
                 </div>
             </div>
         </div>

@@ -455,6 +455,23 @@ window.dashboard = dashboard;
 window.dataTable = dataTable;
 window.programBarChart = programBarChart;
 window.donutInteractiveChart = donutInteractiveChart;
+window.showToast = function (message) {
+    let container = document.getElementById('toast-container');
+    if (!container) {
+        container = document.createElement('div');
+        container.id = 'toast-container';
+        container.className = 'fixed bottom-5 right-5 z-[60] flex flex-col gap-2 max-w-sm pointer-events-none';
+        document.body.appendChild(container);
+    }
+    const toast = document.createElement('div');
+    toast.className = 'pointer-events-auto flex items-center gap-2.5 bg-slate-900 text-white text-xs font-medium px-3.5 py-2.5 rounded-lg shadow-lg border border-slate-700/80 transition-opacity duration-200';
+    toast.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span><span>${String(message).replace(/</g, '&lt;')}</span>`;
+    container.appendChild(toast);
+    setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 220);
+    }, 2800);
+};
 
 // Register Alpine components
 Alpine.data('dashboard', dashboard);

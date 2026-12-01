@@ -9,12 +9,12 @@
         ['label' => $terms['discipline_menu']],
     ]"
 >
-    <div class="space-y-6">
+    <div x-data="{ showViolationModal: false }" class="space-y-6">
         <x-page-header
             variant="list"
             :title="$terms['discipline_menu']"
             description="Pencatatan pelanggaran tata tertib dan tindak lanjut pembinaan oleh guru BK serta kesiswaan."
-            :primaryAction="['label' => 'Catat Pelanggaran', 'onClick' => '']"
+            :primaryAction="['label' => 'Catat Pelanggaran', 'onClick' => 'showViolationModal = true']"
             :secondaryActions="[
                 ['label' => $terms['permit_menu'], 'href' => route('kesiswaan.perizinan')],
             ]"
@@ -125,5 +125,49 @@
                 </tr>
             </template>
         </x-datatable>
+
+        <!-- Modal Catat Pelanggaran -->
+        <div x-show="showViolationModal" class="fixed inset-0 z-50 overflow-y-auto p-4 flex items-center justify-center" style="display: none;">
+            <div @click="showViolationModal = false" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"></div>
+            <div class="relative bg-white rounded-lg max-w-md w-full p-6 shadow-2xl border border-slate-200 z-10 text-xs">
+                <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                    <h3 class="font-bold text-slate-900 text-sm md:text-base">Catat Pelanggaran &amp; Pembinaan</h3>
+                    <button type="button" @click="showViolationModal = false" class="text-slate-400 hover:text-slate-600 p-1 cursor-pointer">✕</button>
+                </div>
+                <div class="space-y-3 mt-4">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Nama Siswa &amp; Kelas</label>
+                        <input type="text" placeholder="Ketik nama siswa atau NIS..." class="w-full bg-white border border-slate-200 rounded-md px-3 py-2">
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block font-semibold text-slate-700 mb-1">Kategori</label>
+                            <select class="w-full bg-white border border-slate-200 rounded-md px-3 py-2">
+                                <option>Ringan (+10 Poin)</option>
+                                <option>Sedang (+25 Poin)</option>
+                                <option>Berat (+50 Poin)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-slate-700 mb-1">Jenis Kasus</label>
+                            <select class="w-full bg-white border border-slate-200 rounded-md px-3 py-2">
+                                <option>Terlambat Jam Malam Kos / Asrama</option>
+                                <option>Terlambat Tap Pagi Gerbang</option>
+                                <option>Tidak Hadir / Bolos Pelajaran</option>
+                                <option>Pelanggaran Tata Tertib Sekolah</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Tindak Lanjut / Sanksi Pembinaan</label>
+                        <textarea rows="2" placeholder="Contoh: Pemanggilan wali & tugas piket..." class="w-full bg-white border border-slate-200 rounded-md px-3 py-2"></textarea>
+                    </div>
+                </div>
+                <div class="mt-5 flex justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" @click="showViolationModal = false" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md font-semibold cursor-pointer">Batal</button>
+                    <button type="button" @click="showViolationModal = false; window.showToast('Catatan pelanggaran berhasil disimpan.')" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md font-semibold cursor-pointer">Simpan Catatan</button>
+                </div>
+            </div>
+        </div>
     </div>
 </x-app-shell>
