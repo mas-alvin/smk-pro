@@ -1,31 +1,17 @@
-<x-layouts.app :title="'Terminal Gate Satpam - Presensi RFID'">
-    <div class="space-y-5">
-        <!-- Sub-Header & KPIs -->
-        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-            <div class="flex items-start gap-3">
-                <div class="w-10 h-10 rounded-lg bg-gradient-to-tr from-blue-600 to-cyan-500 text-white flex items-center justify-center shrink-0 shadow-xs border border-blue-400/30">
-                    <svg class="w-5 h-5 text-blue-50" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.141 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0" />
-                    </svg>
-                </div>
-                <div>
-                    <div class="flex items-center gap-2 flex-wrap">
-                        <h2 class="text-xl md:text-2xl font-bold text-slate-900 tracking-tight">Terminal Gate Satpam & Hardware Monitor</h2>
-                        <span class="text-[10px] font-mono px-2 py-0.5 bg-blue-50 text-blue-700 border border-blue-300 rounded-md font-semibold">
-                            IoT Reader 13.56 MHz
-                        </span>
-                    </div>
-                    <p class="text-xs text-slate-500 mt-0.5">
-                        Pemantauan koneksi fisik pembaca kartu RFID, relay palang pintu gerbang otomatis, dan stream verifikasi satpam.
-                    </p>
-                </div>
-            </div>
-
-            <div class="flex items-center gap-2">
-                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span class="text-xs font-semibold text-emerald-700">M2M Socket Connected</span>
-            </div>
-        </div>
+<x-app-shell
+    title="Terminal Gerbang"
+    :breadcrumb="[
+        ['label' => 'Beranda', 'href' => route('admin.dashboard')],
+        ['label' => 'Terminal Gerbang'],
+    ]"
+>
+    <div class="space-y-6">
+        <x-page-header
+            variant="hub"
+            title="Terminal Gerbang"
+            description="Pemantauan status perangkat reader kartu RFID, gerbang masuk keluar, dan stream verifikasi langsung."
+            :primaryAction="['label' => 'Monitoring Presensi', 'href' => route('presensi.index')]"
+        />
 
         <!-- Terminal Gate Cards Grid -->
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -94,4 +80,4 @@
             </div>
         </div>
     </div>
-</x-layouts.app>
+</x-app-shell>

@@ -1,7 +1,20 @@
-<x-layouts.app :title="'Kalender Global & Akademik - SMK Akademik'">
-    <div class="space-y-5">
-        <!-- Sub-Header & KPIs -->
-        <x-akademik.header activeTab="kalender" :stats="$stats" :activeYear="$activeYear" :campuses="$campuses" />
+<x-app-shell
+    title="Kalender Akademik"
+    :breadcrumb="[
+        ['label' => 'Beranda', 'href' => route('admin.dashboard')],
+        ['label' => 'Kalender Akademik'],
+    ]"
+>
+    <div class="space-y-6">
+        <x-page-header
+            variant="list"
+            title="Kalender Akademik"
+            description="Jadwal ujian semester, hari libur nasional, dan agenda kegiatan sekolah tahun ajaran aktif."
+            :primaryAction="['label' => 'Tambah Agenda', 'onClick' => '']"
+            :secondaryActions="[
+                ['label' => 'Jadwal Pelajaran', 'href' => route('akademik.jadwal')],
+            ]"
+        />
 
         <!-- Kalender Container -->
         <div class="bg-white rounded-lg border border-slate-200/90 shadow-2xs overflow-hidden">
@@ -40,4 +53,4 @@
             </div>
         </div>
     </div>
-</x-layouts.app>
+</x-app-shell>

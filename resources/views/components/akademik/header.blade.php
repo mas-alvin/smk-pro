@@ -164,5 +164,4 @@
             </svg>
         </x-stat-card>
     </div>
-    </div>
 </div>

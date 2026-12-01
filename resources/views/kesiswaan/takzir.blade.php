@@ -1,33 +1,24 @@
-<x-layouts.app :title="'Disiplin & Takzir - Kesiswaan'">
-    <div class="space-y-5">
-        <!-- Sub-Header & KPIs -->
-        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-            <div class="flex items-start gap-3">
-                <div class="w-10 h-10 rounded-lg bg-gradient-to-tr from-rose-600 to-amber-500 text-white flex items-center justify-center shrink-0 shadow-xs border border-rose-400/30">
-                    <svg class="w-5 h-5 text-rose-50" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                    </svg>
-                </div>
-                <div>
-                    <div class="flex items-center gap-2 flex-wrap">
-                        <h2 class="text-xl md:text-2xl font-bold text-slate-900 tracking-tight">Ketertiban, Disiplin & Takzir Santri</h2>
-                        <span class="text-[10px] font-mono px-2 py-0.5 bg-rose-50 text-rose-700 border border-rose-300 rounded-md font-semibold">
-                            Sistem Poin Pelanggaran
-                        </span>
-                    </div>
-                    <p class="text-xs text-slate-500 mt-0.5">
-                        Pencatatan pelanggaran tata tertib kepondokan dan kejuruan, pembinaan karakter oleh Guru BK dan pengasuh pondok.
-                    </p>
-                </div>
-            </div>
+@php
+    $terms = config('institution.terms');
+@endphp
 
-            <button type="button" class="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-md text-xs font-semibold shadow-xs flex items-center gap-2 cursor-pointer transition-colors self-start lg:self-auto">
-                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
-                </svg>
-                <span>Catat Pelanggaran</span>
-            </button>
-        </div>
+<x-app-shell
+    :title="$terms['discipline_menu']"
+    :breadcrumb="[
+        ['label' => 'Beranda', 'href' => route('admin.dashboard')],
+        ['label' => $terms['discipline_menu']],
+    ]"
+>
+    <div class="space-y-6">
+        <x-page-header
+            variant="list"
+            :title="$terms['discipline_menu']"
+            description="Pencatatan pelanggaran tata tertib dan tindak lanjut pembinaan oleh guru BK serta kesiswaan."
+            :primaryAction="['label' => 'Catat Pelanggaran', 'onClick' => '']"
+            :secondaryActions="[
+                ['label' => $terms['permit_menu'], 'href' => route('kesiswaan.perizinan')],
+            ]"
+        />
 
         <!-- 4 KPI Metrics Grid with w-[3px] left border -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -135,4 +126,4 @@
             </template>
         </x-datatable>
     </div>
-</x-layouts.app>
+</x-app-shell>

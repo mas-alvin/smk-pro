@@ -1,7 +1,21 @@
-<x-layouts.app :title="'Kelas & Rombongan Belajar - SMK Akademik'">
-    <div class="space-y-5">
-        <!-- Sub-Header & KPIs -->
-        <x-akademik.header activeTab="rombel" :stats="$stats" :activeYear="$activeYear" :campuses="$campuses" />
+<x-app-shell
+    title="Kelas & Rombel"
+    :breadcrumb="[
+        ['label' => 'Beranda', 'href' => route('admin.dashboard')],
+        ['label' => 'Kelas & Rombel'],
+    ]"
+>
+    <div class="space-y-6">
+        <x-page-header
+            variant="list"
+            title="Kelas & Rombel"
+            description="Daftar rombongan belajar aktif, penunjukan wali kelas, dan kapasitas siswa."
+            :primaryAction="['label' => 'Tambah Rombel', 'onClick' => '']"
+            :secondaryActions="[
+                ['label' => 'Jadwal Pelajaran', 'href' => route('akademik.jadwal')],
+                ['label' => 'Mata Pelajaran', 'href' => route('akademik.mapel')],
+            ]"
+        />
 
         <!-- Rombel Interactive DataTable Component -->
         <x-datatable title="Daftar Rombongan Belajar (Rombel)"
@@ -77,4 +91,4 @@
             </template>
         </x-datatable>
     </div>
-</x-layouts.app>
+</x-app-shell>

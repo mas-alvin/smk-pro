@@ -1,10 +1,28 @@
-<x-layouts.app :title="'Manajemen Kartu Pintar RFID - Manajemen Civitas'">
+@php
+    $terms = config('institution.terms');
+@endphp
+
+<x-app-shell
+    title="Kartu RFID"
+    :breadcrumb="[
+        ['label' => 'Beranda', 'href' => route('admin.dashboard')],
+        ['label' => 'Kartu RFID'],
+    ]"
+>
     <div x-data="{
         showAssignModal: false,
         readerActive: false
-    }" class="space-y-5">
-        <!-- Sub-Header & KPIs -->
-        <x-civitas.header activeTab="rfid" :stats="$stats" />
+    }" class="space-y-6">
+        <x-page-header
+            variant="list"
+            title="Kartu RFID"
+            description="Registrasi UID kartu pintar, status aktif, dan pemantauan terminal gerbang."
+            :primaryAction="['label' => 'Tautkan Kartu Baru', 'onClick' => 'showAssignModal = true']"
+            :secondaryActions="[
+                ['label' => $terms['student_directory'], 'href' => route('civitas.siswa.index')],
+                ['label' => 'Mutasi & Alumni', 'href' => route('civitas.siswa.mutasi')],
+            ]"
+        />
 
         <!-- RFID Hardware Alert / Information Box -->
         <div class="bg-gradient-to-r from-blue-50/80 to-slate-50/80 border border-blue-200/90 rounded-lg p-4 flex items-start gap-3.5 shadow-2xs">
@@ -175,4 +193,4 @@
             </div>
         </div>
     </div>
-</x-layouts.app>
+</x-app-shell>

@@ -31,13 +31,13 @@ class CivitasController extends Controller
     }
 
     /**
-     * Display Daftar Siswa Aktif.
+     * Shared student directory dataset.
+     *
+     * @return array<int, array<string, mixed>>
      */
-    public function siswa(): View
+    protected function getStudentsData(): array
     {
-        $stats = $this->getCivitasStats();
-
-        $students = [
+        return [
             [
                 'id' => 'sis-001',
                 'nis' => '2024001',
@@ -144,8 +144,28 @@ class CivitasController extends Controller
                 'photo' => null,
             ],
         ];
+    }
+
+    /**
+     * Display Direktori Siswa Aktif.
+     */
+    public function siswa(): View
+    {
+        $stats = $this->getCivitasStats();
+        $students = $this->getStudentsData();
 
         return view('civitas.siswa.index', compact('stats', 'students'));
+    }
+
+    /**
+     * Display Detail Siswa.
+     */
+    public function siswaShow(string $id): View
+    {
+        $students = $this->getStudentsData();
+        $student = collect($students)->firstWhere('id', $id) ?? $students[0];
+
+        return view('civitas.siswa.show', compact('student'));
     }
 
     /**

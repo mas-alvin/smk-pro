@@ -1,37 +1,27 @@
-<x-layouts.app :title="'E-Perizinan & Tugas Keluar - Kesiswaan'">
+@php
+    $terms = config('institution.terms');
+@endphp
+
+<x-app-shell
+    :title="$terms['permit_menu']"
+    :breadcrumb="[
+        ['label' => 'Beranda', 'href' => route('admin.dashboard')],
+        ['label' => $terms['permit_menu']],
+    ]"
+>
     <div x-data="{
         showModal: false,
         activeTab: 'perizinan'
-    }" class="space-y-5">
-        <!-- Sub-Header & KPIs -->
-        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-            <div class="flex items-start gap-3">
-                <div class="w-10 h-10 rounded-lg bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center shrink-0 shadow-xs border border-emerald-400/30">
-                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-                    </svg>
-                </div>
-                <div>
-                    <div class="flex items-center gap-2 flex-wrap">
-                        <h2 class="text-xl md:text-2xl font-bold text-slate-900 tracking-tight">Manajemen E-Perizinan & Tugas Luar</h2>
-                        <span class="text-[10px] font-mono px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-300 rounded-md font-semibold">
-                            Gate Attendance Automation
-                        </span>
-                    </div>
-                    <p class="text-xs text-slate-500 mt-0.5">
-                        Persetujuan dispensasi, izin sakit, dan tugas luar yang otomatis mengecualikan status alpa pada mesin absensi RFID gerbang.
-                    </p>
-                </div>
-            </div>
-
-            <!-- Quick Action: Buat Izin Baru -->
-            <button @click="showModal = true" type="button" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-semibold shadow-xs flex items-center gap-2 cursor-pointer transition-colors self-start lg:self-auto">
-                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
-                </svg>
-                <span>Ajukan Izin / Tugas Luar</span>
-            </button>
-        </div>
+    }" class="space-y-6">
+        <x-page-header
+            variant="list"
+            :title="$terms['permit_menu']"
+            description="Persetujuan dispensasi, izin sakit, dan tugas luar {{ strtolower($terms['student']) }} yang terhubung dengan gerbang RFID."
+            :primaryAction="['label' => 'Ajukan Izin', 'onClick' => 'showModal = true']"
+            :secondaryActions="[
+                ['label' => 'Monitoring Presensi', 'href' => route('presensi.index')],
+            ]"
+        />
 
         <!-- 4 KPI Metrics Grid with w-[3px] left border -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -192,4 +182,4 @@
             </div>
         </div>
     </div>
-</x-layouts.app>
+</x-app-shell>

@@ -14,12 +14,28 @@ class CivitasTest extends TestCase
         $response = $this->get('/civitas/siswa');
 
         $response->assertStatus(200);
-        $response->assertSee('Daftar Induk Santri', false);
+        $response->assertSee('Direktori Siswa');
+        $response->assertSee('Daftar Induk Siswa');
         $response->assertSee('TOTAL SISWA AKTIF');
         $response->assertSee('542');
         $response->assertSee('Randi Pangalila Putra');
         $response->assertSee('Salsa Bila Ramadhani');
         $response->assertSee('Tambah Siswa');
+        $response->assertDontSee('Mukim (Pondok)');
+    }
+
+    /**
+     * Test that Detail Siswa view renders with back button and 4-level breadcrumb.
+     */
+    public function test_siswa_detail_renders_successfully(): void
+    {
+        $response = $this->get('/civitas/siswa/sis-001');
+
+        $response->assertStatus(200);
+        $response->assertSee('Randi Pangalila Putra');
+        $response->assertSee('Kembali ke daftar');
+        $response->assertSee('Direktori Siswa');
+        $response->assertSee('Manajemen Siswa');
     }
 
     /**
@@ -30,8 +46,8 @@ class CivitasTest extends TestCase
         $response = $this->get('/civitas/siswa/rfid');
 
         $response->assertStatus(200);
+        $response->assertSee('Kartu RFID');
         $response->assertSee('Daftar Kartu RFID Terdaftar');
-        $response->assertSee('KARTU PINTAR RFID');
         $response->assertSee('E2:80:68:5A');
         $response->assertSee('Gate Utama Putra');
         $response->assertSee('Tautkan Kartu Baru');

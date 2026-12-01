@@ -1,7 +1,21 @@
-<x-layouts.app :title="'Kurikulum & Mata Pelajaran - SMK Akademik'">
-    <div class="space-y-5">
-        <!-- Sub-Header & KPIs -->
-        <x-akademik.header activeTab="mapel" :stats="$stats" :activeYear="$activeYear" :campuses="$campuses" />
+<x-app-shell
+    title="Mata Pelajaran"
+    :breadcrumb="[
+        ['label' => 'Beranda', 'href' => route('admin.dashboard')],
+        ['label' => 'Mata Pelajaran'],
+    ]"
+>
+    <div class="space-y-6">
+        <x-page-header
+            variant="list"
+            title="Mata Pelajaran"
+            description="Struktur kurikulum, muatan kejuruan produktif, beban jam pelajaran, dan koordinator guru."
+            :primaryAction="['label' => 'Tambah Mapel', 'onClick' => '']"
+            :secondaryActions="[
+                ['label' => 'Jadwal Pelajaran', 'href' => route('akademik.jadwal')],
+                ['label' => 'Kelas & Rombel', 'href' => route('akademik.rombel')],
+            ]"
+        />
 
         <!-- Mapel Interactive DataTable Component -->
         <x-datatable title="Mata Pelajaran & Guru Pengampu"
@@ -68,4 +82,4 @@
             </template>
         </x-datatable>
     </div>
-</x-layouts.app>
+</x-app-shell>

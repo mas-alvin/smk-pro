@@ -15,9 +15,9 @@ class AkademikTest extends TestCase
 
         $response->assertStatus(200);
 
-        // Header & Title
-        $response->assertSee('SMK Akademik');
-        $response->assertSee('Module: Academic 2.0');
+        // Header & Title (consistent naming, zero technical badges)
+        $response->assertSee('Jadwal Pelajaran');
+        $response->assertDontSee('Module: Academic 2.0');
 
         // Metrics
         $response->assertSee('TOTAL KELAS');

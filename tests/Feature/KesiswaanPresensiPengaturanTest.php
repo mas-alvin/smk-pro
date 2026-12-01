@@ -13,18 +13,19 @@ class KesiswaanPresensiPengaturanTest extends TestCase
     {
         $response = $this->get('/kesiswaan/perizinan');
         $response->assertStatus(200);
-        $response->assertSee('Manajemen E-Perizinan');
+        $response->assertSee('E-Perizinan');
         $response->assertSee('Randi Pangalila Putra');
+        $response->assertDontSee('Gate Attendance Automation');
 
         $response = $this->get('/kesiswaan/takzir');
         $response->assertStatus(200);
+        $response->assertSee('Pelanggaran');
         $response->assertSee('Disiplin');
-        $response->assertSee('Takzir');
         $response->assertSee('Ahmad Raziqin');
 
         $response = $this->get('/kesiswaan/asrama');
         $response->assertStatus(200);
-        $response->assertSee('Manajemen Asrama');
+        $response->assertSee('Asrama');
         $response->assertSee('Kamar 01 - Abu Bakar Ash-Shiddiq');
     }
 
@@ -35,12 +36,12 @@ class KesiswaanPresensiPengaturanTest extends TestCase
     {
         $response = $this->get('/presensi');
         $response->assertStatus(200);
-        $response->assertSee('Presensi Terpusat');
+        $response->assertSee('Monitoring Presensi');
         $response->assertSee('Gate Utama Putra #01');
 
         $response = $this->get('/presensi/gate');
         $response->assertStatus(200);
-        $response->assertSee('Terminal Gate Satpam');
+        $response->assertSee('Terminal Gerbang');
         $response->assertSee('GATE-PTRA-01');
     }
 
@@ -51,18 +52,21 @@ class KesiswaanPresensiPengaturanTest extends TestCase
     {
         $response = $this->get('/pengaturan/lembaga');
         $response->assertStatus(200);
+        $response->assertSee('Lembaga');
         $response->assertSee('Kampus Putra');
         $response->assertSee('SMK Al-Mujtama');
 
         $response = $this->get('/pengaturan/satelit');
         $response->assertStatus(200);
+        $response->assertSee('Aplikasi Satelit');
         $response->assertSee('smk_attendance');
         $response->assertSee('OAuth 2.0');
 
         $response = $this->get('/pengaturan/setting');
         $response->assertStatus(200);
-        $response->assertSee('Konfigurasi Sistem');
+        $response->assertSee('Pengaturan Sistem');
         $response->assertSee('Jam Buka Gerbang Pagi');
+        $response->assertDontSee('Core Preferences');
 
         // Alias /setting
         $response = $this->get('/setting');

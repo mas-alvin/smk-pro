@@ -28,6 +28,7 @@ Route::prefix('civitas')->name('civitas.')->group(function () {
     Route::get('/siswa', [CivitasController::class, 'siswa'])->name('siswa.index');
     Route::get('/siswa/rfid', [CivitasController::class, 'siswaRfid'])->name('siswa.rfid');
     Route::get('/siswa/mutasi', [CivitasController::class, 'siswaMutasi'])->name('siswa.mutasi');
+    Route::get('/siswa/{id}', [CivitasController::class, 'siswaShow'])->name('siswa.show');
 
     // 2. Guru & Asatidz
     Route::get('/guru', [CivitasController::class, 'guru'])->name('guru.index');

@@ -1,33 +1,20 @@
-<x-layouts.app :title="'Aplikasi Satelit (OAuth) - Pengaturan Master'">
-    <div class="space-y-5">
-        <!-- Sub-Header & KPIs -->
-        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-            <div class="flex items-start gap-3">
-                <div class="w-10 h-10 rounded-lg bg-gradient-to-tr from-cyan-600 to-blue-500 text-white flex items-center justify-center shrink-0 shadow-xs border border-cyan-400/30">
-                    <svg class="w-5 h-5 text-cyan-50" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 00-9.78 2.096A4.001 4.001 0 003 15z" />
-                    </svg>
-                </div>
-                <div>
-                    <div class="flex items-center gap-2 flex-wrap">
-                        <h2 class="text-xl md:text-2xl font-bold text-slate-900 tracking-tight">Aplikasi Satelit & Otorisasi OAuth 2.0</h2>
-                        <span class="text-[10px] font-mono px-2 py-0.5 bg-cyan-50 text-cyan-700 border border-cyan-300 rounded-md font-semibold">
-                            Single Sign-On (SSO) Central
-                        </span>
-                    </div>
-                    <p class="text-xs text-slate-500 mt-0.5">
-                        Pemberian token akses aman, callback redirect URI, dan sinkronisasi identitas antar aplikasi satelit dalam jaringan.
-                    </p>
-                </div>
-            </div>
-
-            <button type="button" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md text-xs font-semibold shadow-xs flex items-center gap-2 cursor-pointer transition-colors self-start lg:self-auto">
-                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
-                </svg>
-                <span>Daftarkan Client OAuth</span>
-            </button>
-        </div>
+<x-app-shell
+    title="Aplikasi Satelit"
+    :breadcrumb="[
+        ['label' => 'Beranda', 'href' => route('admin.dashboard')],
+        ['label' => 'Aplikasi Satelit'],
+    ]"
+>
+    <div class="space-y-6">
+        <x-page-header
+            variant="list"
+            title="Aplikasi Satelit"
+            description="Pengelolaan client OAuth 2.0, callback URL, dan sinkronisasi identitas antar aplikasi satelit."
+            :primaryAction="['label' => 'Daftarkan Aplikasi', 'onClick' => '']"
+            :secondaryActions="[
+                ['label' => 'Lembaga & Unit', 'href' => route('pengaturan.lembaga')],
+            ]"
+        />
 
         <!-- OAuth Applications Grid -->
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -61,4 +48,4 @@
             @endforeach
         </div>
     </div>
-</x-layouts.app>
+</x-app-shell>

@@ -1,7 +1,25 @@
-<x-layouts.app :title="'Mutasi Siswa & Tracer Alumni - Manajemen Civitas'">
-    <div class="space-y-5">
-        <!-- Sub-Header & KPIs -->
-        <x-civitas.header activeTab="mutasi" :stats="$stats" />
+@php
+    $terms = config('institution.terms');
+@endphp
+
+<x-app-shell
+    title="Mutasi & Alumni"
+    :breadcrumb="[
+        ['label' => 'Beranda', 'href' => route('admin.dashboard')],
+        ['label' => 'Mutasi & Alumni'],
+    ]"
+>
+    <div class="space-y-6">
+        <x-page-header
+            variant="list"
+            title="Mutasi & Alumni"
+            description="Catatan perpindahan {{ strtolower($terms['student']) }}, kelulusan, dan penelusuran tracer study alumni."
+            :primaryAction="['label' => 'Catat Mutasi', 'onClick' => '']"
+            :secondaryActions="[
+                ['label' => $terms['student_directory'], 'href' => route('civitas.siswa.index')],
+                ['label' => 'Kartu RFID', 'href' => route('civitas.siswa.rfid')],
+            ]"
+        />
 
         <!-- Alumni Tracer Highlight Banner -->
         <div class="bg-white rounded-lg border border-slate-200/90 p-5 shadow-2xs">
@@ -51,60 +69,59 @@
             </div>
         </div>
 
-        <!-- Mutasi Siswa Table Container -->
-        <div class="bg-white rounded-lg border border-slate-200/90 shadow-2xs overflow-hidden">
-            <div class="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
-                <div>
-                    <h3 class="font-bold text-slate-800 text-sm md:text-base">Riwayat Mutasi Siswa (Masuk & Keluar)</h3>
-                    <p class="text-xs text-slate-500 mt-0.5">Pencatatan surat pindah sekolah resmi, berkas Dapodik, dan validasi tanggungan.</p>
-                </div>
-                <button type="button" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-semibold shadow-xs flex items-center gap-1.5 cursor-pointer">
-                    <span>+ Pengajuan Mutasi</span>
-                </button>
-            </div>
+        <!-- Mutasi Siswa Interactive DataTable -->
+        <x-datatable title="Riwayat Mutasi Siswa (Masuk & Keluar)"
+                     subtitle="Pencatatan surat pindah sekolah resmi, berkas Dapodik, dan validasi tanggungan."
+                     searchPlaceholder="Cari nama, jenis mutasi, lembaga..."
+                     :items="$mutations"
+                     :perPage="5"
+                     defaultSort="name"
+                     exportFilename="riwayat-mutasi-siswa.csv">
+            <x-slot:filters>
+                <select x-model="filters.type"
+                        class="bg-slate-50 border border-slate-200 rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:outline-hidden focus:ring-2 focus:ring-emerald-500 cursor-pointer">
+                    <option value="all">Semua Jenis</option>
+                    <option value="Mutasi Masuk">Mutasi Masuk</option>
+                    <option value="Mutasi Keluar">Mutasi Keluar</option>
+                </select>
+            </x-slot:filters>
 
-            <div class="overflow-x-auto">
-                <table class="w-full text-left text-xs text-slate-600">
-                    <thead class="bg-slate-50/80 border-b border-slate-100 text-slate-400 uppercase font-semibold text-[10px] tracking-wider">
-                        <tr>
-                            <th class="px-5 py-3">Nama Siswa</th>
-                            <th class="px-5 py-3">Jenis Mutasi</th>
-                            <th class="px-5 py-3">Tanggal Pengesahan</th>
-                            <th class="px-5 py-3">Asal / Tujuan Lembaga</th>
-                            <th class="px-5 py-3">Kelas & Penempatan</th>
-                            <th class="px-5 py-3">Status Verifikasi</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-100">
-                        @foreach($mutations as $m)
-                            <tr class="hover:bg-slate-50/70 transition-colors">
-                                <td class="px-5 py-3.5 font-semibold text-slate-900">
-                                    {{ $m['name'] }}
-                                </td>
-                                <td class="px-5 py-3.5">
-                                    <span class="px-2 py-0.5 rounded text-[10px] font-semibold {{ $m['type'] === 'Mutasi Masuk' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200' }}">
-                                        {{ $m['type'] }}
-                                    </span>
-                                </td>
-                                <td class="px-5 py-3.5 text-slate-600 font-medium">
-                                    {{ $m['date'] }}
-                                </td>
-                                <td class="px-5 py-3.5 text-slate-700">
-                                    {{ $m['from_to'] }}
-                                </td>
-                                <td class="px-5 py-3.5 font-medium text-slate-800">
-                                    {{ $m['target_class'] }}
-                                </td>
-                                <td class="px-5 py-3.5">
-                                    <span class="px-2 py-0.5 rounded text-[10px] font-semibold {{ str_contains($m['status'], 'Terverifikasi') || str_contains($m['status'], 'Selesai') ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700' }}">
-                                        {{ $m['status'] }}
-                                    </span>
-                                </td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
-        </div>
+            <x-slot:head>
+                <tr>
+                    <th @click="sortBy('name')" class="px-5 py-3 cursor-pointer hover:bg-slate-100/70 transition-colors">
+                        <div class="flex items-center gap-1.5">
+                            <span>Nama Siswa</span>
+                            <span class="text-slate-400" x-show="sortColumn === 'name'" x-text="sortDirection === 'asc' ? '↑' : '↓'"></span>
+                        </div>
+                    </th>
+                    <th class="px-5 py-3">Jenis Mutasi</th>
+                    <th class="px-5 py-3">Tanggal Pengesahan</th>
+                    <th class="px-5 py-3">Asal / Tujuan Lembaga</th>
+                    <th class="px-5 py-3">Kelas &amp; Penempatan</th>
+                    <th class="px-5 py-3">Status Verifikasi</th>
+                </tr>
+            </x-slot:head>
+
+            <template x-for="m in paginatedItems" :key="m.name + '-' + m.date">
+                <tr class="hover:bg-slate-50/70 transition-colors">
+                    <td class="px-5 py-3.5 font-semibold text-slate-900" x-text="m.name"></td>
+                    <td class="px-5 py-3.5">
+                        <span class="px-2 py-0.5 rounded text-[10px] font-semibold"
+                              :class="m.type === 'Mutasi Masuk' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'"
+                              x-text="m.type">
+                        </span>
+                    </td>
+                    <td class="px-5 py-3.5 text-slate-600 font-medium" x-text="m.date"></td>
+                    <td class="px-5 py-3.5 text-slate-700" x-text="m.from_to"></td>
+                    <td class="px-5 py-3.5 font-medium text-slate-800" x-text="m.target_class"></td>
+                    <td class="px-5 py-3.5">
+                        <span class="px-2 py-0.5 rounded text-[10px] font-semibold"
+                              :class="(m.status.includes('Terverifikasi') || m.status.includes('Selesai')) ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'"
+                              x-text="m.status">
+                        </span>
+                    </td>
+                </tr>
+            </template>
+        </x-datatable>
     </div>
-</x-layouts.app>
+</x-app-shell>

@@ -152,7 +152,7 @@
             </div>
 
             <!-- Page Number Buttons -->
-            <div class="flex items-center gap-1 self-end sm:self-auto" x-show="totalPages > 1">
+            <div class="flex items-center gap-1 self-end sm:self-auto" x-show="totalItems > 0">
                 <!-- Prev Button -->
                 <button type="button"
                         @click="prevPage()"

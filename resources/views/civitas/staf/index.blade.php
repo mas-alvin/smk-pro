@@ -1,7 +1,20 @@
-<x-layouts.app :title="'Pengurus & Staf Operasional - Manajemen Civitas'">
-    <div x-data class="space-y-5">
-        <!-- Sub-Header & KPIs -->
-        <x-civitas.header activeTab="staf" :stats="$stats" />
+<x-app-shell
+    title="Direktori Staf"
+    :breadcrumb="[
+        ['label' => 'Beranda', 'href' => route('admin.dashboard')],
+        ['label' => 'Direktori Staf'],
+    ]"
+>
+    <div x-data class="space-y-6">
+        <x-page-header
+            variant="list"
+            title="Direktori Staf"
+            description="Daftar tenaga kependidikan, tata usaha, tim TI, keamanan gerbang, dan pengelola fasilitas."
+            :primaryAction="['label' => 'Tambah Staf', 'onClick' => '']"
+            :secondaryActions="[
+                ['label' => 'Direktori Guru', 'href' => route('civitas.guru.index')],
+            ]"
+        />
 
         <!-- Staf Interactive DataTable Component -->
         <x-datatable title="Daftar Tenaga Kependidikan, Tim IT & Pengurus Asrama"
@@ -91,4 +104,4 @@
             </template>
         </x-datatable>
     </div>
-</x-layouts.app>
+</x-app-shell>

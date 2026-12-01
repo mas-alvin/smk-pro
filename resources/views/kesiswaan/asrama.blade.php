@@ -1,33 +1,24 @@
-<x-layouts.app :title="'Manajemen Asrama & Kamar - Kesiswaan'">
-    <div class="space-y-5">
-        <!-- Sub-Header & KPIs -->
-        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-            <div class="flex items-start gap-3">
-                <div class="w-10 h-10 rounded-lg bg-gradient-to-tr from-purple-600 to-indigo-500 text-white flex items-center justify-center shrink-0 shadow-xs border border-purple-400/30">
-                    <svg class="w-5 h-5 text-purple-50" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-                    </svg>
-                </div>
-                <div>
-                    <div class="flex items-center gap-2 flex-wrap">
-                        <h2 class="text-xl md:text-2xl font-bold text-slate-900 tracking-tight">Manajemen Asrama & Alokasi Kamar</h2>
-                        <span class="text-[10px] font-mono px-2 py-0.5 bg-purple-50 text-purple-700 border border-purple-300 rounded-md font-semibold">
-                            Santri Mukim Terintegrasi
-                        </span>
-                    </div>
-                    <p class="text-xs text-slate-500 mt-0.5">
-                        Pemetaan gedung asrama pondok putra & putri, pemantauan kapasitas kamar, dan penunjukan musyrif/lurah asrama.
-                    </p>
-                </div>
-            </div>
+@php
+    $terms = config('institution.terms');
+@endphp
 
-            <button type="button" class="px-3.5 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-md text-xs font-semibold shadow-xs flex items-center gap-2 cursor-pointer transition-colors self-start lg:self-auto">
-                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
-                </svg>
-                <span>Tambah Kamar</span>
-            </button>
-        </div>
+<x-app-shell
+    :title="$terms['dorm_section']"
+    :breadcrumb="[
+        ['label' => 'Beranda', 'href' => route('admin.dashboard')],
+        ['label' => $terms['dorm_section']],
+    ]"
+>
+    <div class="space-y-6">
+        <x-page-header
+            variant="list"
+            :title="$terms['dorm_section']"
+            description="Pemetaan gedung asrama putra dan putri, kapasitas kamar, serta penanggung jawab pembinaan."
+            :primaryAction="['label' => 'Tambah Kamar', 'onClick' => '']"
+            :secondaryActions="[
+                ['label' => $terms['student_directory'], 'href' => route('civitas.siswa.index')],
+            ]"
+        />
 
         <!-- 4 KPI Metrics Grid with w-[3px] left border -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -128,4 +119,4 @@
             </template>
         </x-datatable>
     </div>
-</x-layouts.app>
+</x-app-shell>

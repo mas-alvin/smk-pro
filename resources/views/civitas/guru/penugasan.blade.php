@@ -1,7 +1,21 @@
-<x-layouts.app :title="'Matriks Penugasan Kampus Guru - Manajemen Civitas'">
-    <div class="space-y-5">
-        <!-- Sub-Header & KPIs -->
-        <x-civitas.header activeTab="penugasan" :stats="$stats" />
+<x-app-shell
+    title="Penugasan Kampus"
+    :breadcrumb="[
+        ['label' => 'Beranda', 'href' => route('admin.dashboard')],
+        ['label' => 'Penugasan Kampus'],
+    ]"
+>
+    <div class="space-y-6">
+        <x-page-header
+            variant="list"
+            title="Penugasan Kampus"
+            description="Pemetaan jadwal tugas mengajar guru pada Kampus Putra dan Kampus Putri."
+            :primaryAction="['label' => 'Tambah Penugasan', 'onClick' => '']"
+            :secondaryActions="[
+                ['label' => 'Direktori Guru', 'href' => route('civitas.guru.index')],
+                ['label' => 'Wali Kelas & BK', 'href' => route('civitas.guru.wali-bk')],
+            ]"
+        />
 
         <!-- Blueprint Rule Notice -->
         <div class="bg-gradient-to-r from-purple-50/80 to-blue-50/80 border border-purple-200/90 rounded-lg p-4 flex items-start gap-3.5 shadow-2xs">
@@ -80,4 +94,4 @@
             @endforeach
         </div>
     </div>
-</x-layouts.app>
+</x-app-shell>

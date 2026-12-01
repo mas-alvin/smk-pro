@@ -14,9 +14,9 @@ class DashboardTest extends TestCase
         $response = $this->get('/');
 
         $response->assertStatus(200);
-        $response->assertSee('Dashboard Pesantren');
+        $response->assertSee('Dashboard');
         $response->assertSee('E-Al-Mujtama', false);
-        $response->assertSee('TOTAL SANTRI AKTIF');
+        $response->assertSee('TOTAL SISWA AKTIF');
     }
 
     /**
@@ -29,20 +29,20 @@ class DashboardTest extends TestCase
         $response->assertStatus(200);
 
         // Header & Branding
-        $response->assertSee('Dashboard Pesantren');
-        $response->assertSee('Pusat monitoring ekosistem santri');
-        $response->assertSee('T.A: Semua Tahun Ajaran');
-        $response->assertSee('Kelola Santri');
-        $response->assertSee('Verifikasi PSB');
+        $response->assertSee('Dashboard');
+        $response->assertSee('Ringkasan data siswa');
+        $response->assertDontSee('T.A. 2026/2027');
+        $response->assertSee('Kelola Siswa');
+        $response->assertSee('Monitoring Presensi');
 
         // Metric Cards
-        $response->assertSee('TOTAL SANTRI AKTIF');
+        $response->assertSee('TOTAL SISWA AKTIF');
         $response->assertSee('108');
-        $response->assertSee('PENDAFTAR PSB');
-        $response->assertSee('4');
+        $response->assertSee('KEHADIRAN HARI INI');
+        $response->assertSee('96.8%');
         $response->assertSee('KAMAR ASRAMA');
         $response->assertSee('10');
-        $response->assertSee('E-PERIZINAN KELUAR');
+        $response->assertSee('E-PERIZINAN');
         $response->assertSee('2');
 
         // Charts

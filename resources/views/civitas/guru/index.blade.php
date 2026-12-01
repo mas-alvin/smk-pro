@@ -1,9 +1,23 @@
-<x-layouts.app :title="'Data Induk Pendidik & Guru - Manajemen Civitas'">
+<x-app-shell
+    title="Direktori Guru"
+    :breadcrumb="[
+        ['label' => 'Beranda', 'href' => route('admin.dashboard')],
+        ['label' => 'Direktori Guru'],
+    ]"
+>
     <div x-data="{
         showAddTeacherModal: false
-    }" class="space-y-5">
-        <!-- Sub-Header & KPIs -->
-        <x-civitas.header activeTab="guru" :stats="$stats" />
+    }" class="space-y-6">
+        <x-page-header
+            variant="list"
+            title="Direktori Guru"
+            description="Data induk pendidik kejuruan, pengajar umum, serta otorisasi akun SSO."
+            :primaryAction="['label' => 'Tambah Guru', 'onClick' => 'showAddTeacherModal = true']"
+            :secondaryActions="[
+                ['label' => 'Penugasan Kampus', 'href' => route('civitas.guru.penugasan')],
+                ['label' => 'Wali Kelas & BK', 'href' => route('civitas.guru.wali-bk')],
+            ]"
+        />
 
         <!-- Teachers Interactive DataTable Component -->
         <x-datatable title="Daftar Pendidik, Guru Produktif & Asatidz"
@@ -23,16 +37,6 @@
                     <option value="Lintas Kampus">Lintas Kampus</option>
                 </select>
             </x-slot:filters>
-
-            <!-- Actions Slot -->
-            <x-slot:actions>
-                <button @click="showAddTeacherModal = true" type="button" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-semibold shadow-xs flex items-center gap-1.5 cursor-pointer transition-colors">
-                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
-                    </svg>
-                    <span>Tambah Pendidik</span>
-                </button>
-            </x-slot:actions>
 
             <!-- Table Header Columns -->
             <x-slot:head>
@@ -180,4 +184,4 @@
             </div>
         </div>
     </div>
-</x-layouts.app>
+</x-app-shell>

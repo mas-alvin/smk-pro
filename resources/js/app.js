@@ -239,22 +239,22 @@ export function donutInteractiveChart() {
     };
 }
 
-// Global dashboard state
+// Global dashboard shell state
 export function dashboard() {
+    const isTabletViewport = () => window.innerWidth >= 1024 && window.innerWidth < 1280;
+    const savedState = localStorage.getItem('sidebar_collapsed');
+    const initialCollapsed = savedState !== null ? savedState === 'true' : isTabletViewport();
+
     return {
         mobileSidebarOpen: false,
-        sidebarCollapsed: localStorage.getItem('sidebar_collapsed') === 'true',
+        sidebarCollapsed: initialCollapsed,
         searchQuery: '',
         searchOpen: false,
 
         toggleSidebar() {
             this.sidebarCollapsed = !this.sidebarCollapsed;
             localStorage.setItem('sidebar_collapsed', this.sidebarCollapsed ? 'true' : 'false');
-            if (this.sidebarCollapsed) {
-                document.documentElement.classList.add('sidebar-is-collapsed');
-            } else {
-                document.documentElement.classList.remove('sidebar-is-collapsed');
-            }
+            document.documentElement.classList.toggle('sidebar-is-collapsed', this.sidebarCollapsed);
         },
 
         toggleMobileSidebar() {
@@ -262,12 +262,16 @@ export function dashboard() {
         },
 
         init() {
+            document.documentElement.classList.toggle('sidebar-is-collapsed', this.sidebarCollapsed);
+
             this.$watch('sidebarCollapsed', (val) => {
                 localStorage.setItem('sidebar_collapsed', val ? 'true' : 'false');
-                if (val) {
-                    document.documentElement.classList.add('sidebar-is-collapsed');
-                } else {
-                    document.documentElement.classList.remove('sidebar-is-collapsed');
+                document.documentElement.classList.toggle('sidebar-is-collapsed', val);
+            });
+
+            window.addEventListener('resize', () => {
+                if (localStorage.getItem('sidebar_collapsed') === null) {
+                    this.sidebarCollapsed = isTabletViewport();
                 }
             });
 
