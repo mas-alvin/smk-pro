@@ -10,6 +10,7 @@ export default function PageHeader({
     icon: Icon = null,
     backHref = null,
     backTooltip = 'Kembali ke daftar',
+    actions = null,
 }) {
     return (
         <div className="space-y-4">
@@ -48,6 +49,12 @@ export default function PageHeader({
                         ) : null}
                     </div>
                 </div>
+
+                {actions ? (
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {actions}
+                    </div>
+                ) : null}
             </div>
         </div>
     );

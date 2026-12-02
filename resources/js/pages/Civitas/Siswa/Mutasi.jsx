@@ -217,11 +217,6 @@ export default function CivitasSiswaMutasi() {
                 variant="list"
                 title="Mutasi & Alumni"
                 description="Pencatatan mutasi masuk, mutasi keluar, perpindahan rombel unit SMK Putra/Putri, serta rekap kelulusan alumni."
-                actions={(
-                    <Button variant="primary" size="sm" leftIcon={Plus} onClick={openCreateModal}>
-                        Catat Mutasi Siswa
-                    </Button>
-                )}
             />
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -237,6 +232,11 @@ export default function CivitasSiswaMutasi() {
                 data={mutations}
                 columns={columns}
                 exportFilename="mutasi-siswa.csv"
+                actions={(
+                    <Button variant="primary" size="sm" leftIcon={Plus} onClick={openCreateModal}>
+                        Catat Mutasi Siswa
+                    </Button>
+                )}
             />
 
             {alumniHighlights.map((al) => (

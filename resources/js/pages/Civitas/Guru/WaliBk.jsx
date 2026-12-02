@@ -195,11 +195,6 @@ export default function CivitasGuruWaliBk() {
                 variant="list"
                 title="Plotting Wali Kelas & Konselor BK"
                 description="Penetapan dan pemetaan wali kelas serta guru BK per rombel pada Unit SMK Putra dan SMK Putri beserta scope akses kelas."
-                actions={(
-                    <Button variant="primary" size="sm" leftIcon={Plus} onClick={openCreateModal}>
-                        Plotting Wali Kelas
-                    </Button>
-                )}
             />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -214,6 +209,11 @@ export default function CivitasGuruWaliBk() {
                 data={waliClasses}
                 columns={columns}
                 exportFilename="plotting-wali-kelas-bk.csv"
+                actions={(
+                    <Button variant="primary" size="sm" leftIcon={Plus} onClick={openCreateModal}>
+                        Plotting Wali Kelas
+                    </Button>
+                )}
             />
 
             <Modal
