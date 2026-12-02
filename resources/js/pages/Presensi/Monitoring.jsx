@@ -1,19 +1,31 @@
 import React, { useMemo, useState } from 'react';
-import { useSelector } from 'react-redux';
-import { CheckCircle2, Clock, FileCheck, ShieldCheck } from 'lucide-react';
+import { useDispatch, useSelector } from 'react-redux';
+import { CheckCircle2, Clock, FileCheck, Plus, ShieldCheck } from 'lucide-react';
 import { toast } from 'react-toastify';
 import AppLayout from '../../layouts/AppLayout';
 import PageHeader from '../../components/common/PageHeader';
 import StatCard from '../../components/common/StatCard';
 import DataTable from '../../components/tables/DataTable';
 import Modal from '../../components/common/Modal';
+import { Button, Combobox, Input, Select } from '../../components/ui';
+import { addManualMonitoringRecord } from '../../store/slices/attendanceSlice';
+import { sanitizeText, useActionLock } from '../../utils/security';
 
 export default function PresensiMonitoring() {
-    const { monitoringStats: stats, monitoringRecords: records, dormResidents } = useSelector((state) => state.attendance);
+    const dispatch = useDispatch();
+    const { monitoringStats: stats, monitoringRecords: records, dormResidents, terminals } = useSelector((state) => state.attendance);
+    const { students = [] } = useSelector((state) => state.civitas || {});
+    const { runLocked } = useActionLock();
+
     const [campusFilter, setCampusFilter] = useState('all');
     const [domicileFilter, setDomicileFilter] = useState('all');
     const [showInputModal, setShowInputModal] = useState(false);
     const [showDormModal, setShowDormModal] = useState(false);
+    const [form, setForm] = useState({
+        name: students[0]?.name || 'Randi Pangalila Putra',
+        status: 'PRESENT',
+        gate: terminals[0]?.name || 'Gate Utama Putra #01',
+    });
 
     const filteredRecords = useMemo(
         () =>
@@ -25,10 +37,47 @@ export default function PresensiMonitoring() {
         [records, campusFilter, domicileFilter],
     );
 
+    const handleSaveManual = (e) => {
+        e.preventDefault();
+        runLocked(() => {
+            const safeName = sanitizeText(form.name, { maxLength: 120 });
+            if (!safeName) {
+                toast.error('Nama siswa atau guru wajib diisi.');
+                return;
+            }
+            const matched = students.find((s) => s.name === safeName);
+            const nowTime = new Date().toTimeString().slice(0, 8);
+            const labelMap = {
+                PRESENT: 'Hadir Manual (Terkonfirmasi)',
+                LATE: 'Terlambat (Koreksi)',
+                OFFICIAL_DUTY: 'Tugas Dinas / Izin Resmi',
+            };
+            dispatch(
+                addManualMonitoringRecord({
+                    id: `ATT-MAN-${Date.now().toString().slice(-4)}`,
+                    name: safeName,
+                    id_number: matched?.nisn || '-',
+                    role: matched ? `Siswa (${matched.rombel})` : 'Civitas Sekolah',
+                    campus: matched?.campus || 'Putra',
+                    residence_type: 'Reguler',
+                    residence_detail: 'Input Manual Piket',
+                    rfid_uid: matched?.rfid_uid || 'MANUAL-POS',
+                    tap_in: form.status === 'OFFICIAL_DUTY' ? '-' : nowTime,
+                    tap_out: '-',
+                    gate: sanitizeText(form.gate, { maxLength: 80 }),
+                    status: form.status,
+                    status_label: labelMap[form.status] || 'Hadir Manual',
+                }),
+            );
+            toast.success(`Presensi manual untuk "${safeName}" berhasil disimpan.`);
+            setShowInputModal(false);
+        });
+    };
+
     const columns = useMemo(
         () => [
             { header: 'Nama & Identitas', accessorKey: 'name', cell: ({ row }) => <div><div className="font-semibold text-slate-900">{row.original.name}</div><div className="text-[11px] text-slate-400">{row.original.id_number} &bull; {row.original.role}</div></div> },
-            { header: 'Domisili / Hunian', accessorKey: 'residence_type', cell: ({ row }) => <div><div className="font-medium text-slate-700">{row.original.residence_type}</div><div className="text-[11px] text-slate-400">{row.original.residence_detail}</div></div> },
+            { header: 'Domisili / Kategori', accessorKey: 'residence_type', cell: ({ row }) => <div><div className="font-medium text-slate-700">{row.original.residence_type}</div><div className="text-[11px] text-slate-400">{row.original.residence_detail}</div></div> },
             { header: 'UID RFID', accessorKey: 'rfid_uid', cell: ({ getValue }) => <span className="font-mono text-slate-700">{getValue()}</span> },
             { header: 'Tap Masuk / Keluar', accessorKey: 'tap_in', cell: ({ row }) => <span className="font-mono">{row.original.tap_in} / {row.original.tap_out}</span> },
             { header: 'Terminal Gate', accessorKey: 'gate' },
@@ -59,35 +108,46 @@ export default function PresensiMonitoring() {
             <DataTable
                 title="Log Event Presensi Gerbang"
                 subtitle="Perekaman UID kartu dan identifikasi terminal gerbang masuk dan keluar."
-                searchPlaceholder="Cari nama, NIS, terminal..."
+                searchPlaceholder="Cari nama, NISN, terminal..."
                 data={filteredRecords}
                 columns={columns}
                 exportFilename="rekap-presensi-harian.csv"
                 filters={(
                     <>
-                        <select value={campusFilter} onChange={(e) => setCampusFilter(e.target.value)} className="bg-slate-50 border border-slate-200 rounded-sm px-2.5 py-1.5 text-xs font-medium cursor-pointer">
-                            <option value="all">Semua Unit SMK</option>
-                            <option value="Putra">Unit SMK Putra</option>
-                            <option value="Putri">Unit SMK Putri</option>
-                        </select>
-                        <select value={domicileFilter} onChange={(e) => setDomicileFilter(e.target.value)} className="bg-slate-50 border border-slate-200 rounded-sm px-2.5 py-1.5 text-xs font-medium cursor-pointer">
-                            <option value="all">Semua Domisili</option>
-                            <option value="Anak Kos">Anak Kos</option>
-                            <option value="Anak Kos">Anak Kos</option>
-                            <option value="Reguler">Reguler</option>
-                            <option value="Guru / Staf">Guru / Staf</option>
-                        </select>
+                        <Select
+                            inlinePrefix="Unit SMK:"
+                            size="sm"
+                            value={campusFilter}
+                            onChange={(e) => setCampusFilter(e.target.value)}
+                            options={[
+                                { value: 'all', label: 'Semua Unit SMK' },
+                                { value: 'Putra', label: 'Unit SMK Putra' },
+                                { value: 'Putri', label: 'Unit SMK Putri' },
+                            ]}
+                        />
+                        <Select
+                            inlinePrefix="Kategori:"
+                            size="sm"
+                            value={domicileFilter}
+                            onChange={(e) => setDomicileFilter(e.target.value)}
+                            options={[
+                                { value: 'all', label: 'Semua Domisili' },
+                                { value: 'Anak Kos', label: 'Anak Kos' },
+                                { value: 'Reguler', label: 'Reguler' },
+                                { value: 'Guru / Staf', label: 'Guru / Staf' },
+                            ]}
+                        />
                     </>
                 )}
                 actions={(
-                    <>
-                        <button type="button" onClick={() => setShowDormModal(true)} className="px-3 py-1.5 border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 rounded-sm text-xs font-semibold cursor-pointer">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Button variant="secondary" size="sm" onClick={() => setShowDormModal(true)}>
                             Monitoring Reguler &amp; Kos
-                        </button>
-                        <button type="button" onClick={() => setShowInputModal(true)} className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-sm text-xs font-semibold cursor-pointer">
-                            + Input / Koreksi Presensi
-                        </button>
-                    </>
+                        </Button>
+                        <Button variant="primary" size="sm" leftIcon={Plus} onClick={() => setShowInputModal(true)}>
+                            Input / Koreksi Presensi
+                        </Button>
+                    </div>
                 )}
                 onResetFilters={() => {
                     setCampusFilter('all');
@@ -96,13 +156,37 @@ export default function PresensiMonitoring() {
             />
 
             <Modal open={showInputModal} onClose={() => setShowInputModal(false)} title="Input / Koreksi Presensi Manual">
-                <div className="space-y-3">
-                    <input type="text" placeholder="Ketik nama siswa atau guru..." className="w-full border border-slate-200 rounded-sm px-3 py-2" />
-                    <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">
-                        <button type="button" onClick={() => setShowInputModal(false)} className="px-3 py-1.5 bg-slate-100 text-slate-700 rounded-sm font-semibold cursor-pointer">Batal</button>
-                        <button type="button" onClick={() => { setShowInputModal(false); toast.success('Koreksi presensi tersimpan.'); }} className="px-3.5 py-1.5 bg-emerald-600 text-white rounded-sm font-semibold cursor-pointer">Simpan Koreksi</button>
+                <form onSubmit={handleSaveManual} className="space-y-3.5">
+                    <Combobox
+                        label="Pilih Siswa"
+                        required
+                        options={students.map((s) => ({ value: s.name, label: s.name, description: `${s.rombel} • Unit SMK ${s.campus}` }))}
+                        value={form.name}
+                        onChange={(val) => setForm((p) => ({ ...p, name: val }))}
+                        placeholder="Ketik nama siswa..."
+                    />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <Select
+                            label="Status Kehadiran"
+                            value={form.status}
+                            onChange={(e) => setForm((p) => ({ ...p, status: e.target.value }))}
+                            options={[
+                                { value: 'PRESENT', label: 'Hadir Tepat Waktu' },
+                                { value: 'LATE', label: 'Terlambat' },
+                                { value: 'OFFICIAL_DUTY', label: 'Izin / Tugas Dinas' },
+                            ]}
+                        />
+                        <Input
+                            label="Pos / Terminal Pencatatan"
+                            value={form.gate}
+                            onChange={(e) => setForm((p) => ({ ...p, gate: e.target.value }))}
+                        />
                     </div>
-                </div>
+                    <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">
+                        <Button variant="secondary" size="sm" onClick={() => setShowInputModal(false)}>Batal</Button>
+                        <Button type="submit" variant="primary" size="sm">Simpan Koreksi</Button>
+                    </div>
+                </form>
             </Modal>
 
             <Modal open={showDormModal} onClose={() => setShowDormModal(false)} title="Monitoring Kehadiran Siswa Reguler & Kos">

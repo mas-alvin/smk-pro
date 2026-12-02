@@ -8,29 +8,40 @@ import StatCard from '../../components/common/StatCard';
 import DataTable from '../../components/tables/DataTable';
 import Modal from '../../components/common/Modal';
 import { Badge, Button, Checkbox, Combobox, Input, Select, Textarea } from '../../components/ui';
-import { updatePermissionStatus } from '../../store/slices/kesiswaanSlice';
+import { addPermission, updatePermissionStatus } from '../../store/slices/kesiswaanSlice';
 import { sanitizeText, useActionLock } from '../../utils/security';
-
-const STUDENT_OPTIONS = [
-    { value: 'Randi Pangalila Putra', label: 'Randi Pangalila Putra', description: 'XII RPL 1 • Putra' },
-    { value: 'Salsa Bila Ramadhani', label: 'Salsa Bila Ramadhani', description: 'XI TKJ 2 • Putri' },
-    { value: 'Muhammad Zaky Al-Faruq', label: 'Muhammad Zaky Al-Faruq', description: 'XII RPL 1 • Putra' },
-    { value: 'Aisyah Putri Azzahra', label: 'Aisyah Putri Azzahra', description: 'X TB 1 • Putri' },
-    { value: 'Faris Dimas Hidayatullah', label: 'Faris Dimas Hidayatullah', description: 'XI TKJ 1 • Putra' },
-];
 
 export default function KesiswaanPerizinan() {
     const dispatch = useDispatch();
-    const { stats, permissions: reduxPermissions } = useSelector((state) => state.kesiswaan);
+    const { permissions } = useSelector((state) => state.kesiswaan);
+    const { students = [] } = useSelector((state) => state.civitas || {});
+    const { classes = [] } = useSelector((state) => state.academic || {});
     const { runLocked } = useActionLock();
-    const [permissions, setPermissions] = useState(reduxPermissions);
+
     const [statusFilter, setStatusFilter] = useState('all');
     const [selectedItem, setSelectedItem] = useState(null);
     const [showAddModal, setShowAddModal] = useState(false);
 
+    const studentOptions = useMemo(
+        () =>
+            students.map((s) => ({
+                value: s.name,
+                label: s.name,
+                description: `${s.rombel} • Unit SMK ${s.campus}`,
+            })),
+        [students],
+    );
+
+    const rombelOptions = useMemo(() => {
+        const list = classes.length > 0
+            ? classes.map((c) => c.name)
+            : ['X RPL 1', 'XI RPL 1', 'XII RPL 1', 'XI TKJ 2', 'X TB 1'];
+        return Array.from(new Set(list)).map((name) => ({ value: name, label: name }));
+    }, [classes]);
+
     const [form, setForm] = useState({
-        student_name: 'Randi Pangalila Putra',
-        class: 'XII RPL 1',
+        student_name: students[0]?.name || 'Randi Pangalila Putra',
+        class: students[0]?.rombel || 'XII RPL 1',
         type_label: 'Izin Sakit',
         start_date: '02 Des 2026',
         end_date: '03 Des 2026',
@@ -45,39 +56,49 @@ export default function KesiswaanPerizinan() {
 
     const approvedCount = permissions.filter((p) => p.status === 'APPROVED').length;
     const pendingCount = permissions.filter((p) => p.status === 'SUBMITTED').length;
+    const dutyCount = permissions.filter((p) => p.type === 'TUGAS_LUAR' || p.type === 'LOMBA/KEGIATAN').length;
 
     const handleCreatePermission = (e) => {
         e.preventDefault();
-        if (!form.student_name.trim() || !form.reason.trim()) {
-            toast.error('Nama siswa dan alasan izin wajib diisi.');
-            return;
-        }
-        const campus = form.class.includes('TB') || form.student_name.includes('Salsa') || form.student_name.includes('Aisyah') ? 'Putri' : 'Putra';
-        const newEntry = {
-            id: `IZN-${Date.now().toString().slice(-4)}`,
-            student_name: form.student_name.trim(),
-            class: form.class,
-            campus,
-            type_label: form.type_label,
-            start_date: form.start_date,
-            end_date: form.end_date,
-            reason: form.reason.trim(),
-            attendance_impact: form.free_gate ? 'Bebas Alpa RFID & Sinkron Mapel' : 'Wajib Lapor Wali Kelas',
-            status: 'SUBMITTED',
-        };
-        setPermissions((prev) => [newEntry, ...prev]);
-        toast.success(`Pengajuan izin untuk ${form.student_name} berhasil ditambahkan.`);
-        setShowAddModal(false);
-        setForm((p) => ({ ...p, reason: '' }));
+        runLocked(() => {
+            const cleanName = sanitizeText(form.student_name, { maxLength: 120 });
+            const cleanReason = sanitizeText(form.reason, { maxLength: 280 });
+            if (!cleanName || !cleanReason) {
+                toast.error('Nama siswa dan alasan izin wajib diisi.');
+                return;
+            }
+            const matchedStudent = students.find((s) => s.name === cleanName);
+            const campus = matchedStudent?.campus || (form.class.includes('TB') || cleanName.includes('Salsa') || cleanName.includes('Aisyah') ? 'Putri' : 'Putra');
+            const newEntry = {
+                id: `PRZ-${Date.now().toString().slice(-4)}`,
+                student_name: cleanName,
+                class: matchedStudent?.rombel || form.class,
+                campus,
+                type: form.type_label.includes('Tugas Luar') ? 'TUGAS_LUAR' : form.type_label.includes('Sakit') ? 'SAKIT' : 'IZIN',
+                type_label: form.type_label,
+                start_date: sanitizeText(form.start_date, { maxLength: 40 }),
+                end_date: sanitizeText(form.end_date, { maxLength: 40 }),
+                reason: cleanReason,
+                attendance_impact: form.free_gate ? 'Bebas Alpa RFID & Sinkron Mapel' : 'Wajib Lapor Wali Kelas',
+                status: 'SUBMITTED',
+            };
+            dispatch(addPermission(newEntry));
+            toast.success(`Pengajuan izin untuk ${cleanName} berhasil ditambahkan.`);
+            setShowAddModal(false);
+            setForm((p) => ({ ...p, reason: '' }));
+        });
     };
 
     const handleDecision = (status) => {
         if (!selectedItem) return;
         runLocked(() => {
-            setPermissions((prev) =>
-                prev.map((item) => (item.id === selectedItem.id ? { ...item, status } : item)),
+            dispatch(
+                updatePermissionStatus({
+                    id: selectedItem.id,
+                    status,
+                    impact: status === 'APPROVED' ? 'Bebas Alpa RFID & Sinkron Mapel' : 'Ditolak (Alpa jika tidak hadir)',
+                }),
             );
-            dispatch(updatePermissionStatus({ id: selectedItem.id, status }));
             if (status === 'APPROVED') {
                 toast.success(`Izin ${selectedItem.student_name} disetujui dan disinkronkan ke RFID.`);
             } else {
@@ -97,7 +118,7 @@ export default function KesiswaanPerizinan() {
                     <div>
                         <div className="font-semibold text-slate-900">{row.original.student_name}</div>
                         <div className="text-[11px] text-slate-400">
-                            {row.original.class} &bull; {row.original.campus}
+                            {row.original.class} &bull; Unit SMK {row.original.campus}
                         </div>
                     </div>
                 ),
@@ -141,8 +162,8 @@ export default function KesiswaanPerizinan() {
 
     return (
         <AppLayout
-            title={terms.permit_menu || 'E-Perizinan'}
-            breadcrumb={[{ label: terms.permit_menu || 'E-Perizinan' }]}
+            title="E-Perizinan"
+            breadcrumb={[{ label: 'E-Perizinan' }]}
         >
             <PageHeader
                 variant="list"
@@ -152,10 +173,10 @@ export default function KesiswaanPerizinan() {
             />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <StatCard title="TOTAL PENGAJUAN" value={permissions.length || stats.total_requests || 28} unit="Izin" subtitle="Semester berjalan" color="blue" icon={FileText} />
-                <StatCard title="DISETUJUI" value={approvedCount || stats.approved || 21} unit="Izin" subtitle="Bebas Alpa RFID & Mapel" color="emerald" icon={CheckCircle2} />
-                <StatCard title="MENUNGGU APPROVAL" value={pendingCount || stats.pending || 5} unit="Pengajuan" subtitle="Perlu verifikasi wali/kesiswaan" color="orange" icon={Clock} />
-                <StatCard title="TUGAS LUAR AKTIF" value={stats.duty_outside ?? 8} unit="Siswa" subtitle="Lomba & Piket Lapangan" color="purple" icon={Briefcase} />
+                <StatCard title="TOTAL PENGAJUAN" value={permissions.length} unit="Izin" subtitle="Semester berjalan" color="blue" icon={FileText} />
+                <StatCard title="DISETUJUI" value={approvedCount} unit="Izin" subtitle="Bebas Alpa RFID & Mapel" color="emerald" icon={CheckCircle2} />
+                <StatCard title="MENUNGGU APPROVAL" value={pendingCount} unit="Pengajuan" subtitle="Perlu verifikasi wali/kesiswaan" color="orange" icon={Clock} />
+                <StatCard title="TUGAS LUAR AKTIF" value={dutyCount} unit="Siswa" subtitle="Lomba & Piket Lapangan" color="purple" icon={Briefcase} />
             </div>
 
             <DataTable
@@ -188,7 +209,6 @@ export default function KesiswaanPerizinan() {
                 onResetFilters={() => setStatusFilter('all')}
             />
 
-            {/* Modal Tambah Perizinan Baru */}
             <Modal
                 open={showAddModal}
                 onClose={() => setShowAddModal(false)}
@@ -200,9 +220,16 @@ export default function KesiswaanPerizinan() {
                     <Combobox
                         label="Pilih Siswa"
                         required
-                        options={STUDENT_OPTIONS}
+                        options={studentOptions}
                         value={form.student_name}
-                        onChange={(val) => setForm((p) => ({ ...p, student_name: val }))}
+                        onChange={(val) => {
+                            const found = students.find((s) => s.name === val);
+                            setForm((p) => ({
+                                ...p,
+                                student_name: val,
+                                class: found?.rombel || p.class,
+                            }));
+                        }}
                         placeholder="Cari nama siswa..."
                     />
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -210,13 +237,7 @@ export default function KesiswaanPerizinan() {
                             label="Kelas / Rombel"
                             value={form.class}
                             onChange={(e) => setForm((p) => ({ ...p, class: e.target.value }))}
-                            options={[
-                                { value: 'X RPL 1', label: 'X RPL 1' },
-                                { value: 'XI RPL 1', label: 'XI RPL 1' },
-                                { value: 'XII RPL 1', label: 'XII RPL 1' },
-                                { value: 'XI TKJ 2', label: 'XI TKJ 2' },
-                                { value: 'X TB 1', label: 'X TB 1' },
-                            ]}
+                            options={rombelOptions}
                         />
                         <Select
                             label="Jenis Perizinan"
@@ -259,7 +280,6 @@ export default function KesiswaanPerizinan() {
                 </form>
             </Modal>
 
-            {/* Modal Detail & Persetujuan Izin */}
             <Modal
                 open={Boolean(selectedItem)}
                 onClose={() => setSelectedItem(null)}

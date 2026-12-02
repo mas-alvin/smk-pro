@@ -233,7 +233,7 @@ const initialState = {
             id: 'TAP-06',
             time: '06:18:00 WIB',
             name: 'Bagus Setiawan',
-            identity: 'NIS 20260105 • XII TKJ 2',
+            identity: 'NISN 0081234574 • XII TKJ 2',
             type: 'SISWA',
             uid: 'RF-9910023D',
             gate: 'GATE-PUTRA-01 (EARLY)',
@@ -242,6 +242,31 @@ const initialState = {
             notif: 'Check-in minimal dibuka pukul 06:30 WIB',
         },
     ],
+    studentDailyLogs: [
+        { id: 'sis-001', name: 'Randi Pangalila Putra', nisn: '0081234567', className: 'XII RPL 1', campus: 'Putra', residence: 'Reguler / Kos', tapIn: '06:34:12', tapOut: '15:12:04', status: 'PRESENT', statusLabel: 'Hadir Tepat Waktu', note: '' },
+        { id: 'sis-002', name: 'Salsa Bila Ramadhani', nisn: '0081234568', className: 'XI TKJ 2', campus: 'Putri', residence: 'Reguler', tapIn: '-', tapOut: '-', status: 'LEAVE', statusLabel: 'Sakit (Disetujui)', note: 'Surat keterangan istirahat UKS' },
+        { id: 'sis-005', name: 'Faris Dimas Hidayatullah', nisn: '0081234571', className: 'XI TKJ 1', campus: 'Putra', residence: 'Piket Sekolah', tapIn: 'AUTO (07:00)', tapOut: '-', status: 'AUTO', statusLabel: 'Presensi Otomatis', note: 'Piket Lab & Bengkel Pagi' },
+        { id: 'sis-004', name: 'Aisyah Putri Azzahra', nisn: '0081234570', className: 'X TB 1', campus: 'Putri', residence: 'Reguler', tapIn: '06:38:15', tapOut: '15:08:44', status: 'PRESENT', statusLabel: 'Hadir Tepat Waktu', note: '' },
+        { id: 'sis-008', name: 'Bagus Setiawan', nisn: '0081234574', className: 'XII TKJ 2', campus: 'Putra', residence: 'Reguler', tapIn: '-', tapOut: '-', status: 'ABSENT', statusLabel: 'Belum Tap / Alpa', note: '' },
+    ],
+    teacherDailyLogs: [
+        { id: 'td-1', name: 'Ahmad Fauzi, S.Kom., M.T.', nip: '198804152015051001 • Kaprog RPL', campus: 'Unit SMK Putra', schedule: '07:30 – 09:45 WIB (XII RPL 1)', tap: '06:38:10 WIB', status: 'Hadir • Jurnal Aktif' },
+        { id: 'td-2', name: 'Ahmad Fauzi, S.Kom., M.T.', nip: '198804152015051001 • Pengampu SQL', campus: 'Unit SMK Putri', schedule: '10:30 – 12:45 WIB (XI RPL Putri)', tap: '-', status: 'Menunggu Tap Siang' },
+        { id: 'td-3', name: 'Siti Nurhaliza, S.Pd.', nip: '198709222014042003 • B. Inggris', campus: 'Unit SMK Putri', schedule: '07:30 – 09:45 WIB (X TB 1)', tap: '06:48:30 WIB', status: 'Hadir Tepat Waktu' },
+        { id: 'td-4', name: 'Budi Santoso, S.T.', nip: '199201102019031002 • Kaprog TKJ', campus: 'Unit SMK Putra', schedule: '07:30 – 11:00 WIB (XI TKJ 2)', tap: '06:42:05 WIB', status: 'Hadir Tepat Waktu' },
+        { id: 'td-5', name: 'Dewi Sartika, S.Sn.', nip: '199003182017082004 • Kaprog TB', campus: 'Unit SMK Putri', schedule: '07:30 – 10:30 WIB (X TB 1)', tap: 'DINAS LUAR', status: 'Tugas Luar (Pameran)' },
+    ],
+    notificationLogs: [
+        { id: 'N-1', student: 'Faris Dimas (XI TKJ 1)', guardian: 'Bpk. Hendra (0812-3456-7890)', event: 'Terlambat 06:52', summary: 'Ananda Faris tercatat TERLAMBAT masuk pukul 06:52 WIB.', channel: 'WA', status: 'WA Terkirim' },
+        { id: 'N-2', student: 'Randi Pangalila (XII RPL 1)', guardian: 'H. Abdul Karim (App Wali)', event: 'Hadir 06:34', summary: 'Ananda Randi telah hadir tepat waktu di Unit SMK Putra pukul 06:34 WIB.', channel: 'APP', status: 'App Dibaca' },
+        { id: 'N-3', student: 'Bagus Setiawan (XII TKJ 2)', guardian: 'Bpk. Slamet (0856-9911-2233)', event: 'Alpa Cutoff', summary: 'Ananda Bagus belum tercatat tap gerbang hingga 08:30 WIB.', channel: 'WA', status: 'WA Terkirim' },
+        { id: 'N-4', student: 'Aisyah Putri (X TB 1)', guardian: 'Ibu Kartika (App Wali)', event: 'Pulang 15:08', summary: 'Ananda Aisyah telah tap pulang di Gerbang Unit SMK Putri.', channel: 'APP', status: 'App Terkirim' },
+    ],
+    triggerSettings: {
+        onTime: true,
+        late: true,
+        absentSubject: true,
+    },
 };
 
 const attendanceSlice = createSlice({
@@ -270,8 +295,55 @@ const attendanceSlice = createSlice({
                 else state.rfidStats.students += 1;
             }
         },
+        addManualMonitoringRecord(state, action) {
+            state.monitoringRecords.unshift(action.payload);
+            if (action.payload.status === 'PRESENT') state.monitoringStats.on_time += 1;
+            else if (action.payload.status === 'LATE') state.monitoringStats.late += 1;
+            else state.monitoringStats.excused += 1;
+        },
+        correctStudentDailyLog(state, action) {
+            const { id, status, statusLabel, note, tapIn } = action.payload;
+            state.studentDailyLogs = state.studentDailyLogs.map((row) =>
+                row.id === id
+                    ? { ...row, status, statusLabel, note: note ?? row.note, tapIn: tapIn ?? row.tapIn }
+                    : row,
+            );
+        },
+        correctTeacherDailyLog(state, action) {
+            const { id, status, tap } = action.payload;
+            state.teacherDailyLogs = state.teacherDailyLogs.map((row) =>
+                row.id === id ? { ...row, status, tap: tap ?? row.tap } : row,
+            );
+        },
+        addManualGateTap(state, action) {
+            const { tap, terminalCode } = action.payload;
+            state.recentGateTaps.unshift(tap);
+            state.terminals = state.terminals.map((t) =>
+                t.code === terminalCode ? { ...t, today_taps: (t.today_taps || 0) + 1, last_ping: 'Baru saja' } : t,
+            );
+        },
+        sendBatchNotifications(state, action) {
+            const items = Array.isArray(action.payload) ? action.payload : [action.payload];
+            items.forEach((item) => {
+                if (item) state.notificationLogs.unshift(item);
+            });
+        },
+        updateTriggerSettings(state, action) {
+            state.triggerSettings = { ...state.triggerSettings, ...action.payload };
+        },
     },
 });
 
-export const { updateScheduleRule, addAutoRule, toggleAutoRuleStatus, recordRfidTap } = attendanceSlice.actions;
+export const {
+    updateScheduleRule,
+    addAutoRule,
+    toggleAutoRuleStatus,
+    recordRfidTap,
+    addManualMonitoringRecord,
+    correctStudentDailyLog,
+    correctTeacherDailyLog,
+    addManualGateTap,
+    sendBatchNotifications,
+    updateTriggerSettings,
+} = attendanceSlice.actions;
 export default attendanceSlice.reducer;

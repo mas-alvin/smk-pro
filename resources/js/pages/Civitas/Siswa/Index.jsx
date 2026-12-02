@@ -133,10 +133,10 @@ export default function CivitasSiswaIndex() {
         e.preventDefault();
         runLocked(() => {
             const cleanName = sanitizeText(formData.name, 120);
-            const cleanNis = sanitizeCode(formData.nis, 24);
-            if (!cleanName || !cleanNis) {
+            const cleanNisn = sanitizeCode(formData.nisn, 24);
+            if (!cleanName || !cleanNisn) {
                 setFormTab('personal');
-                toast.error('Nama lengkap dan NIS wajib diisi.');
+                toast.error('Nama lengkap dan NISN wajib diisi.');
                 return;
             }
 
@@ -150,7 +150,7 @@ export default function CivitasSiswaIndex() {
             const sanitizedPayload = {
                 ...formData,
                 name: cleanName,
-                nis: cleanNis,
+                nisn: cleanNisn,
                 nisn: sanitizeCode(formData.nisn, 24),
                 rfid_uid: sanitizeCode(formData.rfid_uid, 24),
                 address: sanitizeText(formData.address, 255),
@@ -204,8 +204,6 @@ export default function CivitasSiswaIndex() {
                             </Link>
                             <div className="flex items-center gap-2 mt-0.5 text-[11px] text-slate-500">
                                 <span className="font-mono">NISN: {row.original.nisn || '-'}</span>
-                                <span className="text-slate-300">&bull;</span>
-                                <span className="font-mono text-slate-400">NIS: {row.original.nis}</span>
                             </div>
                         </div>
                     </div>
@@ -317,7 +315,7 @@ export default function CivitasSiswaIndex() {
                 title={`Buku Induk ${labelStudent} Terpadu`}
                 subtitle="Klik baris nama atau ikon mata untuk membuka halaman profil 360° siswa."
                 countLabel={labelStudent}
-                searchPlaceholder="Cari nama siswa, NISN, NIS, kelas, atau RFID..."
+                searchPlaceholder="Cari nama siswa, NISN, kelas, atau RFID..."
                 data={filteredStudents}
                 columns={columns}
                 exportFilename="direktori-siswa.csv"
@@ -408,22 +406,13 @@ export default function CivitasSiswaIndex() {
                                     placeholder="Contoh: Aditya Bagus Saputra"
                                 />
 
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                    <Input
-                                        label="NIS"
-                                        required
-                                        value={formData.nis}
-                                        onChange={(e) => setFormData((p) => ({ ...p, nis: e.target.value }))}
-                                        placeholder="2026001"
-                                    />
-                                    <Input
-                                        label="NISN"
-                                        required
-                                        value={formData.nisn}
-                                        onChange={(e) => setFormData((p) => ({ ...p, nisn: e.target.value }))}
-                                        placeholder="0091234567"
-                                    />
-                                </div>
+                                <Input
+                                    label="NISN"
+                                    required
+                                    value={formData.nisn}
+                                    onChange={(e) => setFormData((p) => ({ ...p, nisn: e.target.value }))}
+                                    placeholder="0091234567"
+                                />
 
                                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                     <Select

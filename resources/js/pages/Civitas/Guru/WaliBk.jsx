@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
-import { Edit3, Plus, ShieldCheck, Trash2, Users } from 'lucide-react';
+import { Edit3, Info, Plus, ShieldCheck, Trash2, Users } from 'lucide-react';
 import AppLayout from '../../../layouts/AppLayout';
 import PageHeader from '../../../components/common/PageHeader';
 import StatCard from '../../../components/common/StatCard';
@@ -14,26 +14,39 @@ import Badge from '../../../components/ui/Badge';
 import { removeWaliPlotting, saveWaliPlotting } from '../../../store/slices/civitasSlice';
 import { clampNumber, sanitizeCode, sanitizeText, useActionLock } from '../../../utils/security';
 
-const INITIAL_PLOTTING = {
-    id: '',
-    class: '',
-    campus: 'SMK Putra',
-    wali: '',
-    bk: 'Ilham Wahyudi, S.Psi.',
-    sk_number: '',
-    period: '2026/2027 (Ganjil)',
-    students: 30,
-};
-
 export default function CivitasGuruWaliBk() {
     const dispatch = useDispatch();
     const { waliClasses, teachers } = useSelector((state) => state.civitas);
-    const { classes = [] } = useSelector((state) => state.academic || {});
+    const { classes = [], academicYears = [] } = useSelector((state) => state.academic || {});
     const { runLocked } = useActionLock();
+
+    const periodOptions = useMemo(() => {
+        const fromAcademic = academicYears.map((y) => ({
+            value: `${y.year} (${y.semester})`,
+            label: `${y.year} (${y.semester})${y.status === 'Aktif' ? ' — Aktif' : ''}`,
+        }));
+        if (fromAcademic.length > 0) return fromAcademic;
+        return [
+            { value: '2026/2027 (Ganjil)', label: '2026/2027 (Ganjil) — Aktif' },
+            { value: '2026/2027 (Genap)', label: '2026/2027 (Genap)' },
+            { value: '2025/2026 (Genap)', label: '2025/2026 (Genap)' },
+        ];
+    }, [academicYears]);
+
+    const defaultPeriod = periodOptions[0]?.value || '2026/2027 (Ganjil)';
 
     const [showModal, setShowModal] = useState(false);
     const [editingId, setEditingId] = useState(null);
-    const [form, setForm] = useState(INITIAL_PLOTTING);
+    const [form, setForm] = useState({
+        id: '',
+        class: '',
+        campus: 'SMK Putra',
+        wali: '',
+        bk: 'Ilham Wahyudi, S.Psi.',
+        sk_number: '',
+        period: defaultPeriod,
+        students: 30,
+    });
 
     const teacherOptions = useMemo(
         () => teachers.map((t) => ({ value: t.name, label: `${t.name} (${t.homebase})` })),
@@ -46,6 +59,8 @@ export default function CivitasGuruWaliBk() {
             ...waliClasses.map((w) => w.class),
             'X DKV 1',
             'XI DKV 1',
+            'XII DKV 1',
+            'XII AKL 1',
         ];
         return Array.from(new Set(names.filter(Boolean))).map((name) => ({ value: name, label: name }));
     }, [classes, waliClasses]);
@@ -53,10 +68,14 @@ export default function CivitasGuruWaliBk() {
     const openCreateModal = () => {
         setEditingId(null);
         setForm({
-            ...INITIAL_PLOTTING,
+            id: '',
             class: rombelOptions[0]?.value || 'X RPL 1',
+            campus: 'SMK Putra',
             wali: teachers[0]?.name || '',
+            bk: 'Ilham Wahyudi, S.Psi.',
             sk_number: `SK/WK/2026/${String(waliClasses.length + 1).padStart(3, '0')}`,
+            period: defaultPeriod,
+            students: 30,
         });
         setShowModal(true);
     };
@@ -70,7 +89,7 @@ export default function CivitasGuruWaliBk() {
             wali: row.wali,
             bk: row.bk || 'Fatimah Azzahra, S.Psi.',
             sk_number: row.sk_number || 'SK/WK/2026/001',
-            period: row.period || '2026/2027 (Ganjil)',
+            period: row.period || defaultPeriod,
             students: row.students ?? 30,
         });
         setShowModal(true);
@@ -98,7 +117,7 @@ export default function CivitasGuruWaliBk() {
                     wali: safeWali,
                     bk: safeBk || 'Belum Ditentukan',
                     sk_number: safeSk || 'SK/WK/2026/BARU',
-                    period: sanitizeText(form.period, { maxLength: 40 }) || '2026/2027 (Ganjil)',
+                    period: sanitizeText(form.period, { maxLength: 40 }) || defaultPeriod,
                     students: clampNumber(form.students, { min: 1, max: 60, fallback: 30 }),
                 }),
             );
@@ -145,11 +164,11 @@ export default function CivitasGuruWaliBk() {
                 accessorKey: 'wali',
                 cell: ({ getValue }) => <span className="font-medium text-slate-800">{getValue()}</span>,
             },
-            { header: 'Konselor BK', accessorKey: 'bk' },
+            { header: 'Konselor BK (Pembinaan)', accessorKey: 'bk' },
             {
                 header: 'Periode',
                 accessorKey: 'period',
-                cell: ({ getValue }) => <span className="text-[11px] text-slate-500">{getValue() || '2026/2027'}</span>,
+                cell: ({ getValue }) => <span className="text-[11px] text-slate-500">{getValue() || defaultPeriod}</span>,
             },
             { header: 'Siswa', accessorKey: 'students', cell: ({ getValue }) => `${getValue()} Siswa` },
             {
@@ -178,7 +197,7 @@ export default function CivitasGuruWaliBk() {
                 ),
             },
         ],
-        [],
+        [defaultPeriod],
     );
 
     const uniqueCounselors = useMemo(() => new Set(waliClasses.map((w) => w.bk)).size, [waliClasses]);
@@ -194,17 +213,17 @@ export default function CivitasGuruWaliBk() {
             <PageHeader
                 variant="list"
                 title="Plotting Wali Kelas & Konselor BK"
-                description="Penetapan dan pemetaan wali kelas serta guru BK per rombel pada Unit SMK Putra dan SMK Putri beserta scope akses kelas."
+                description="Penetapan wali kelas serta guru BK pendamping per rombel sebagai dasar scope akses kelas, eskalasi poin disiplin, dan konseling karir."
             />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <StatCard title="TOTAL WALI KELAS" value={waliClasses.length} unit="Rombel" subtitle="Terplot pada Unit SMK Putra & Putri" color="emerald" icon={Users} />
-                <StatCard title="KONSELOR BK AKTIF" value={uniqueCounselors || 2} unit="Konselor" subtitle="Pendampingan & pembinaan siswa" color="purple" icon={ShieldCheck} />
+                <StatCard title="KONSELOR BK AKTIF" value={uniqueCounselors || 2} unit="Konselor" subtitle="Eskalasi SP, Alpha berulang & karir" color="purple" icon={ShieldCheck} />
             </div>
 
             <DataTable
                 title="Pemetaan Plotting Wali Kelas & Guru BK"
-                subtitle="Plotting ini otomatis menjadi dasar scope akses kelas dan penerima notifikasi pembinaan siswa."
+                subtitle="Wali Kelas mengelola presensi & izin tingkat awal kelasnya; Konselor BK menerima eskalasi jika poin pelanggaran/alpa melewati ambang batas."
                 searchPlaceholder="Cari kelas, wali kelas, BK, no SK..."
                 data={waliClasses}
                 columns={columns}
@@ -220,7 +239,7 @@ export default function CivitasGuruWaliBk() {
                 open={showModal}
                 onClose={() => setShowModal(false)}
                 title={editingId ? `Ubah Plotting Wali Kelas — ${form.class}` : 'Plotting Wali Kelas & BK Baru'}
-                subtitle="Menetapkan penanggung jawab rombel untuk tahun ajaran aktif."
+                subtitle="Menetapkan penanggung jawab rombel untuk periode tahun ajaran terpilih."
                 maxWidth="max-w-lg"
             >
                 <form onSubmit={handleSubmit} className="space-y-3.5">
@@ -257,34 +276,46 @@ export default function CivitasGuruWaliBk() {
                         ]}
                     />
 
-                    <Select
-                        label="Konselor BK Pendamping"
-                        required
-                        value={form.bk}
-                        onChange={(e) => setForm((p) => ({ ...p, bk: e.target.value }))}
-                        options={[
-                            { value: 'Ust. Ilham Wahyudi, S.Psi.', label: 'Ust. Ilham Wahyudi, S.Psi. (BK Putra)' },
-                            { value: 'Ustazah Fatimah Azzahra, S.Psi.', label: 'Ustazah Fatimah Azzahra, S.Psi. (BK Putri)' },
-                            { value: 'Ilham Wahyudi, S.Psi.', label: 'Ilham Wahyudi, S.Psi.' },
-                            { value: 'Fatimah Azzahra, S.Psi.', label: 'Fatimah Azzahra, S.Psi.' },
-                            ...teachers
-                                .filter((t) => t.type.includes('BK') && t.name !== 'Ustazah Fatimah Azzahra, S.Psi.' && t.name !== 'Fatimah Azzahra, S.Psi.')
-                                .map((t) => ({ value: t.name, label: t.name })),
-                        ]}
-                    />
+                    <div className="space-y-1.5">
+                        <Select
+                            label="Konselor BK Pendamping"
+                            required
+                            value={form.bk}
+                            onChange={(e) => setForm((p) => ({ ...p, bk: e.target.value }))}
+                            options={[
+                                { value: 'Ust. Ilham Wahyudi, S.Psi.', label: 'Ust. Ilham Wahyudi, S.Psi. (BK Putra)' },
+                                { value: 'Ustazah Fatimah Azzahra, S.Psi.', label: 'Ustazah Fatimah Azzahra, S.Psi. (BK Putri)' },
+                                { value: 'Ilham Wahyudi, S.Psi.', label: 'Ilham Wahyudi, S.Psi. (BK Putra)' },
+                                { value: 'Fatimah Azzahra, S.Psi.', label: 'Fatimah Azzahra, S.Psi. (BK Putri)' },
+                                ...teachers
+                                    .filter((t) => t.type.includes('BK') && !String(t.name).includes('Fatimah Azzahra'))
+                                    .map((t) => ({ value: t.name, label: t.name })),
+                            ]}
+                        />
+                        <p className="text-[11px] text-slate-500 flex items-center gap-1.5">
+                            <Info className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                            <span>Berfungsi menangani eskalasi pelanggaran berat/SP, siswa sering alpa, &amp; bimbingan karir rombel ini.</span>
+                        </p>
+                    </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <Select
+                            label="Periode Akademik"
+                            required
+                            value={form.period}
+                            onChange={(e) => setForm((p) => ({ ...p, period: e.target.value }))}
+                            options={[
+                                ...periodOptions,
+                                ...(form.period && !periodOptions.some((o) => o.value === form.period)
+                                    ? [{ value: form.period, label: form.period }]
+                                    : []),
+                            ]}
+                        />
                         <Input
                             label="No. SK Penetapan"
                             value={form.sk_number}
                             onChange={(e) => setForm((p) => ({ ...p, sk_number: e.target.value }))}
                             placeholder="SK/WK/2026/010"
-                        />
-                        <Input
-                            label="Periode Akademik"
-                            value={form.period}
-                            onChange={(e) => setForm((p) => ({ ...p, period: e.target.value }))}
-                            placeholder="2026/2027 (Ganjil)"
                         />
                         <Input
                             label="Jumlah Siswa"

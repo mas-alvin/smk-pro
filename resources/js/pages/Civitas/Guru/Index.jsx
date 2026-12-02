@@ -45,7 +45,7 @@ export default function CivitasGuruIndex() {
     const terms = institution?.terms || {};
     const teacherTerm = terms.teacher || 'Guru & Staf';
 
-    const [homebaseFilter, setHomebaseFilter] = useState('all');
+    const [unitFilter, setUnitFilter] = useState('all');
     const [showModal, setShowModal] = useState(false);
     const [editingId, setEditingId] = useState(null);
     const [formTab, setFormTab] = useState('personal');
@@ -53,8 +53,8 @@ export default function CivitasGuruIndex() {
     const fileInputRef = useRef(null);
 
     const filteredTeachers = useMemo(
-        () => teacherList.filter((t) => homebaseFilter === 'all' || t.homebase === homebaseFilter),
-        [teacherList, homebaseFilter],
+        () => teacherList.filter((t) => unitFilter === 'all' || t.homebase === unitFilter),
+        [teacherList, unitFilter],
     );
 
     const openCreateModal = () => {
@@ -102,10 +102,9 @@ export default function CivitasGuruIndex() {
         e.preventDefault();
         runLocked(() => {
             const cleanName = sanitizeText(formData.name, 120);
-            const cleanNiy = sanitizeCode(formData.niy, 32);
-            if (!cleanName || !cleanNiy) {
+            if (!cleanName) {
                 setFormTab('personal');
-                toast.error('Nama lengkap dan NIY guru wajib diisi.');
+                toast.error('Nama lengkap guru wajib diisi.');
                 return;
             }
 
@@ -119,7 +118,6 @@ export default function CivitasGuruIndex() {
             const safePayload = {
                 ...formData,
                 name: cleanName,
-                niy: cleanNiy,
                 nip: sanitizeCode(formData.nip, 32),
                 subject: sanitizeText(formData.subject, 120),
                 role: sanitizeText(formData.role, 120),
@@ -146,7 +144,7 @@ export default function CivitasGuruIndex() {
     const columns = useMemo(
         () => [
             {
-                header: 'Nama Guru & NIY/NIP',
+                header: 'Nama Guru & NIP',
                 accessorKey: 'name',
                 cell: ({ row }) => (
                     <div className="flex items-center gap-3">
@@ -162,14 +160,14 @@ export default function CivitasGuruIndex() {
                                 {row.original.name}
                             </Link>
                             <p className="text-[11px] font-mono text-slate-400">
-                                NIY: {row.original.niy} &bull; {row.original.nip}
+                                NIP: {row.original.nip || '-'}
                             </p>
                         </div>
                     </div>
                 ),
             },
             {
-                header: 'Homebase',
+                header: 'Penempatan',
                 accessorKey: 'homebase',
                 cell: ({ row }) => (
                     <div className="space-y-1">
@@ -289,18 +287,18 @@ export default function CivitasGuruIndex() {
                 title="Daftar Pendidik & Asatidz Terverifikasi"
                 subtitle="Klik nama guru atau ikon mata untuk membuka profil kepegawaian dan jadwal mengajar."
                 countLabel="Guru"
-                searchPlaceholder="Cari nama guru, mapel, NIY, atau NIP..."
+                searchPlaceholder="Cari nama guru, mapel, atau NIP..."
                 data={filteredTeachers}
                 columns={columns}
                 exportFilename="direktori-guru.csv"
                 filters={(
                     <Select
-                        inlinePrefix="Homebase:"
+                        inlinePrefix="Penempatan:"
                         size="sm"
-                        value={homebaseFilter}
-                        onChange={(e) => setHomebaseFilter(e.target.value)}
+                        value={unitFilter}
+                        onChange={(e) => setUnitFilter(e.target.value)}
                         options={[
-                            { value: 'all', label: 'Semua Homebase' },
+                            { value: 'all', label: 'Semua Penempatan' },
                             { value: 'Unit SMK Putra', label: 'Unit SMK Putra' },
                             { value: 'Unit SMK Putri', label: 'Unit SMK Putri' },
                             { value: 'Lintas Unit Pa/Pi', label: 'Lintas Unit Pa/Pi' },
@@ -312,7 +310,7 @@ export default function CivitasGuruIndex() {
                         Tambah Guru
                     </Button>
                 )}
-                onResetFilters={() => setHomebaseFilter('all')}
+                onResetFilters={() => setUnitFilter('all')}
             />
 
             <Modal
@@ -364,21 +362,12 @@ export default function CivitasGuruIndex() {
                                     onChange={(e) => setFormData((p) => ({ ...p, name: e.target.value }))}
                                     placeholder="Contoh: Ahmad Fauzi, S.Kom., M.T."
                                 />
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                    <Input
-                                        label="NIY Yayasan"
-                                        required
-                                        value={formData.niy}
-                                        onChange={(e) => setFormData((p) => ({ ...p, niy: e.target.value }))}
-                                        placeholder="AM-2026-145"
-                                    />
-                                    <Input
-                                        label="NIP / NUPTK"
-                                        value={formData.nip}
-                                        onChange={(e) => setFormData((p) => ({ ...p, nip: e.target.value }))}
-                                        placeholder="199402102022031001"
-                                    />
-                                </div>
+                                <Input
+                                    label="NIP / NUPTK (Opsional)"
+                                    value={formData.nip}
+                                    onChange={(e) => setFormData((p) => ({ ...p, nip: e.target.value }))}
+                                    placeholder="199402102022031001"
+                                />
                                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                     <Select
                                         label="Jenis Kelamin"
@@ -423,7 +412,7 @@ export default function CivitasGuruIndex() {
                                         ]}
                                     />
                                     <Select
-                                        label="Homebase Unit SMK"
+                                        label="Penempatan Unit"
                                         value={formData.homebase}
                                         onChange={(e) => setFormData((p) => ({ ...p, homebase: e.target.value }))}
                                         options={[

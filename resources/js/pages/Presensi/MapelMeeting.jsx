@@ -9,11 +9,11 @@ import DataTable from '../../components/tables/DataTable';
 import { Badge, Button, Input, Select, Textarea } from '../../components/ui';
 
 const INITIAL_STUDENTS = [
-    { id: 'sis-001', nis: '2024001', name: 'Randi Pangalila Putra', gateLog: 'Tap Masuk 06:34:12 WIB', gateStatus: 'PRESENT', status: 'PRESENT', note: '' },
-    { id: 'sis-005', nis: '2024005', name: 'Faris Dimas Hidayatullah', gateLog: 'Otomatis (Piket Dapur)', gateStatus: 'PRESENT', status: 'PRESENT', note: 'Presensi Otomatis Piket Dapur' },
-    { id: 'sis-002', nis: '20260102', name: 'Muhammad Ilham', gateLog: 'Tap Masuk 07:12:20 WIB', gateStatus: 'LATE', status: 'LATE', note: 'Terlambat tap gerbang 12 menit' },
-    { id: 'sis-003', nis: '2024003', name: 'Muhammad Zaky Al-Faruq', gateLog: 'E-Perizinan (Lomba LKS)', gateStatus: 'LEAVE', status: 'LEAVE', note: 'Delegasi LKS Provinsi' },
-    { id: 'sis-007', nis: '20260105', name: 'Bagus Setiawan', gateLog: 'Belum Tap Gerbang', gateStatus: 'ABSENT', status: 'ABSENT', note: 'Otomatis Alpa (belum tap gerbang)' },
+    { id: 'sis-001', nis: '0081234567', name: 'Randi Pangalila Putra', gateLog: 'Tap Masuk 06:34:12 WIB', gateStatus: 'PRESENT', status: 'PRESENT', note: '' },
+    { id: 'sis-005', nis: '0081234571', name: 'Faris Dimas Hidayatullah', gateLog: 'Otomatis (Piket Lab & Bengkel)', gateStatus: 'PRESENT', status: 'PRESENT', note: 'Presensi Otomatis Piket Lab Pagi' },
+    { id: 'sis-002', nis: '0081234568', name: 'Muhammad Ilham', gateLog: 'Tap Masuk 07:12:20 WIB', gateStatus: 'LATE', status: 'LATE', note: 'Terlambat tap gerbang 12 menit' },
+    { id: 'sis-003', nis: '0081234569', name: 'Muhammad Zaky Al-Faruq', gateLog: 'E-Perizinan (Lomba LKS)', gateStatus: 'LEAVE', status: 'LEAVE', note: 'Delegasi LKS Provinsi' },
+    { id: 'sis-008', nis: '0081234574', name: 'Bagus Setiawan', gateLog: 'Belum Tap Gerbang', gateStatus: 'ABSENT', status: 'ABSENT', note: 'Otomatis Alpa (belum tap gerbang)' },
 ];
 
 const QUICK_STATUS_BUTTONS = [
@@ -74,7 +74,7 @@ export default function PresensiMapelMeeting({ code = 'MKB-RPL-01', meetingNumbe
                         <Link href={`/civitas/siswa/${row.original.id}`} className="font-semibold text-slate-900 hover:text-emerald-700">
                             {row.original.name}
                         </Link>
-                        <div className="text-[11px] text-slate-400 font-mono">NIS {row.original.nis}</div>
+                        <div className="text-[11px] text-slate-400 font-mono">NISN {row.original.nis}</div>
                     </div>
                 ),
             },
@@ -214,7 +214,7 @@ export default function PresensiMapelMeeting({ code = 'MKB-RPL-01', meetingNumbe
                 title={`Daftar Hadir Siswa — Pertemuan ke-${meetingNumber}`}
                 subtitle="Gunakan tombol cepat H / T / S / I / A atau ubah catatan di sebelah kanan."
                 countLabel="Siswa"
-                searchPlaceholder="Cari nama atau NIS..."
+                searchPlaceholder="Cari nama atau NISN..."
                 data={filteredStudents}
                 columns={columns}
                 exportFilename={`absensi-${code}-p${meetingNumber}.csv`}

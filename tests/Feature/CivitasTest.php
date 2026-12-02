@@ -27,6 +27,7 @@ class CivitasTest extends TestCase
         $this->assertStringContainsString('Tambah {labelStudent}', $siswaJsx);
         $this->assertStringContainsString('Putra / Putri', $siswaJsx);
         $this->assertStringNotContainsString('Status Santri / Asrama', $siswaJsx);
+        $this->assertStringNotContainsString('label="NIS"', $siswaJsx);
         $this->assertStringContainsString('Randi Pangalila Putra', $civitasSliceJs);
         $this->assertStringContainsString('Salsa Bila Ramadhani', $civitasSliceJs);
     }
@@ -176,6 +177,23 @@ class CivitasTest extends TestCase
         $stafJsx = file_get_contents(resource_path('js/pages/Civitas/Staf/Index.jsx'));
         $this->assertNotFalse($stafJsx);
         $this->assertStringNotContainsStringIgnoringCase('asrama', $stafJsx);
+        $this->assertStringContainsString('Tambah Staf', $stafJsx);
+        $this->assertStringContainsString('addStaff', $stafJsx);
+
+        $guruIndexJsx = file_get_contents(resource_path('js/pages/Civitas/Guru/Index.jsx'));
+        $this->assertNotFalse($guruIndexJsx);
+        $this->assertStringNotContainsString('NIY', $guruIndexJsx);
+        $this->assertStringNotContainsString('Homebase', $guruIndexJsx);
+
+        $rfidJsx = file_get_contents(resource_path('js/pages/Civitas/Siswa/Rfid.jsx'));
+        $this->assertNotFalse($rfidJsx);
+        $this->assertStringNotContainsString('Tipe Chip RFID', $rfidJsx);
+        $this->assertStringNotContainsString('Terminal Gate yang Diizinkan', $rfidJsx);
+
+        $kenaikanJsx = file_get_contents(resource_path('js/pages/Akademik/KenaikanKelulusan.jsx'));
+        $this->assertNotFalse($kenaikanJsx);
+        $this->assertStringContainsString('Filter Jurusan Kelas XII', $kenaikanJsx);
+        $this->assertStringContainsString('Pilih Semua XII', $kenaikanJsx);
     }
 
     /**

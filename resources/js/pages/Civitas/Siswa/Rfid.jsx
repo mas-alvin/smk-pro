@@ -354,30 +354,20 @@ export default function CivitasSiswaRfid() {
                             />
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <Input
                                 label="Kelas / Keterangan Pemilik"
                                 value={manageForm.role}
                                 onChange={(e) => setManageForm((p) => ({ ...p, role: e.target.value }))}
                             />
                             <Select
-                                label="Unit Penempatan SMK"
+                                label="Unit SMK"
                                 value={manageForm.campus}
                                 onChange={(e) => setManageForm((p) => ({ ...p, campus: e.target.value }))}
                                 options={[
                                     { value: 'Putra', label: 'Putra' },
                                     { value: 'Putri', label: 'Putri' },
                                     { value: 'Data Center Pusat', label: 'Data Center Pusat' },
-                                ]}
-                            />
-                            <Select
-                                label="Tipe Chip RFID"
-                                value={manageForm.type}
-                                onChange={(e) => setManageForm((p) => ({ ...p, type: e.target.value }))}
-                                options={[
-                                    { value: 'Mifare Classic 1K', label: 'Mifare Classic 1K' },
-                                    { value: 'Mifare Ultralight C', label: 'Mifare Ultralight C' },
-                                    { value: 'Mifare DESFire EV2', label: 'Mifare DESFire EV2' },
                                 ]}
                             />
                         </div>
@@ -391,34 +381,7 @@ export default function CivitasSiswaRfid() {
                             />
                         ) : null}
 
-                        <div className="space-y-2">
-                            <label className="block text-xs font-semibold text-slate-700">
-                                Hak Akses Terminal Gate &amp; Ruangan
-                            </label>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                {GATE_ACCESS_OPTIONS.map((gate) => {
-                                    const checked = manageForm.gates.includes(gate);
-                                    return (
-                                        <label
-                                            key={gate}
-                                            className={`flex items-center gap-2.5 p-2.5 rounded-sm border cursor-pointer transition-colors ${
-                                                checked
-                                                    ? 'border-emerald-300 bg-emerald-50/60 text-slate-900'
-                                                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                                            }`}
-                                        >
-                                            <input
-                                                type="checkbox"
-                                                checked={checked}
-                                                onChange={() => toggleGateAccess(setManageForm, gate)}
-                                                className="accent-emerald-700 w-3.5 h-3.5"
-                                            />
-                                            <span className="text-xs font-medium">{gate}</span>
-                                        </label>
-                                    );
-                                })}
-                            </div>
-                        </div>
+
 
                         <div className="pt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100">
                             <div className="flex flex-wrap items-center gap-2">
@@ -480,51 +443,14 @@ export default function CivitasSiswaRfid() {
                         </Button>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <Combobox
-                            label="Pilih Pemilik Kartu"
-                            value={newCardForm.owner}
-                            onChange={(val) => handleOwnerChange(setNewCardForm, val)}
-                            options={OWNER_PRESETS}
-                        />
-                        <Select
-                            label="Tipe Chip RFID"
-                            value={newCardForm.type}
-                            onChange={(e) => setNewCardForm((p) => ({ ...p, type: e.target.value }))}
-                            options={[
-                                { value: 'Mifare Classic 1K', label: 'Mifare Classic 1K' },
-                                { value: 'Mifare Ultralight C', label: 'Mifare Ultralight C' },
-                                { value: 'Mifare DESFire EV2', label: 'Mifare DESFire EV2' },
-                            ]}
-                        />
-                    </div>
+                    <Combobox
+                        label="Pilih Pemilik Kartu"
+                        value={newCardForm.owner}
+                        onChange={(val) => handleOwnerChange(setNewCardForm, val)}
+                        options={OWNER_PRESETS}
+                    />
 
-                    <div className="space-y-2">
-                        <label className="block text-xs font-semibold text-slate-700">
-                            Terminal Gate yang Diizinkan
-                        </label>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                            {GATE_ACCESS_OPTIONS.map((gate) => {
-                                const checked = newCardForm.gates.includes(gate);
-                                return (
-                                    <label
-                                        key={gate}
-                                        className={`flex items-center gap-2 p-2 rounded-sm border cursor-pointer text-xs ${
-                                            checked ? 'border-emerald-300 bg-emerald-50/60' : 'border-slate-200 bg-white'
-                                        }`}
-                                    >
-                                        <input
-                                            type="checkbox"
-                                            checked={checked}
-                                            onChange={() => toggleGateAccess(setNewCardForm, gate)}
-                                            className="accent-emerald-700"
-                                        />
-                                        <span>{gate}</span>
-                                    </label>
-                                );
-                            })}
-                        </div>
-                    </div>
+
 
                     <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">
                         <Button variant="secondary" size="sm" onClick={() => setShowCreateModal(false)}>

@@ -199,10 +199,7 @@ export default function CivitasSiswaShow({ studentId = 'sis-001' }) {
                             <span className="text-slate-500">NISN</span>
                             <span className="font-mono font-semibold text-slate-900">{studentData.nisn || '-'}</span>
                         </div>
-                        <div className="flex justify-between gap-3 py-1 border-b border-slate-100">
-                            <span className="text-slate-500">NIS</span>
-                            <span className="font-mono font-semibold text-slate-800">{studentData.nis}</span>
-                        </div>
+
                         <div className="flex justify-between gap-3 py-1 border-b border-slate-100">
                             <span className="text-slate-500">Rombel Aktif</span>
                             <span className="font-semibold text-emerald-700">{studentData.rombel}</span>
@@ -262,7 +259,7 @@ export default function CivitasSiswaShow({ studentId = 'sis-001' }) {
                                     </div>
                                     <div className="divide-y divide-slate-100">
                                         <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Nama Lengkap</span><span className="font-semibold text-slate-900 text-right">{studentData.name}</span></div>
-                                        <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">NIS / NISN</span><span className="font-mono font-semibold text-slate-800">{studentData.nis} / {studentData.nisn}</span></div>
+                                        <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">NISN</span><span className="font-mono font-semibold text-slate-800">{studentData.nisn || "-"}</span></div>
                                         <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Jenis Kelamin</span><span className="font-semibold text-slate-800">{studentData.gender === 'P' ? 'Perempuan' : 'Laki-laki'}</span></div>
                                         <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Tempat, Tgl Lahir</span><span className="font-semibold text-slate-800 text-right">{studentData.birth_place}, {studentData.birth_date}</span></div>
                                         <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Agama</span><span className="font-semibold text-slate-800">{studentData.religion || 'Islam'}</span></div>
@@ -364,8 +361,7 @@ export default function CivitasSiswaShow({ studentId = 'sis-001' }) {
                     className="space-y-3.5"
                 >
                     <Input label="Nama Lengkap" required value={profileForm.name} onChange={(e) => setProfileForm((p) => ({ ...p, name: e.target.value }))} />
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <Input label="NIS" required value={profileForm.nis} onChange={(e) => setProfileForm((p) => ({ ...p, nis: e.target.value }))} />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <Input label="NISN" required value={profileForm.nisn} onChange={(e) => setProfileForm((p) => ({ ...p, nisn: e.target.value }))} />
                         <Select
                             label="Unit SMK"

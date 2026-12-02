@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from '@inertiajs/react';
+import { useDispatch, useSelector } from 'react-redux';
 import { CheckCircle2, Clock, Edit3, FileCheck, Plus, ShieldAlert, Users } from 'lucide-react';
 import { toast } from 'react-toastify';
 import AppLayout from '../../layouts/AppLayout';
@@ -7,39 +8,82 @@ import PageHeader from '../../components/common/PageHeader';
 import StatCard from '../../components/common/StatCard';
 import DataTable from '../../components/tables/DataTable';
 import Modal from '../../components/common/Modal';
-import { Badge, Button, Input, Select } from '../../components/ui';
-
-const STUDENT_ATTENDANCE = [
-    { id: 'sis-001', name: 'Randi Pangalila Putra', nis: '2024001', className: 'XII RPL 1', campus: 'Putra', residence: 'Reguler / Kos', tapIn: '06:34:12', tapOut: '15:12:04', status: 'PRESENT', statusLabel: 'Hadir Tepat Waktu' },
-    { id: 'sis-002', name: 'Muhammad Ilham', nis: '20260102', className: 'X TKJ 1', campus: 'Putra', residence: 'Reguler', tapIn: '07:12:20', tapOut: '-', status: 'LATE', statusLabel: 'Terlambat 12 Mnt' },
-    { id: 'sis-005', name: 'Faris Dimas Hidayatullah', nis: '2024005', className: 'XI TKJ 1', campus: 'Putra', residence: 'Piket Sekolah', tapIn: 'AUTO (07:00)', tapOut: '-', status: 'AUTO', statusLabel: 'Presensi Otomatis' },
-    { id: 'sis-004', name: 'Siti Nurhaliza', nis: '20260103', className: 'XI TB 1', campus: 'Putri', residence: 'Reguler', tapIn: '06:41:08', tapOut: '15:08:44', status: 'PRESENT', statusLabel: 'Hadir Tepat Waktu' },
-    { id: 'sis-006', name: 'Aisyah Putri Azzahra', nis: '2024004', className: 'X TB 1', campus: 'Putri', residence: 'Reguler', tapIn: '06:38:15', tapOut: '-', status: 'PRESENT', statusLabel: 'Hadir Tepat Waktu' },
-    { id: 'sis-007', name: 'Bagus Setiawan', nis: '20260105', className: 'XII TKJ 2', campus: 'Putra', residence: 'Reguler', tapIn: '-', tapOut: '-', status: 'ABSENT', statusLabel: 'Belum Tap / Alpa' },
-];
+import { Badge, Button, Combobox, Input, Select } from '../../components/ui';
+import { correctStudentDailyLog } from '../../store/slices/attendanceSlice';
+import { sanitizeText, useActionLock } from '../../utils/security';
 
 const STATUS_TONE = {
     PRESENT: 'emerald',
     LATE: 'amber',
     AUTO: 'purple',
+    LEAVE: 'blue',
     ABSENT: 'rose',
 };
 
+const CORRECTION_MAP = {
+    PRESENT: { label: 'Hadir (Tap Manual)' },
+    LATE: { label: 'Terlambat (Dalam Toleransi)' },
+    AUTO: { label: 'Izin / Piket Khusus' },
+    ABSENT: { label: 'Alpa' },
+};
+
 export default function PresensiSiswa() {
+    const dispatch = useDispatch();
+    const { studentDailyLogs } = useSelector((state) => state.attendance);
+    const { runLocked } = useActionLock();
+
     const [campusFilter, setCampusFilter] = useState('all');
     const [statusFilter, setStatusFilter] = useState('all');
     const [selectedStudent, setSelectedStudent] = useState(null);
-    const [correctionStatus, setCorrectionStatus] = useState('Hadir (Tap Manual)');
+    const [correctionStatus, setCorrectionStatus] = useState('PRESENT');
     const [correctionNote, setCorrectionNote] = useState('');
 
     const filteredData = useMemo(
         () =>
-            STUDENT_ATTENDANCE.filter((row) => {
+            studentDailyLogs.filter((row) => {
                 if (campusFilter !== 'all' && row.campus !== campusFilter) return false;
                 if (statusFilter !== 'all' && row.status !== statusFilter) return false;
                 return true;
             }),
-        [campusFilter, statusFilter],
+        [studentDailyLogs, campusFilter, statusFilter],
+    );
+
+    const openCorrection = (student) => {
+        setSelectedStudent(student);
+        setCorrectionStatus(student.status || 'PRESENT');
+        setCorrectionNote(student.note || '');
+    };
+
+    const handleSaveCorrection = (e) => {
+        e.preventDefault();
+        if (!selectedStudent) return;
+        runLocked(() => {
+            const safeNote = sanitizeText(correctionNote, { maxLength: 200 });
+            const nextLabel = CORRECTION_MAP[correctionStatus]?.label || 'Hadir (Tap Manual)';
+            const nowTime = new Date().toTimeString().slice(0, 8);
+            dispatch(
+                correctStudentDailyLog({
+                    id: selectedStudent.id,
+                    status: correctionStatus,
+                    statusLabel: nextLabel,
+                    note: safeNote,
+                    tapIn: correctionStatus === 'PRESENT' && selectedStudent.tapIn === '-' ? `${nowTime}` : selectedStudent.tapIn,
+                }),
+            );
+            toast.success(`Koreksi presensi untuk ${selectedStudent.name} (${nextLabel}) tersimpan.`);
+            setSelectedStudent(null);
+            setCorrectionNote('');
+        });
+    };
+
+    const counts = useMemo(
+        () => ({
+            present: studentDailyLogs.filter((s) => s.status === 'PRESENT').length,
+            late: studentDailyLogs.filter((s) => s.status === 'LATE').length,
+            excused: studentDailyLogs.filter((s) => s.status === 'AUTO' || s.status === 'LEAVE').length,
+            absent: studentDailyLogs.filter((s) => s.status === 'ABSENT').length,
+        }),
+        [studentDailyLogs],
     );
 
     const columns = useMemo(
@@ -53,7 +97,7 @@ export default function PresensiSiswa() {
                             {row.original.name}
                         </Link>
                         <div className="text-[11px] text-slate-400 font-mono">
-                            NIS {row.original.nis} &bull; {row.original.className}
+                            NISN {row.original.nisn} &bull; {row.original.className}
                         </div>
                     </div>
                 ),
@@ -69,9 +113,12 @@ export default function PresensiSiswa() {
                 header: 'Status Kehadiran',
                 accessorKey: 'statusLabel',
                 cell: ({ row }) => (
-                    <Badge tone={STATUS_TONE[row.original.status] || 'slate'} dot>
-                        {row.original.statusLabel}
-                    </Badge>
+                    <div>
+                        <Badge tone={STATUS_TONE[row.original.status] || 'slate'} dot>
+                            {row.original.statusLabel}
+                        </Badge>
+                        {row.original.note ? <p className="text-[10px] text-slate-400 mt-0.5">{row.original.note}</p> : null}
+                    </div>
                 ),
             },
             {
@@ -84,7 +131,7 @@ export default function PresensiSiswa() {
                         variant="ghost"
                         size="xs"
                         leftIcon={Edit3}
-                        onClick={() => setSelectedStudent(row.original)}
+                        onClick={() => openCorrection(row.original)}
                     >
                         Koreksi
                     </Button>
@@ -110,17 +157,17 @@ export default function PresensiSiswa() {
             />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <StatCard title="HADIR TEPAT WAKTU" value={518} unit="Siswa" subtitle="Tap sebelum 07:00 WIB" color="emerald" icon={CheckCircle2} />
-                <StatCard title="TERLAMBAT (LATE)" value={14} unit="Siswa" subtitle="Tap 07:01 – 07:30 WIB" color="orange" icon={Clock} />
-                <StatCard title="IZIN / PIKET OTOMATIS" value={18} unit="Siswa" subtitle="E-Perizinan & Otomatis" color="purple" icon={FileCheck} />
-                <StatCard title="BELUM TAP / ALPA" value={6} unit="Siswa" subtitle="Belum ada catatan gerbang" color="rose" icon={ShieldAlert} />
+                <StatCard title="HADIR TEPAT WAKTU" value={counts.present} unit="Siswa" subtitle="Tap sebelum 07:00 WIB" color="emerald" icon={CheckCircle2} />
+                <StatCard title="TERLAMBAT (LATE)" value={counts.late} unit="Siswa" subtitle="Tap 07:01 – 07:30 WIB" color="orange" icon={Clock} />
+                <StatCard title="IZIN / PIKET OTOMATIS" value={counts.excused} unit="Siswa" subtitle="E-Perizinan & Otomatis" color="purple" icon={FileCheck} />
+                <StatCard title="BELUM TAP / ALPA" value={counts.absent} unit="Siswa" subtitle="Belum ada catatan gerbang" color="rose" icon={ShieldAlert} />
             </div>
 
             <DataTable
                 title="Daftar Kehadiran Harian Siswa"
                 subtitle="Terhubung langsung dengan terminal RFID gerbang, jadwal presensi, dan aturan presensi otomatis."
                 countLabel="Siswa"
-                searchPlaceholder="Cari nama, NIS, rombel..."
+                searchPlaceholder="Cari nama, NISN, rombel..."
                 data={filteredData}
                 columns={columns}
                 exportFilename="presensi-siswa-harian.csv"
@@ -147,13 +194,19 @@ export default function PresensiSiswa() {
                                 { value: 'PRESENT', label: 'Hadir' },
                                 { value: 'LATE', label: 'Terlambat' },
                                 { value: 'AUTO', label: 'Otomatis' },
+                                { value: 'LEAVE', label: 'Izin / Sakit' },
                                 { value: 'ABSENT', label: 'Belum Tap' },
                             ]}
                         />
                     </>
                 )}
                 actions={(
-                    <Button variant="primary" size="sm" leftIcon={Plus} onClick={() => setSelectedStudent({ name: 'Verifikasi Manual Siswa' })}>
+                    <Button
+                        variant="primary"
+                        size="sm"
+                        leftIcon={Plus}
+                        onClick={() => openCorrection(studentDailyLogs[0] || { id: 'sis-001', name: 'Randi Pangalila Putra' })}
+                    >
                         + Verifikasi Manual
                     </Button>
                 )}
@@ -169,24 +222,29 @@ export default function PresensiSiswa() {
                 title="Verifikasi / Koreksi Kehadiran Siswa"
                 subtitle={selectedStudent?.name}
             >
-                <form
-                    onSubmit={(e) => {
-                        e.preventDefault();
-                        toast.success(`Koreksi presensi untuk ${selectedStudent?.name} (${correctionStatus}) tersimpan.`);
-                        setSelectedStudent(null);
-                        setCorrectionNote('');
-                    }}
-                    className="space-y-3.5"
-                >
+                <form onSubmit={handleSaveCorrection} className="space-y-3.5">
+                    <Combobox
+                        label="Siswa"
+                        value={selectedStudent?.name || ''}
+                        onChange={(val) => {
+                            const found = studentDailyLogs.find((s) => s.name === val);
+                            if (found) setSelectedStudent(found);
+                        }}
+                        options={studentDailyLogs.map((s) => ({
+                            value: s.name,
+                            label: s.name,
+                            description: `${s.className} • NISN ${s.nisn}`,
+                        }))}
+                    />
                     <Select
                         label="Status Kehadiran Baru"
                         value={correctionStatus}
                         onChange={(e) => setCorrectionStatus(e.target.value)}
                         options={[
-                            { value: 'Hadir (Tap Manual)', label: 'Hadir (Tap Manual)' },
-                            { value: 'Terlambat (Masih dalam batas toleransi)', label: 'Terlambat (Dalam Toleransi)' },
-                            { value: 'Izin / Piket Khusus', label: 'Izin / Piket Khusus' },
-                            { value: 'Alpa', label: 'Alpa' },
+                            { value: 'PRESENT', label: 'Hadir (Tap Manual)' },
+                            { value: 'LATE', label: 'Terlambat (Dalam Toleransi)' },
+                            { value: 'AUTO', label: 'Izin / Piket Khusus' },
+                            { value: 'ABSENT', label: 'Alpa' },
                         ]}
                     />
                     <Input

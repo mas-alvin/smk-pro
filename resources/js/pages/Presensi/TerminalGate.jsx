@@ -1,13 +1,56 @@
 import React, { useState } from 'react';
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
+import { Plus } from 'lucide-react';
 import AppLayout from '../../layouts/AppLayout';
 import PageHeader from '../../components/common/PageHeader';
 import Modal from '../../components/common/Modal';
+import { Button, Combobox, Input, Select } from '../../components/ui';
+import { addManualGateTap } from '../../store/slices/attendanceSlice';
+import { sanitizeText, useActionLock } from '../../utils/security';
 
 export default function PresensiTerminalGate() {
+    const dispatch = useDispatch();
     const { terminals, recentGateTaps: recentTaps } = useSelector((state) => state.attendance);
+    const { students = [] } = useSelector((state) => state.civitas || {});
+    const { runLocked } = useActionLock();
+
     const [showTapModal, setShowTapModal] = useState(false);
+    const [form, setForm] = useState({
+        name: students[0]?.name || 'Randi Pangalila Putra',
+        terminalCode: terminals[0]?.code || 'GATE-PTRA-01',
+        direction: 'IN',
+    });
+
+    const handleSubmitTap = (e) => {
+        e.preventDefault();
+        runLocked(() => {
+            const safeName = sanitizeText(form.name, { maxLength: 120 });
+            if (!safeName) {
+                toast.error('Nama civitas wajib diisi.');
+                return;
+            }
+            const matched = students.find((s) => s.name === safeName);
+            const selectedTerminal = terminals.find((t) => t.code === form.terminalCode) || terminals[0];
+            const nowTime = new Date().toTimeString().slice(0, 8);
+            dispatch(
+                addManualGateTap({
+                    terminalCode: form.terminalCode,
+                    tap: {
+                        name: safeName,
+                        role: matched ? `Siswa - ${matched.rombel}` : 'Civitas / Tamu Resmi',
+                        card_uid: matched?.rfid_uid || 'MANUAL-POS',
+                        time: nowTime,
+                        terminal: selectedTerminal?.name || form.terminalCode,
+                        direction: form.direction,
+                        gate_action: 'BARRIER_OPENED',
+                    },
+                }),
+            );
+            setShowTapModal(false);
+            toast.success(`Event tap manual (${form.direction}) untuk "${safeName}" tercatat & palang dibuka.`);
+        });
+    };
 
     return (
         <AppLayout title="Terminal Gerbang" breadcrumb={[{ label: 'Gerbang RFID & Aturan', href: '/presensi/rfid' }, { label: 'Terminal Gerbang' }]}>
@@ -45,9 +88,9 @@ export default function PresensiTerminalGate() {
                         <h3 className="font-bold text-slate-800 text-sm md:text-base">Live Stream Tap Gerbang Satpam Terkini</h3>
                         <p className="text-xs text-slate-500">Event verifikasi waktu nyata yang diterima gateway server dari sensor RFID.</p>
                     </div>
-                    <button type="button" onClick={() => setShowTapModal(true)} className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-sm text-xs font-semibold shadow-2xs cursor-pointer shrink-0 self-start sm:self-auto">
-                        + Tap Manual Satpam
-                    </button>
+                    <Button variant="primary" size="sm" leftIcon={Plus} onClick={() => setShowTapModal(true)} className="shrink-0 self-start sm:self-auto">
+                        Tap Manual Satpam
+                    </Button>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -61,7 +104,7 @@ export default function PresensiTerminalGate() {
                                     <p className="font-bold text-slate-900 truncate">{tap.name}</p>
                                     <span className="text-[10px] font-mono text-slate-400">{tap.time}</span>
                                 </div>
-                                <p className="text-[11px] text-slate-500 mt-0.5">{tap.role}</p>
+                                <p className="text-[11px] text-slate-500 mt-0.5">{tap.role} &bull; {tap.direction}</p>
                                 <div className="mt-2 flex items-center justify-between text-[10px]">
                                     <span className="font-mono font-semibold text-slate-600 bg-white px-1.5 py-0.5 rounded border border-slate-200">UID: {tap.card_uid}</span>
                                     <span className="px-1.5 py-0.5 rounded font-bold bg-emerald-100 text-emerald-800">PALANG TERBUKA</span>
@@ -72,14 +115,38 @@ export default function PresensiTerminalGate() {
                 </div>
             </div>
 
-            <Modal open={showTapModal} onClose={() => setShowTapModal(false)} title="Input Tap Manual Satpam / Pos Kos">
-                <div className="space-y-3">
-                    <input type="text" placeholder="Nama siswa / guru..." className="w-full border border-slate-200 rounded-sm px-3 py-2" />
-                    <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">
-                        <button type="button" onClick={() => setShowTapModal(false)} className="px-3 py-1.5 bg-slate-100 text-slate-700 rounded-sm font-semibold cursor-pointer">Batal</button>
-                        <button type="button" onClick={() => { setShowTapModal(false); toast.success('Event tap manual satpam berhasil dicatat.'); }} className="px-3.5 py-1.5 bg-emerald-600 text-white rounded-sm font-semibold cursor-pointer">Catat Event</button>
+            <Modal open={showTapModal} onClose={() => setShowTapModal(false)} title="Input Tap Manual Satpam / Pos Gerbang">
+                <form onSubmit={handleSubmitTap} className="space-y-3.5">
+                    <Combobox
+                        label="Pilih Siswa / Civitas"
+                        required
+                        options={students.map((s) => ({ value: s.name, label: s.name, description: `${s.rombel} • UID ${s.rfid_uid}` }))}
+                        value={form.name}
+                        onChange={(val) => setForm((p) => ({ ...p, name: val }))}
+                        placeholder="Ketik nama siswa atau guru..."
+                    />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <Select
+                            label="Terminal Gerbang"
+                            value={form.terminalCode}
+                            onChange={(e) => setForm((p) => ({ ...p, terminalCode: e.target.value }))}
+                            options={terminals.map((t) => ({ value: t.code, label: `${t.code} — ${t.name}` }))}
+                        />
+                        <Select
+                            label="Arah Pergerakan"
+                            value={form.direction}
+                            onChange={(e) => setForm((p) => ({ ...p, direction: e.target.value }))}
+                            options={[
+                                { value: 'IN', label: 'Masuk Gerbang (CHECK_IN)' },
+                                { value: 'OUT', label: 'Keluar Gerbang (CHECK_OUT)' },
+                            ]}
+                        />
                     </div>
-                </div>
+                    <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">
+                        <Button variant="secondary" size="sm" onClick={() => setShowTapModal(false)}>Batal</Button>
+                        <Button type="submit" variant="primary" size="sm">Catat Event</Button>
+                    </div>
+                </form>
             </Modal>
         </AppLayout>
     );

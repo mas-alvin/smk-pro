@@ -38,7 +38,7 @@ export default function PresensiOtomatis() {
 
     const [form, setForm] = useState({
         student_name: 'Faris Dimas Hidayatullah',
-        activity: 'Piket Dapur Pesantren',
+        activity: 'Piket Tata Laksana & Kebersihan Lab',
         status_effect: 'Hadir Otomatis (Bebas Telat Pagi)',
         days: ['Senin'],
         start_date: '2026-12-01',
@@ -172,12 +172,12 @@ export default function PresensiOtomatis() {
                 variant="list"
                 icon={RefreshCw}
                 title="Presensi Otomatis (Jadwal Khusus)"
-                description="Atur pengecualian presensi otomatis bagi siswa dengan tugas khusus pesantren (seperti piket dapur) pada hari dan rentang tanggal tertentu — kosongkan tanggal agar berlaku terus-menerus."
+                description="Atur pengecualian presensi otomatis bagi siswa dengan tugas operasional sekolah (seperti piket lab/bengkel atau OSIS) pada hari dan rentang tanggal tertentu — kosongkan tanggal agar berlaku terus-menerus."
             />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <StatCard title="ATURAN OTOMATIS AKTIF" value={rules.filter((r) => r.active).length} unit="Aturan" subtitle="Berlaku untuk jadwal piket" color="emerald" icon={CheckCircle2} />
-                <StatCard title="SISWA TERJADWAL KHUSUS" value={rules.length} unit="Siswa" subtitle="Piket Dapur, Masjid, Keamanan" color="blue" icon={Users} />
+                <StatCard title="SISWA TERJADWAL KHUSUS" value={rules.length} unit="Siswa" subtitle="Piket Lab, UKS, & Keamanan Sekolah" color="blue" icon={Users} />
                 <StatCard title="BERLAKU TERUS-MENERUS" value={foreverCount} unit="Aturan" subtitle="Tanpa batas tanggal akhir" color="purple" icon={RefreshCw} />
                 <StatCard title="TERCATAT OTOMATIS HARI INI" value={5} unit="Presensi" subtitle="Bebas penalti terlambat" color="orange" icon={Clock} />
             </div>
@@ -237,7 +237,7 @@ export default function PresensiOtomatis() {
                         options={STUDENT_OPTIONS}
                         value={form.student_name}
                         onChange={(val) => setForm((p) => ({ ...p, student_name: val }))}
-                        placeholder="Cari nama atau NIS siswa..."
+                        placeholder="Cari nama siswa..."
                     />
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -246,7 +246,7 @@ export default function PresensiOtomatis() {
                             value={form.activity}
                             onChange={(e) => setForm((p) => ({ ...p, activity: e.target.value }))}
                             options={[
-                                { value: 'Piket Dapur Pesantren', label: 'Piket Dapur Pesantren' },
+                                { value: 'Piket Kebersihan & UKS', label: 'Piket Kebersihan & UKS' },
                                 { value: 'Piket Tata Laksana & Kebersihan Lab', label: 'Piket Tata Laksana & Kebersihan Lab' },
                                 { value: 'Piket Keamanan / Penerima Tamu', label: 'Piket Keamanan / Penerima Tamu' },
                                 { value: 'Petugas Upacara / OSIS', label: 'Petugas Upacara / OSIS' },

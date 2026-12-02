@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
 import { Briefcase, CheckCircle2, Clock, FileCheck } from 'lucide-react';
 import { toast } from 'react-toastify';
 import AppLayout from '../../layouts/AppLayout';
@@ -6,22 +7,55 @@ import PageHeader from '../../components/common/PageHeader';
 import StatCard from '../../components/common/StatCard';
 import DataTable from '../../components/tables/DataTable';
 import Modal from '../../components/common/Modal';
-
-const TEACHER_LOGS = [
-    { id: '1', name: 'Ahmad Fauzi, S.Kom', nip: '198804152015051001 • Kaprog RPL', campus: 'Unit SMK Putra', schedule: '07:30 – 09:45 WIB (XII RPL 1)', tap: '06:38:10 WIB', status: 'Hadir • Jurnal Aktif' },
-    { id: '2', name: 'Ahmad Fauzi, S.Kom', nip: '198804152015051001 • Pembimbing TKJ', campus: 'Unit SMK Putri', schedule: '13:00 – 14:30 WIB (XI TB 1)', tap: '-', status: 'Menunggu Tap Siang' },
-    { id: '3', name: 'Nur Lailatul, S.Pd', nip: '199208152019032003 • B. Inggris', campus: 'Unit SMK Putri', schedule: '07:30 – 09:00 WIB (X TB 1)', tap: '06:48:30 WIB', status: 'Hadir Tepat Waktu' },
-    { id: '4', name: 'Budi Santoso, S.T', nip: '198508192014011002 • Kaprog TKJ', campus: 'Unit SMK Putra', schedule: '07:30 – 11:00 WIB (XI TKJ 2)', tap: '06:42:05 WIB', status: 'Hadir Tepat Waktu' },
-    { id: '5', name: 'Siti Aminah, M.Kom', nip: '199002112016032004 • Wali XI RPL 1', campus: 'Unit SMK Putra', schedule: '10:00 – 12:15 WIB (XI RPL 1)', tap: 'DINAS LUAR', status: 'Tugas Luar (LKS)' },
-];
+import { Badge, Button, Input, Select } from '../../components/ui';
+import { correctTeacherDailyLog } from '../../store/slices/attendanceSlice';
+import { sanitizeText, useActionLock } from '../../utils/security';
 
 export default function PresensiGuru() {
+    const dispatch = useDispatch();
+    const { teacherDailyLogs } = useSelector((state) => state.attendance);
+    const { runLocked } = useActionLock();
+
     const [campusFilter, setCampusFilter] = useState('all');
     const [selectedTeacher, setSelectedTeacher] = useState(null);
+    const [statusValue, setStatusValue] = useState('Hadir (Tap Manual Unit SMK)');
+    const [tapValue, setTapValue] = useState('06:45:00 WIB');
 
     const filteredData = useMemo(
-        () => TEACHER_LOGS.filter((row) => campusFilter === 'all' || row.campus.includes(campusFilter)),
-        [campusFilter],
+        () => teacherDailyLogs.filter((row) => campusFilter === 'all' || row.campus.includes(campusFilter)),
+        [teacherDailyLogs, campusFilter],
+    );
+
+    const openEdit = (row) => {
+        setSelectedTeacher(row);
+        setStatusValue(row.status);
+        setTapValue(row.tap === '-' ? '06:45:00 WIB' : row.tap);
+    };
+
+    const handleSave = (e) => {
+        e.preventDefault();
+        if (!selectedTeacher) return;
+        runLocked(() => {
+            dispatch(
+                correctTeacherDailyLog({
+                    id: selectedTeacher.id,
+                    status: sanitizeText(statusValue, { maxLength: 60 }),
+                    tap: statusValue.includes('Dinas') ? 'DINAS LUAR' : sanitizeText(tapValue, { maxLength: 30 }),
+                }),
+            );
+            toast.success(`Koreksi presensi ${selectedTeacher.name} (${selectedTeacher.campus}) tersimpan.`);
+            setSelectedTeacher(null);
+        });
+    };
+
+    const stats = useMemo(
+        () => ({
+            total: teacherDailyLogs.length,
+            confirmed: teacherDailyLogs.filter((t) => String(t.status).includes('Hadir')).length,
+            pending: teacherDailyLogs.filter((t) => String(t.status).includes('Menunggu')).length,
+            duty: teacherDailyLogs.filter((t) => String(t.status).includes('Tugas')).length,
+        }),
+        [teacherDailyLogs],
     );
 
     const columns = useMemo(
@@ -30,8 +64,16 @@ export default function PresensiGuru() {
             { header: 'Lokasi Tugas', accessorKey: 'campus' },
             { header: 'Jadwal Mengajar', accessorKey: 'schedule' },
             { header: 'Tap Gerbang', accessorKey: 'tap', cell: ({ getValue }) => <span className="font-mono font-semibold text-emerald-700">{getValue()}</span> },
-            { header: 'Status', accessorKey: 'status', cell: ({ getValue }) => <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">{getValue()}</span> },
-            { id: 'actions', header: 'Aksi', meta: { align: 'right' }, enableSorting: false, cell: ({ row }) => <button type="button" onClick={() => setSelectedTeacher(row.original)} className="text-emerald-700 font-semibold text-xs cursor-pointer">Koreksi →</button> },
+            {
+                header: 'Status',
+                accessorKey: 'status',
+                cell: ({ getValue }) => (
+                    <Badge tone={String(getValue()).includes('Menunggu') ? 'amber' : 'emerald'} dot>
+                        {getValue()}
+                    </Badge>
+                ),
+            },
+            { id: 'actions', header: 'Aksi', meta: { align: 'right' }, enableSorting: false, cell: ({ row }) => <button type="button" onClick={() => openEdit(row.original)} className="text-emerald-700 font-semibold text-xs cursor-pointer">Koreksi &rarr;</button> },
         ],
         [],
     );
@@ -41,10 +83,10 @@ export default function PresensiGuru() {
             <PageHeader variant="list" title="Presensi Guru & Staf Multi-Lokasi" description="Evaluasi kehadiran guru di Unit SMK Putra maupun Unit SMK Putri sebelum membuka & mengisi jurnal mata pelajaran." />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <StatCard title="TOTAL PENUGASAN HARI INI" value={34} unit="Tugas" subtitle="Putra & Putri digabung" color="blue" icon={Briefcase} />
-                <StatCard title="TERKONFIRMASI HADIR" value={29} unit="Tugas" subtitle="Tap RFID sesuai lokasi unit SMK tugas" color="emerald" icon={CheckCircle2} />
-                <StatCard title="BELUM TAP (PENDING)" value={3} unit="Tugas" subtitle="Menunggu jam masuk lokasi" color="orange" icon={Clock} />
-                <StatCard title="DINAS / TUGAS LUAR" value={2} unit="Tugas" subtitle="Disetujui via E-Perizinan" color="purple" icon={FileCheck} />
+                <StatCard title="TOTAL PENUGASAN HARI INI" value={stats.total} unit="Tugas" subtitle="Putra & Putri digabung" color="blue" icon={Briefcase} />
+                <StatCard title="TERKONFIRMASI HADIR" value={stats.confirmed} unit="Tugas" subtitle="Tap RFID sesuai lokasi unit SMK tugas" color="emerald" icon={CheckCircle2} />
+                <StatCard title="BELUM TAP (PENDING)" value={stats.pending} unit="Tugas" subtitle="Menunggu jam masuk lokasi" color="orange" icon={Clock} />
+                <StatCard title="DINAS / TUGAS LUAR" value={stats.duty} unit="Tugas" subtitle="Disetujui via E-Perizinan" color="purple" icon={FileCheck} />
             </div>
 
             <DataTable
@@ -55,27 +97,40 @@ export default function PresensiGuru() {
                 columns={columns}
                 exportFilename="presensi-guru-staf.csv"
                 filters={(
-                    <select value={campusFilter} onChange={(e) => setCampusFilter(e.target.value)} className="bg-slate-50 border border-slate-200 rounded-sm px-2.5 py-1.5 text-xs font-medium cursor-pointer">
-                        <option value="all">Semua Lokasi</option>
-                        <option value="Putra">Unit SMK Putra</option>
-                        <option value="Putri">Unit SMK Putri</option>
-                    </select>
+                    <Select
+                        inlinePrefix="Lokasi:"
+                        size="sm"
+                        value={campusFilter}
+                        onChange={(e) => setCampusFilter(e.target.value)}
+                        options={[
+                            { value: 'all', label: 'Semua Lokasi' },
+                            { value: 'Putra', label: 'Unit SMK Putra' },
+                            { value: 'Putri', label: 'Unit SMK Putri' },
+                        ]}
+                    />
                 )}
                 onResetFilters={() => setCampusFilter('all')}
             />
 
             <Modal open={Boolean(selectedTeacher)} onClose={() => setSelectedTeacher(null)} title="Koreksi Kehadiran Penugasan Guru" subtitle={selectedTeacher ? `${selectedTeacher.name} (${selectedTeacher.campus})` : ''}>
-                <div className="space-y-3">
-                    <select className="w-full border border-slate-200 rounded-sm px-3 py-2">
-                        <option>Hadir (Tap Manual Unit SMK)</option>
-                        <option>Tugas Dinas Luar</option>
-                        <option>Izin / Sakit</option>
-                    </select>
+                <form onSubmit={handleSave} className="space-y-3.5">
+                    <Select
+                        label="Status Kehadiran Baru"
+                        value={statusValue}
+                        onChange={(e) => setStatusValue(e.target.value)}
+                        options={[
+                            { value: 'Hadir (Tap Manual Unit SMK)', label: 'Hadir (Tap Manual Unit SMK)' },
+                            { value: 'Tugas Dinas Luar', label: 'Tugas Dinas Luar (Bebas Tap Lokasi)' },
+                            { value: 'Izin / Sakit', label: 'Izin / Sakit' },
+                            { value: 'Menunggu Tap Siang', label: 'Menunggu Tap Lokasi' },
+                        ]}
+                    />
+                    <Input label="Waktu Tap Tercatat" value={tapValue} onChange={(e) => setTapValue(e.target.value)} />
                     <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">
-                        <button type="button" onClick={() => setSelectedTeacher(null)} className="px-3 py-1.5 bg-slate-100 text-slate-700 rounded-sm font-semibold cursor-pointer">Batal</button>
-                        <button type="button" onClick={() => { setSelectedTeacher(null); toast.success('Koreksi presensi guru berhasil disimpan.'); }} className="px-3.5 py-1.5 bg-emerald-600 text-white rounded-sm font-semibold cursor-pointer">Simpan Perubahan</button>
+                        <Button variant="secondary" size="sm" onClick={() => setSelectedTeacher(null)}>Batal</Button>
+                        <Button type="submit" variant="primary" size="sm">Simpan Perubahan</Button>
                     </div>
-                </div>
+                </form>
             </Modal>
         </AppLayout>
     );

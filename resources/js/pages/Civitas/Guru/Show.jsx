@@ -115,7 +115,7 @@ export default function CivitasGuruShow({ teacherId = 'gur-001' }) {
                 backHref="/civitas/guru"
                 backTooltip="Kembali ke Direktori Guru"
                 title={teacherData.name || 'Profil Guru'}
-                description={`Profil 360° Pendidik • NIY ${teacherData.niy || '-'} • ${teacherData.subject} • ${teacherData.homebase}`}
+                description={`Profil 360° Pendidik • ${teacherData.subject} • ${teacherData.homebase}`}
             />
 
             {/* Two-Column Split: Left Portrait Card | Right Folder Tabs */}
@@ -154,10 +154,7 @@ export default function CivitasGuruShow({ teacherId = 'gur-001' }) {
                     </div>
 
                     <div className="p-5 space-y-2.5 text-xs">
-                        <div className="flex justify-between gap-3 py-1 border-b border-slate-100">
-                            <span className="text-slate-500">NIY</span>
-                            <span className="font-mono font-semibold text-slate-900">{teacherData.niy || '-'}</span>
-                        </div>
+
                         <div className="flex justify-between gap-3 py-1 border-b border-slate-100">
                             <span className="text-slate-500">NIP / NUPTK</span>
                             <span className="font-mono font-semibold text-slate-800">{teacherData.nip || '-'}</span>
@@ -228,7 +225,7 @@ export default function CivitasGuruShow({ teacherId = 'gur-001' }) {
                                         <h3 className="font-bold text-slate-900 text-sm">Status Kepegawaian</h3>
                                     </div>
                                     <div className="divide-y divide-slate-100">
-                                        <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">NIY / NIP</span><span className="font-mono font-semibold text-slate-800">{teacherData.niy} / {teacherData.nip}</span></div>
+                                        <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">NIP / NUPTK</span><span className="font-mono font-semibold text-slate-800">{teacherData.nip || "-"}</span></div>
                                         <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Status Pegawai</span><span className="font-semibold text-slate-900 text-right">{teacherData.employment_status}</span></div>
                                         <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Rumpun Guru</span><span className="font-semibold text-slate-800 text-right">{teacherData.type}</span></div>
                                         <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Tahun Bergabung</span><span className="font-semibold text-slate-800">{teacherData.join_year}</span></div>
@@ -264,8 +261,8 @@ export default function CivitasGuruShow({ teacherId = 'gur-001' }) {
                                     <h3 className="font-bold text-slate-900 text-sm pb-2 border-b border-slate-100 flex items-center gap-2">
                                         <MapPin className="w-4 h-4 text-emerald-700" /> Penugasan Unit &amp; Lokasi
                                     </h3>
-                                    <div className="flex justify-between py-2 border-b border-slate-100"><span className="text-slate-500">Homebase Utama</span><span className="font-semibold text-slate-800">{teacherData.homebase}</span></div>
-                                    <div className="flex justify-between py-2 border-b border-slate-100"><span className="text-slate-500">Izin Lintas Unit Pa/Pi</span><Badge tone={teacherData.cross_campus ? 'purple' : 'slate'}>{teacherData.cross_campus ? 'Diizinkan Putra/Putri' : 'Homebase Tunggal'}</Badge></div>
+                                    <div className="flex justify-between py-2 border-b border-slate-100"><span className="text-slate-500">Penempatan Unit</span><span className="font-semibold text-slate-800">{teacherData.homebase}</span></div>
+                                    <div className="flex justify-between py-2 border-b border-slate-100"><span className="text-slate-500">Izin Lintas Unit Pa/Pi</span><Badge tone={teacherData.cross_campus ? 'purple' : 'slate'}>{teacherData.cross_campus ? 'Diizinkan Putra/Putri' : 'Satu Unit Saja'}</Badge></div>
                                     <div className="flex justify-between py-2 border-b border-slate-100"><span className="text-slate-500">Mapel Utama</span><span className="font-semibold text-slate-800">{teacherData.subject}</span></div>
                                 </div>
                                 <div className="space-y-2">
@@ -300,11 +297,10 @@ export default function CivitasGuruShow({ teacherId = 'gur-001' }) {
                     className="space-y-3.5"
                 >
                     <Input label="Nama Lengkap & Gelar" required value={editForm.name} onChange={(e) => setEditForm((p) => ({ ...p, name: e.target.value }))} />
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <Input label="NIY" required value={editForm.niy} onChange={(e) => setEditForm((p) => ({ ...p, niy: e.target.value }))} />
-                        <Input label="NIP" value={editForm.nip} onChange={(e) => setEditForm((p) => ({ ...p, nip: e.target.value }))} />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <Input label="NIP / NUPTK" value={editForm.nip} onChange={(e) => setEditForm((p) => ({ ...p, nip: e.target.value }))} />
                         <Select
-                            label="Homebase"
+                            label="Penempatan Unit"
                             value={editForm.homebase}
                             onChange={(e) => setEditForm((p) => ({ ...p, homebase: e.target.value }))}
                             options={[

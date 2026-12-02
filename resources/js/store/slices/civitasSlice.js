@@ -137,6 +137,54 @@ const initialState = {
             photo: null,
             ...DEFAULT_STUDENT_EXTRAS,
         },
+        {
+            id: 'sis-008',
+            nis: '2024008',
+            nisn: '0081234574',
+            name: 'Bagus Setiawan',
+            gender: 'L',
+            campus: 'Putra',
+            rombel: 'XII TKJ 2',
+            major: 'Teknik Komputer & Jaringan (TKJ)',
+            rfid_uid: '99:10:02:3D',
+            status: 'Aktif',
+            sso_account: 'bagus.setiawan@almujtama.sch.id',
+            photo: null,
+            ...DEFAULT_STUDENT_EXTRAS,
+            homeroom_teacher: 'Budi Santoso, S.T.',
+        },
+        {
+            id: 'sis-009',
+            nis: '2024009',
+            nisn: '0081234575',
+            name: 'Zahra Maulidina',
+            gender: 'P',
+            campus: 'Putri',
+            rombel: 'XII DKV 1',
+            major: 'Desain Komunikasi Visual (DKV)',
+            rfid_uid: 'D4:51:20:8A',
+            status: 'Aktif',
+            sso_account: 'zahra.maulidina@almujtama.sch.id',
+            photo: null,
+            ...DEFAULT_STUDENT_EXTRAS,
+            homeroom_teacher: 'Siti Nurhaliza, S.Pd.',
+        },
+        {
+            id: 'sis-010',
+            nis: '2024010',
+            nisn: '0081234576',
+            name: 'Nadia Kusuma Wardani',
+            gender: 'P',
+            campus: 'Putri',
+            rombel: 'XII AKL 1',
+            major: 'Akuntansi & Keuangan Lembaga (AKL)',
+            rfid_uid: 'C1:74:89:3B',
+            status: 'Aktif',
+            sso_account: 'nadia.wardani@almujtama.sch.id',
+            photo: null,
+            ...DEFAULT_STUDENT_EXTRAS,
+            homeroom_teacher: 'Dewi Sartika, S.Sn.',
+        },
     ],
     studentAttendanceSample: [
         { date: '01 Des 2026', tap_in: '06:34:12', tap_out: '15:12:04', terminal: 'Gate Utama Putra #01', status: 'Hadir Tepat Waktu' },
@@ -703,6 +751,18 @@ const civitasSlice = createSlice({
                 state.stats.guru_lintas_unit += 1;
             }
         },
+        addStaff(state, action) {
+            state.staffMembers.unshift(action.payload);
+            state.stats.total_staf += 1;
+        },
+        updateStaff(state, action) {
+            const { id, changes } = action.payload;
+            state.staffMembers = state.staffMembers.map((item) => (item.id === id ? { ...item, ...changes } : item));
+        },
+        removeStaff(state, action) {
+            state.staffMembers = state.staffMembers.filter((item) => item.id !== action.payload);
+            state.stats.total_staf = Math.max(0, state.stats.total_staf - 1);
+        },
     },
 });
 
@@ -722,6 +782,9 @@ export const {
     saveWaliPlotting,
     removeWaliPlotting,
     addTeacherAssignment,
+    addStaff,
+    updateStaff,
+    removeStaff,
 } = civitasSlice.actions;
 
 export default civitasSlice.reducer;

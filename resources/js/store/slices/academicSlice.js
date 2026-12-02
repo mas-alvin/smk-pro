@@ -119,6 +119,17 @@ const initialState = {
         { code: 'UMUM-02', name: 'Matematika Terapan & Logika Komputasi', type: 'Muatan Nasional', hours: 4, lead_teacher: 'Agus Priyono, M.Si' },
         { code: 'PKK-301', name: 'Proyek Kreatif & Kewirausahaan', type: 'Kejuruan', hours: 5, lead_teacher: 'Hendra Wijaya, S.Pd' },
     ],
+    schedules: [
+        { id: 'SCH-01', rombel: 'XII RPL 1', unit: 'Unit SMK Putra', day: 'SENIN', jpKey: 'JP1', time: '07:30 - 09:45 WIB', category: 'PRODUKTIF', code: 'RPL-301', subject: 'Pemrograman Web & Mobile', teacher: 'Ahmad Fauzi, S.Kom., M.T.', room: 'Lab Komputer 1', jp: 3 },
+        { id: 'SCH-02', rombel: 'XI RPL Putri', unit: 'Unit SMK Putri', day: 'SENIN', jpKey: 'JP3', time: '10:30 - 12:45 WIB', category: 'PRODUKTIF', code: 'RPL-202', subject: 'Basis Data & SQL', teacher: 'Ahmad Fauzi, S.Kom., M.T.', room: 'Lab RPL Putri', jp: 3 },
+        { id: 'SCH-03', rombel: 'XI TKJ 2', unit: 'Unit SMK Putra', day: 'SELASA', jpKey: 'JP1', time: '07:30 - 11:00 WIB', category: 'PRODUKTIF', code: 'TKJ-204', subject: 'Administrasi Server Jaringan', teacher: 'Budi Santoso, S.T.', room: 'Lab Jaringan TKJ', jp: 4 },
+        { id: 'SCH-04', rombel: 'X TB 1', unit: 'Unit SMK Putri', day: 'RABU', jpKey: 'JP1', time: '07:30 - 09:45 WIB', category: 'ADAPTIF', code: 'ENG-SMK', subject: 'Bahasa Inggris Kejuruan', teacher: 'Siti Nurhaliza, S.Pd.', room: 'Ruang 104 Putri', jp: 2 },
+        { id: 'SCH-05', rombel: 'XII TKJ 1', unit: 'Unit SMK Putra', day: 'RABU', jpKey: 'JP3', time: '10:00 - 12:15 WIB', category: 'ADAPTIF', code: 'ENG-SMK', subject: 'Bahasa Inggris Teknik', teacher: 'Siti Nurhaliza, S.Pd.', room: 'Ruang 202 Putra', jp: 2 },
+        { id: 'SCH-06', rombel: 'X TB 1', unit: 'Unit SMK Putri', day: 'KAMIS', jpKey: 'JP1', time: '07:30 - 10:30 WIB', category: 'PRODUKTIF', code: 'TB-103', subject: 'Desain Busana & Pola Digital', teacher: 'Dewi Sartika, S.Sn.', room: 'Studio Tata Busana Putri', jp: 4 },
+        { id: 'SCH-07', rombel: 'X TKJ 1', unit: 'Unit SMK Putra', day: 'SENIN', jpKey: 'JP1', time: '07:15 - 08:45 WIB', category: 'NORMATIF', code: 'PAI-SMK', subject: 'Pendidikan Agama & Budi Pekerti', teacher: 'Drs. H. Moh. Hasan Basri, M.Pd.I.', room: 'Ruang Teori 105 Putra', jp: 2 },
+        { id: 'SCH-08', rombel: 'XI TB 1', unit: 'Unit SMK Putri', day: 'SENIN', jpKey: 'JP3', time: '10:15 - 11:45 WIB', category: 'NORMATIF', code: 'PAI-SMK', subject: 'Pendidikan Agama & Budi Pekerti', teacher: 'Drs. H. Moh. Hasan Basri, M.Pd.I.', room: 'Ruang Teori 204 Putri', jp: 2 },
+        { id: 'SCH-09', rombel: 'X RPL 1', unit: 'Unit SMK Putra', day: 'SABTU', jpKey: 'JP2', time: '08:40 - 09:50 WIB', category: 'PRODUKTIF', code: 'RPL-202', subject: 'Basis Data & SQL Modern', teacher: 'Siti Aminah, M.Kom.', room: 'Ruang Teori X RPL', jp: 2 },
+    ],
     calendarEvents: [
         {
             id: 'EVT-01',

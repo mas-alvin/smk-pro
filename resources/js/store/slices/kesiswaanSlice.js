@@ -263,8 +263,24 @@ const kesiswaanSlice = createSlice({
     name: 'kesiswaan',
     initialState,
     reducers: {
+        addPermission(state, action) {
+            state.permissions.unshift(action.payload);
+            state.stats.total_requests += 1;
+            if (action.payload.status === 'SUBMITTED') {
+                state.stats.pending += 1;
+            } else if (action.payload.status === 'APPROVED') {
+                state.stats.approved += 1;
+            }
+        },
         updatePermissionStatus(state, action) {
             const { id, status, impact } = action.payload;
+            const prevItem = state.permissions.find((p) => p.id === id);
+            if (prevItem && prevItem.status !== status) {
+                if (prevItem.status === 'SUBMITTED') state.stats.pending = Math.max(0, state.stats.pending - 1);
+                if (prevItem.status === 'APPROVED') state.stats.approved = Math.max(0, state.stats.approved - 1);
+                if (status === 'APPROVED') state.stats.approved += 1;
+                if (status === 'SUBMITTED') state.stats.pending += 1;
+            }
             state.permissions = state.permissions.map((p) =>
                 p.id === id
                     ? {
@@ -275,8 +291,27 @@ const kesiswaanSlice = createSlice({
                     : p,
             );
         },
+        addTakzirRecord(state, action) {
+            state.takzirViolations.unshift(action.payload);
+            state.takzirStats.total_violations += 1;
+            state.takzirStats.active_cases += 1;
+        },
+        toggleTakzirStatus(state, action) {
+            state.takzirViolations = state.takzirViolations.map((item) => {
+                if (item.id !== action.payload) return item;
+                const done = item.status === 'Selesai Dibina';
+                if (done) {
+                    state.takzirStats.resolved_cases = Math.max(0, state.takzirStats.resolved_cases - 1);
+                    state.takzirStats.active_cases += 1;
+                } else {
+                    state.takzirStats.active_cases = Math.max(0, state.takzirStats.active_cases - 1);
+                    state.takzirStats.resolved_cases += 1;
+                }
+                return { ...item, status: done ? 'Dalam Pembinaan' : 'Selesai Dibina' };
+            });
+        },
     },
 });
 
-export const { updatePermissionStatus } = kesiswaanSlice.actions;
+export const { addPermission, updatePermissionStatus, addTakzirRecord, toggleTakzirStatus } = kesiswaanSlice.actions;
 export default kesiswaanSlice.reducer;
