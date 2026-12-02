@@ -635,6 +635,48 @@
         <mxCell id="tbl_ak_graduation_batches_r4" value="total_graduated : INT" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;fontStyle=0;fontColor=#0f172a;" vertex="1" parent="tbl_ak_graduation_batches">
           <mxGeometry y="112" width="260" height="21" as="geometry" />
         </mxCell>
+        <mxCell id="tbl_ak_homeroom_assignments" value="homeroom_assignments" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;rounded=1;fillColor=#047857;fontColor=#ffffff;strokeColor=#065f46;fontSize=12;" vertex="1" parent="zone_ak">
+          <mxGeometry x="1350" y="60" width="290" height="154" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_ak_homeroom_assignments_r0" value="[PK] id : BIGINT" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;fontStyle=1;fontColor=#0f172a;" vertex="1" parent="tbl_ak_homeroom_assignments">
+          <mxGeometry y="28" width="290" height="21" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_ak_homeroom_assignments_r1" value="[FK] class_id : BIGINT" style="text;strokeColor=none;fillColor=#f8fafc;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;fontStyle=2;fontColor=#0f172a;" vertex="1" parent="tbl_ak_homeroom_assignments">
+          <mxGeometry y="49" width="290" height="21" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_ak_homeroom_assignments_r2" value="[FK] academic_year_id : BIGINT" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;fontStyle=2;fontColor=#0f172a;" vertex="1" parent="tbl_ak_homeroom_assignments">
+          <mxGeometry y="70" width="290" height="21" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_ak_homeroom_assignments_r3" value="[FK] homeroom_person_id : BIGINT" style="text;strokeColor=none;fillColor=#f8fafc;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;fontStyle=2;fontColor=#0f172a;" vertex="1" parent="tbl_ak_homeroom_assignments">
+          <mxGeometry y="91" width="290" height="21" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_ak_homeroom_assignments_r4" value="[FK] counselor_person_id : BIGINT" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;fontStyle=2;fontColor=#0f172a;" vertex="1" parent="tbl_ak_homeroom_assignments">
+          <mxGeometry y="112" width="290" height="21" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_ak_homeroom_assignments_r5" value="sk_number / is_active" style="text;strokeColor=none;fillColor=#f8fafc;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;fontStyle=0;fontColor=#0f172a;" vertex="1" parent="tbl_ak_homeroom_assignments">
+          <mxGeometry y="133" width="290" height="21" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_ak_student_mutations" value="student_mutations" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;rounded=1;fillColor=#047857;fontColor=#ffffff;strokeColor=#065f46;fontSize=12;" vertex="1" parent="zone_ak">
+          <mxGeometry x="1350" y="290" width="290" height="154" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_ak_student_mutations_r0" value="[PK] id : BIGINT" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;fontStyle=1;fontColor=#0f172a;" vertex="1" parent="tbl_ak_student_mutations">
+          <mxGeometry y="28" width="290" height="21" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_ak_student_mutations_r1" value="[FK] person_id : BIGINT" style="text;strokeColor=none;fillColor=#f8fafc;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;fontStyle=2;fontColor=#0f172a;" vertex="1" parent="tbl_ak_student_mutations">
+          <mxGeometry y="49" width="290" height="21" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_ak_student_mutations_r2" value="[FK] academic_year_id : BIGINT" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;fontStyle=2;fontColor=#0f172a;" vertex="1" parent="tbl_ak_student_mutations">
+          <mxGeometry y="70" width="290" height="21" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_ak_student_mutations_r3" value="[FK] from_class_id / target_class_id" style="text;strokeColor=none;fillColor=#f8fafc;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;fontStyle=2;fontColor=#0f172a;" vertex="1" parent="tbl_ak_student_mutations">
+          <mxGeometry y="91" width="290" height="21" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_ak_student_mutations_r4" value="mutation_type : IN | OUT | TRANSFER" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;fontStyle=0;fontColor=#0f172a;" vertex="1" parent="tbl_ak_student_mutations">
+          <mxGeometry y="112" width="290" height="21" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_ak_student_mutations_r5" value="verification_status / effective_date" style="text;strokeColor=none;fillColor=#f8fafc;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;fontStyle=0;fontColor=#0f172a;" vertex="1" parent="tbl_ak_student_mutations">
+          <mxGeometry y="133" width="290" height="21" as="geometry" />
+        </mxCell>
         <mxCell id="tbl_ak_attendance_cards" value="attendance_cards" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;rounded=1;fillColor=#6d28d9;fontColor=#ffffff;strokeColor=#5b21b6;fontSize=12;" vertex="1" parent="zone_ak">
           <mxGeometry x="40" y="770" width="270" height="133" as="geometry" />
         </mxCell>
@@ -1004,79 +1046,97 @@
         <mxCell id="rel_131" value="1:M" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#047857;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_academic_years" target="tbl_ak_graduation_batches">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="rel_132" value="1:M (P1..P16)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#0f766e;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_academic_schedules" target="tbl_ak_lesson_meetings">
+        <mxCell id="rel_132" value="1:M (Wali Kelas)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#047857;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_classes" target="tbl_ak_homeroom_assignments">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="rel_133" value="1:M" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#0f766e;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_lesson_meetings" target="tbl_ak_lesson_meeting_attendances">
+        <mxCell id="rel_133" value="Wali &amp; BK" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_people" target="tbl_ak_homeroom_assignments">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="rel_134" value="1:M" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#0f766e;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_people" target="tbl_ak_lesson_meeting_attendances">
+        <mxCell id="rel_134" value="1:M" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#047857;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_academic_years" target="tbl_ak_homeroom_assignments">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="rel_135" value="1-klik tarik gerbang" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6d28d9;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_student_daily_attendances" target="tbl_ak_lesson_meeting_attendances">
+        <mxCell id="rel_135" value="1:M" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_people" target="tbl_ak_student_mutations">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="rel_136" value="1:M" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6d28d9;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_people" target="tbl_ak_attendance_cards">
+        <mxCell id="rel_136" value="asal / tujuan" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#047857;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_classes" target="tbl_ak_student_mutations">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="rel_137" value="1:M" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6d28d9;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_people" target="tbl_ak_attendance_events">
+        <mxCell id="rel_137" value="1:M" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#047857;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_academic_years" target="tbl_ak_student_mutations">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="rel_138" value="1:M" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6d28d9;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_attendance_cards" target="tbl_ak_attendance_events">
+        <mxCell id="rel_138" value="1:M (P1..P16)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#0f766e;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_academic_schedules" target="tbl_ak_lesson_meetings">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="rel_139" value="1:M" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6d28d9;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_attendance_devices" target="tbl_ak_attendance_events">
+        <mxCell id="rel_139" value="1:M" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#0f766e;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_lesson_meetings" target="tbl_ak_lesson_meeting_attendances">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="rel_140" value="1:M" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6d28d9;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_people" target="tbl_ak_student_daily_attendances">
+        <mxCell id="rel_140" value="1:M" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#0f766e;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_people" target="tbl_ak_lesson_meeting_attendances">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="rel_141" value="first_in / last_out" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6d28d9;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_attendance_events" target="tbl_ak_student_daily_attendances">
+        <mxCell id="rel_141" value="1-klik tarik gerbang" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6d28d9;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_student_daily_attendances" target="tbl_ak_lesson_meeting_attendances">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="rel_142" value="1:M" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6d28d9;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_people" target="tbl_ak_teacher_assignment_attendances">
+        <mxCell id="rel_142" value="1:M" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6d28d9;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_people" target="tbl_ak_attendance_cards">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="rel_143" value="1:M" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6d28d9;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_people" target="tbl_ak_attendance_permissions">
+        <mxCell id="rel_143" value="1:M" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6d28d9;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_people" target="tbl_ak_attendance_events">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="rel_144" value="1:M" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6d28d9;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_attendance_permissions" target="tbl_ak_permission_targets">
+        <mxCell id="rel_144" value="1:M" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6d28d9;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_attendance_cards" target="tbl_ak_attendance_events">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="rel_145" value="1:M" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6d28d9;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_people" target="tbl_ak_automatic_attendance_rules">
+        <mxCell id="rel_145" value="1:M" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6d28d9;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_attendance_devices" target="tbl_ak_attendance_events">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="rel_146" value="1:M" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6d28d9;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_people" target="tbl_ak_notification_logs">
+        <mxCell id="rel_146" value="1:M" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6d28d9;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_people" target="tbl_ak_student_daily_attendances">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="rel_147" value="1:M" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#b45309;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_people" target="tbl_ak_student_point_records">
+        <mxCell id="rel_147" value="first_in / last_out" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6d28d9;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_attendance_events" target="tbl_ak_student_daily_attendances">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="rel_148" value="1:M" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#b45309;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_classes" target="tbl_ak_student_point_records">
+        <mxCell id="rel_148" value="1:M" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6d28d9;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_people" target="tbl_ak_teacher_assignment_attendances">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="rel_149" value="1:M" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#b45309;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_achievement_categories" target="tbl_ak_student_point_records">
+        <mxCell id="rel_149" value="1:M" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6d28d9;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_people" target="tbl_ak_attendance_permissions">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="rel_150" value="1:M" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#b45309;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_violation_categories" target="tbl_ak_student_point_records">
+        <mxCell id="rel_150" value="1:M" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6d28d9;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_attendance_permissions" target="tbl_ak_permission_targets">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="rel_151" value="UUID sync (central_user_uuid)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#475569;strokeWidth=1.4;startArrow=none;endArrow=open;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_dc_users" target="tbl_ak_people">
+        <mxCell id="rel_151" value="1:M" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6d28d9;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_people" target="tbl_ak_automatic_attendance_rules">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="rel_152" value="educational_unit_uuid" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#0f766e;strokeWidth=1.4;startArrow=none;endArrow=open;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_dc_educational_units" target="tbl_ak_people">
+        <mxCell id="rel_152" value="1:M" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6d28d9;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_people" target="tbl_ak_notification_logs">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="rel_153" value="educational_unit_uuid (SMK/SMP)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#059669;strokeWidth=1.4;startArrow=none;endArrow=open;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_dc_educational_units" target="tbl_ak_classes">
+        <mxCell id="rel_153" value="1:M" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#b45309;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_people" target="tbl_ak_student_point_records">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="rel_154" value="educational_unit_uuid" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#059669;strokeWidth=1.4;startArrow=none;endArrow=open;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_dc_educational_units" target="tbl_ak_majors">
+        <mxCell id="rel_154" value="1:M" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#b45309;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_classes" target="tbl_ak_student_point_records">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="rel_155" value="assignment_uuid" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#7c3aed;strokeWidth=1.4;startArrow=none;endArrow=open;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_dc_user_assignments" target="tbl_ak_teacher_assignment_attendances">
+        <mxCell id="rel_155" value="1:M" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#b45309;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_achievement_categories" target="tbl_ak_student_point_records">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="rel_156" value="educational_unit_uuid" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#7c3aed;strokeWidth=1.4;startArrow=none;endArrow=open;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_dc_educational_units" target="tbl_ak_attendance_devices">
+        <mxCell id="rel_156" value="1:M" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#b45309;strokeWidth=1.4;startArrow=ERone;endArrow=ERmany;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_ak_violation_categories" target="tbl_ak_student_point_records">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_157" value="UUID sync (central_user_uuid)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#475569;strokeWidth=1.4;startArrow=none;endArrow=open;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_dc_users" target="tbl_ak_people">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_158" value="educational_unit_uuid" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#0f766e;strokeWidth=1.4;startArrow=none;endArrow=open;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_dc_educational_units" target="tbl_ak_people">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_159" value="educational_unit_uuid (SMK/SMP)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#059669;strokeWidth=1.4;startArrow=none;endArrow=open;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_dc_educational_units" target="tbl_ak_classes">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_160" value="educational_unit_uuid" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#059669;strokeWidth=1.4;startArrow=none;endArrow=open;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_dc_educational_units" target="tbl_ak_majors">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_161" value="assignment_uuid" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#7c3aed;strokeWidth=1.4;startArrow=none;endArrow=open;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_dc_user_assignments" target="tbl_ak_teacher_assignment_attendances">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_162" value="educational_unit_uuid" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;dashPattern=6 4;strokeColor=#7c3aed;strokeWidth=1.4;startArrow=none;endArrow=open;startFill=0;endFill=0;fontSize=10;fontColor=#334155;" edge="1" parent="1" source="tbl_dc_educational_units" target="tbl_ak_attendance_devices">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
       </root>

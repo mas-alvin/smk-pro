@@ -742,9 +742,8 @@ Proyeksi civitas dari `datacenter_db` untuk lookup cepat absensi dan anggota rom
 | class\_name | VARCHAR(100) | Nama rombel (`XII RPL 1`, `VIII A`) |
 | grade\_level | VARCHAR(10) | Tingkat kelas (`X`/`XI`/`XII` untuk SMK, `VII`/`VIII`/`IX` untuk SMP) |
 | gender\_group | VARCHAR(20) | `PUTRA`, `PUTRI`, atau `CAMPURAN` |
-| homeroom\_teacher\_uuid | UUID NULL | UUID wali kelas dari Data Center |
 | capacity | SMALLINT | Kapasitas kursi |
-| status | VARCHAR(20) | ACTIVE, INACTIVE |
+| status | VARCHAR(20) | ACTIVE, INACTIVE, ARCHIVED |
 
 **Contoh Data `classes` lintas unit pendidikan:**
 
@@ -754,18 +753,25 @@ Proyeksi civitas dari `datacenter_db` untuk lookup cepat absensi dan anggota rom
 | 2 | `X-TB-1` | X Tata Busana 1 | `X` | `UNIT-SMK-PI` (**SMK**) | `TB` | `PUTRI` |
 | 3 | `VIII-A-SMP` | Kelas VIII A | `VIII` | `UNIT-SMP` (**SMP**) | `NULL` *(Non-Kejuruan)* | `CAMPURAN` |
 
-*   `class_students`: `id PK`, `class_id FK classes.id`, `person_id FK people.id`, `student_uuid UUID`, `start_date`, `end_date NULL`, `enrollment_status` (`ACTIVE`, `MOVED`, `PROMOTED`, `GRADUATED`).
+*   `class_students`: `id PK`, `class_id FK classes.id`, `person_id FK people.id`, `start_date`, `end_date NULL`, `enrollment_status` (`ACTIVE`, `MOVED`, `PROMOTED`, `GRADUATED`, `MUTATED_OUT`).
+
+## B4b. `homeroom_assignments` (Plotting Wali Kelas & Konselor BK)
+
+Tabel khusus plotting Wali Kelas dan Konselor BK per rombel per Tahun Ajaran / Semester agar riwayat pergantian wali kelas terdokumentasi dan menjadi dasar scope `CLASS` pada aplikasi.
+
+*   `homeroom_assignments`: `id PK`, `assignment_uuid UNIQUE`, `class_id FK classes.id`, `academic_year_id FK academic_years.id`, `semester_id FK semesters.id NULL`, `homeroom_person_id FK people.id`, `counselor_person_id FK people.id NULL`, `sk_number`, `start_date`, `end_date NULL`, `is_active BOOLEAN`, `assigned_by_uuid`.
 
 ## B5. `subjects`, `teacher_subject_assignments`, `academic_schedules`
 
 *   `subjects`: `id PK`, `subject_code`, `subject_name`, `subject_type` (`Kejuruan Produktif`, `Muatan Nasional`, `Kejuruan`, `Mulok`), `weekly_hours`, `lead_teacher_uuid`.
 *   `teacher_subject_assignments`: `id PK`, `person_id FK people.id`, `subject_id FK subjects.id`, `class_id FK classes.id NULL`, `academic_year_id FK academic_years.id`.
-*   `academic_schedules`: `id PK`, `schedule_uuid UNIQUE`, `class_id FK`, `subject_id FK`, `academic_year_id FK`, `semester_id FK`, `teacher_uuid`, `day_of_week`, `jp_slot`, `start_time`, `end_time`, `room_name`.
+*   `academic_schedules`: `id PK`, `schedule_uuid UNIQUE`, `class_id FK`, `subject_id FK`, `academic_year_id FK`, `semester_id FK`, `teacher_person_id FK people.id`, `day_of_week`, `jp_slot`, `start_time`, `end_time`, `room_name`.
 
-## B6. `academic_calendar_events`, `class_promotions`, `graduation_batches`
+## B6. `academic_calendar_events`, `class_promotions`, `student_mutations`, `graduation_batches`
 
 *   `academic_calendar_events`: `id PK`, `academic_year_id FK`, `educational_unit_uuid NULL`, `title`, `event_type` (`PKL`, `EXAM`, `HOLIDAY`, `EVENT`), `scope_type` (`ALL`, `JURUSAN`, `TINGKAT`, `ROMBEL`), `target_scope_json JSONB`, `start_date`, `end_date`, `affects_attendance BOOLEAN`.
 *   `class_promotions`: `id PK`, `academic_year_id FK`, `from_class_id FK classes.id`, `to_class_id FK classes.id`, `promoted_count`, `executed_by_uuid`, `executed_at`.
+*   `student_mutations`: `id PK`, `mutation_uuid UNIQUE`, `person_id FK people.id`, `academic_year_id FK`, `from_class_id FK classes.id NULL`, `target_class_id FK classes.id NULL`, `mutation_type` (`MUTATION_IN`, `MUTATION_OUT`, `INTERNAL_TRANSFER`), `effective_date`, `external_school_name`, `certificate_number`, `reason`, `verification_status` (`PENDING`, `VERIFIED`, `COMPLETED`, `REJECTED`).
 *   `graduation_batches`: `id PK`, `academic_year_id FK`, `educational_unit_uuid`, `generation_label`, `total_graduated`, `decided_by_uuid`, `graduated_at`.
 
 ---
@@ -779,7 +785,7 @@ Semua tabel operasional kehadiran fisik dan pembelajaran tinggal langsung di dal
 *   `attendance_events`: `id PK`, `event_uuid UNIQUE`, `person_id FK people.id`, `card_id FK attendance_cards.id`, `device_id FK attendance_devices.id`, `event_type` (`CHECK_IN`, `CHECK_OUT`), `event_time`, `source` (`RFID`, `MANUAL`), `validation_status` (`VALID`, `REJECTED`, `REVIEW`).
 *   `student_daily_attendances`: `id PK`, `attendance_uuid UNIQUE`, `person_id FK people.id`, `educational_unit_uuid`, `attendance_date`, `first_check_in_event_id FK`, `last_check_out_event_id FK`, `attendance_status`.
 *   `teacher_assignment_attendances`: `id PK`, `attendance_uuid UNIQUE`, `person_id FK people.id`, `assignment_uuid`, `work_date`, `first_check_in_event_id FK`, `last_check_out_event_id FK`, `attendance_status`.
-*   `lesson_meetings` *(terhubung FK ke `academic_schedules.id`, `classes.id`, `subjects.id`)*: `id PK`, `meeting_uuid UNIQUE`, `schedule_id FK`, `class_id FK`, `subject_id FK`, `teacher_uuid`, `meeting_number (1..16)`, `meeting_date`, `journal_topic`, `status` (`DRAFT`, `FINALIZED`).
+*   `lesson_meetings` *(terhubung FK ke `academic_schedules.id`, `classes.id`, `subjects.id`, `people.id`)*: `id PK`, `meeting_uuid UNIQUE`, `schedule_id FK`, `class_id FK`, `subject_id FK`, `teacher_person_id FK`, `meeting_number (1..16)`, `meeting_date`, `journal_topic`, `status` (`DRAFT`, `FINALIZED`).
 *   `lesson_meeting_attendances`: `id PK`, `lesson_meeting_id FK lesson_meetings.id`, `person_id FK people.id`, `daily_attendance_id FK student_daily_attendances.id NULL`, `recommended_status`, `final_status`, `is_overridden`, `override_reason`.
 *   `attendance_permissions` & `permission_targets`: pengajuan izin (`SAKIT`, `IZIN`, `DISPENSASI`, `TUGAS_LUAR`, `LOMBA`) dan target unit/kelas/pertemuan yang terdampak.
 *   `attendance_rules`, `automatic_attendance_rules`, `notification_logs`, `attendance_audit_logs`.
@@ -813,15 +819,16 @@ Semua tabel operasional kehadiran fisik dan pembelajaran tinggal langsung di dal
 
 | Relasi | Jenis |
 | --- | --- |
-| `academic_years` → `semesters`, `classes`, `academic_calendar_events`, `class_promotions`, `graduation_batches` | 1:M (FK lokal) |
+| `academic_years` → `semesters`, `classes`, `homeroom_assignments`, `academic_calendar_events`, `class_promotions`, `student_mutations`, `graduation_batches` | 1:M (FK lokal) |
 | `majors` → `classes` | 1:M (FK lokal; `major_id` NULL untuk unit SMP/MTs) |
-| `classes` ↔ `people` | M:N melalui `class_students` |
-| `classes`, `subjects`, `semesters` → `academic_schedules` → `lesson_meetings` → `lesson_meeting_attendances` | 1:M (FK lokal end-to-end) |
+| `classes` ↔ `people` | M:N melalui `class_students` (anggota rombel) & `homeroom_assignments` (Wali Kelas + Konselor BK) |
+| `people` → `student_mutations` ← `classes` | 1:M (FK lokal catatan mutasi masuk/keluar/pindah unit) |
+| `classes`, `subjects`, `semesters`, `people` → `academic_schedules` → `lesson_meetings` → `lesson_meeting_attendances` | 1:M (FK lokal end-to-end) |
 | `people` → `attendance_cards`, `attendance_events`, `student_daily_attendances`, `automatic_attendance_rules`, `notification_logs` | 1:M (FK lokal) |
 | `attendance_devices`, `attendance_cards` → `attendance_events` | 1:M (FK lokal) |
 | `attendance_permissions` → `permission_targets` | 1:M (FK lokal) |
 | `achievement_categories` / `violation_categories` → `student_point_records` ← `people`, `classes` | 1:M (FK lokal) |
-| Integrasi ke `datacenter_db` (`people.central_user_uuid`, `classes.educational_unit_uuid`, `majors.educational_unit_uuid`) | Referensi UUID lintas DB via API / Sync |
+| Integrasi ke `datacenter_db` (`people.central_user_uuid`, `educational_unit_uuid`, `assignment_uuid`) | Referensi UUID lintas DB via API / Sync |
 
 ---
 
@@ -1045,17 +1052,19 @@ API yang mengekspos data pribadi wajib memeriksa autentikasi, permission, scope 
 **Akademik Terpadu (`akademik_db`):**
 
 *   `people(central_user_uuid)` UNIQUE, `people(educational_unit_uuid, person_type)`.
-*   `classes(academic_year_id, educational_unit_uuid, name)`.
+*   `classes(academic_year_id, educational_unit_uuid, class_code)` UNIQUE.
+*   `homeroom_assignments(class_id, academic_year_id, is_active)` & `(homeroom_person_id, academic_year_id)`.
 *   `class_students(class_id, person_id)` UNIQUE.
+*   `student_mutations(mutation_uuid)` UNIQUE, `(person_id, academic_year_id, mutation_type)`.
 *   `academic_schedules(class_id, day_of_week, start_time)` & `academic_schedules(teacher_person_id, day_of_week, start_time)`.
-*   `lesson_meetings(academic_schedule_id, meeting_number)` UNIQUE.
+*   `lesson_meetings(schedule_id, meeting_number)` UNIQUE.
 *   `lesson_meeting_attendances(lesson_meeting_id, person_id)` UNIQUE.
 *   `attendance_cards(uid)` UNIQUE.
 *   `attendance_events(event_uuid)` UNIQUE, `(person_id, event_time)`, `(device_id, event_time)`.
-*   `student_daily_attendances(person_id, educational_unit_uuid, attendance_date)` UNIQUE.
+*   `student_daily_attendances(person_id, attendance_date)` UNIQUE.
 *   `teacher_assignment_attendances(assignment_uuid, work_date)` UNIQUE.
 *   `attendance_permissions(person_id, start_at, end_at, status)`.
-*   `student_point_records(person_id, record_type, occurred_at)`.
+*   `student_point_records(person_id, kind, recorded_at)`.
 
 ### 15.3 Keamanan perangkat RFID
 
@@ -1167,14 +1176,15 @@ Pendekatan **2 Project Terpisah (`Data Center` + `Akademik Terpadu`)** menghinda
 
 ## 20\. Artefak Diagram Database (`dbdiagram.io` & `draw.io`)
 
-Rancangan visual dan definisi skema lengkap kedua database (`datacenter_db` dan `akademik_db`) tersedia dalam dua format berikut:
+Rancangan visual dan definisi skema database tersedia dalam dua format berikut:
 
-1.  **Kode DBML untuk `https://dbdiagram.io/d`:**
+1.  **Kode DBML Khusus Database Akademik Terpadu (`akademik_db` saja) untuk `https://dbdiagram.io/d`:**
     *   File: [`docs/database.dbdiagram.dbml`](file:///opt/lampp/htdocs/smk-pro/docs/database.dbdiagram.dbml)
-    *   Cara pakai: Buka [https://dbdiagram.io/d](https://dbdiagram.io/d), lalu salin-tempel (*paste*) atau impor seluruh isi file `docs/database.dbdiagram.dbml` untuk langsung memvisualisasikan ERD interaktif kedua database (`datacenter_db` dan `akademik_db`), beserta seluruh kolom, tipe data PostgreSQL, komentar enum/contoh unit (`SMK`, `SMP`, `MA`, `MTs`), serta relasi FK lokal maupun relasi UUID lintas database.
+    *   **Cakupan:** Murni **30 tabel `akademik_db`** (`proyeksi_identitas_lokal`, `akademik_kurikulum_mutasi` termasuk `homeroom_assignments` & `student_mutations`, `absensi_rfid_izin_jurnal`, serta `kesiswaan_disiplin`). **Tabel Data Center (`datacenter_db`) tidak dicampurkan** di file ini dan cukup direferensikan melalui kolom `*_uuid`.
+    *   Cara pakai: Buka [https://dbdiagram.io/d](https://dbdiagram.io/d), lalu salin-tempel (*paste*) atau impor seluruh isi file `docs/database.dbdiagram.dbml`.
 2.  **Diagram ERD Aplikasi draw.io / diagrams.net:**
     *   File: [`docs/database-erd-smk-pro.drawio`](file:///opt/lampp/htdocs/smk-pro/docs/database-erd-smk-pro.drawio)
-    *   Menampilkan visualisasi 2 zona besar (`datacenter_db` dan `akademik_db`) tanpa entitas kampus.
+    *   Menampilkan arsitektur menyeluruh 2 database terpisah (`datacenter_db` dan `akademik_db`) beserta penghubung UUID lintas project.
 
 ---
 
