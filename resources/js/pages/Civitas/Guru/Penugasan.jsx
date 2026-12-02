@@ -226,13 +226,23 @@ export default function CivitasGuruPenugasan() {
                         />
                     </div>
 
-                    <div className="p-2.5 rounded-sm border border-emerald-200/80 bg-emerald-50/70 text-[11px] text-emerald-900 flex items-center gap-2">
-                        <CalendarClock className="w-4 h-4 text-emerald-700 shrink-0" />
-                        <span>
-                            {matchedCount > 0
-                                ? `Terdeteksi ${matchedCount} slot dari Jadwal Pelajaran. Form di bawah terisi otomatis dan tetap bisa Anda sesuaikan untuk aturan tap gerbang.`
-                                : 'Guru ini belum memiliki slot di Jadwal Pelajaran — silakan lengkapi penempatan manual atau tambahkan jadwal di Kurikulum & KBM.'}
-                        </span>
+                    <div className="p-2.5 rounded-sm border border-emerald-200/80 bg-emerald-50/70 text-[11px] text-emerald-900 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0 flex-1">
+                            <CalendarClock className="w-4 h-4 text-emerald-700 shrink-0" />
+                            <span>
+                                {matchedCount > 0
+                                    ? `Terdeteksi ${matchedCount} slot dari Jadwal Pelajaran. Form di bawah terisi otomatis dan tetap bisa Anda sesuaikan untuk aturan tap gerbang.`
+                                    : 'Guru ini belum memiliki slot di Jadwal Pelajaran — silakan lengkapi penempatan manual atau tambahkan jadwal di Kurikulum & KBM.'}
+                            </span>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => applyTeacherPrefill(form.teacher)}
+                            disabled={!form.teacher}
+                            className="shrink-0 px-2.5 py-1 rounded-sm bg-white border border-emerald-300 text-emerald-800 font-semibold hover:bg-emerald-100/70 transition-colors disabled:opacity-50"
+                        >
+                            Tarik Ulang Jadwal
+                        </button>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

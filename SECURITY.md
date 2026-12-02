@@ -1,4 +1,4 @@
-# Security Engineering Standard — E-Al-Mujtama' Pro (React + Inertia + Redux)
+# Security Engineering Standard — E-SMK AMT Pro (React + Inertia + Redux)
 
 Dokumen ini menjadi pedoman wajib setiap pengembangan fitur React JS agar aman dari kerentanan aplikasi web modern. Seluruh helper keamanan tersedia di `resources/js/utils/security.js` dan wajib dipakai pada komponen, form, tabel ekspor, dan manajemen state Redux.
 

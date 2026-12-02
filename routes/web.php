@@ -67,6 +67,7 @@ Route::prefix('kesiswaan')->name('kesiswaan.')->group(function () {
 // Modul Presensi Terpadu, RFID Gerbang & Otomatisasi (Pure React Redux State)
 Route::prefix('presensi')->name('presensi.')->group(function () {
     Route::inertia('/', 'Presensi/Monitoring')->name('index');
+    Route::inertia('/rekap', 'Presensi/RekapBk')->name('rekap');
     Route::inertia('/siswa', 'Presensi/Siswa')->name('siswa');
     Route::inertia('/guru', 'Presensi/Guru')->name('guru');
     Route::inertia('/mapel', 'Presensi/Mapel')->name('mapel');

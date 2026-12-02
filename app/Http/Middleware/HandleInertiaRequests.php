@@ -38,9 +38,9 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'institution' => [
-                'name' => config('institution.name', "E-Al-Mujtama'"),
-                'subtitle' => config('institution.subtitle', 'Sistem Informasi SMK'),
-                'copyright' => config('institution.copyright', "Hak Cipta © 2026 E-Al-Mujtama' • Sistem Informasi Manajemen Pendidikan"),
+                'name' => config('institution.name', 'E-SMK AMT'),
+                'subtitle' => config('institution.subtitle', 'Sistem Informasi Akademik'),
+                'copyright' => config('institution.copyright', 'Hak Cipta © 2026 E-SMK AMT • Sistem Informasi Manajemen Pendidikan'),
                 'terms' => [
                     'student' => config('institution.terms.student', 'Siswa'),
                     'student_group' => config('institution.terms.student_group', 'Manajemen Siswa'),

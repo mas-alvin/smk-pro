@@ -12,9 +12,10 @@ import { sanitizeText, useActionLock } from '../../utils/security';
 
 function inferMajorCode(rombel = '', majorName = '') {
     const src = `${rombel} ${majorName}`.toUpperCase();
+    if (src.includes('PPLG')) return 'PPLG';
+    if (src.includes('TBS') || src.includes('BUSANA')) return 'TBS';
     if (src.includes('RPL')) return 'RPL';
     if (src.includes('TKJ')) return 'TKJ';
-    if (src.includes('TB') || src.includes('BUSANA')) return 'TB';
     if (src.includes('DKV')) return 'DKV';
     if (src.includes('AKL') || src.includes('AKUNTANSI')) return 'AKL';
     return 'UMUM';
@@ -28,7 +29,7 @@ export default function AkademikKenaikanKelulusan() {
 
     const [activeTab, setActiveTab] = useState('promotion'); // promotion | graduation
     const [sourceRombel, setSourceRombel] = useState('all');
-    const [targetRombel, setTargetRombel] = useState('XI RPL 1');
+    const [targetRombel, setTargetRombel] = useState('XI PPLG 1');
     const [gradMajorFilter, setGradMajorFilter] = useState('all');
     const [gradRombelFilter, setGradRombelFilter] = useState('all');
     const [selectedIds, setSelectedIds] = useState([]);

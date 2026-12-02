@@ -19,10 +19,10 @@ class UnifiedAbsensiAndNewFeaturesTest extends TestCase
         $this->assertNotFalse($academicSlice);
         $this->assertStringContainsString('Kalender Akademik', $kalenderJsx);
         $this->assertStringContainsString('Terapkan Agenda Pada', $kalenderJsx);
-        $this->assertStringContainsString('Praktik Kerja Lapangan (PKL / Magang) Industri TI', $academicSlice);
+        $this->assertStringContainsString('Praktik Kerja Lapangan (PKL / Magang) Industri PPLG', $academicSlice);
         $this->assertStringContainsString('Semua Kelas & Jurusan', $academicSlice);
-        $this->assertStringContainsString('Jurusan: XII RPL & XII TKJ', $academicSlice);
-        $this->assertStringContainsString('Rombel: XI TB 1', $academicSlice);
+        $this->assertStringContainsString('Jurusan: XII PPLG (Putra & Putri)', $academicSlice);
+        $this->assertStringContainsString('Rombel: XI TBS 1', $academicSlice);
     }
 
     public function test_presensi_otomatis_page_renders_special_schedule_rules_and_forever_mode(): void

@@ -46,6 +46,35 @@ class KesiswaanPresensiPengaturanTest extends TestCase
                 ->component('Presensi/Monitoring')
             );
 
+        $this->get('/presensi/rekap')
+            ->assertStatus(200)
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('Presensi/RekapBk')
+            );
+
+        $rekapBkJsx = file_get_contents(resource_path('js/pages/Presensi/RekapBk.jsx'));
+        $attendanceSlice = file_get_contents(resource_path('js/store/slices/attendanceSlice.js'));
+        $academicSlice = file_get_contents(resource_path('js/store/slices/academicSlice.js'));
+        $this->assertNotFalse($rekapBkJsx);
+        $this->assertNotFalse($attendanceSlice);
+        $this->assertNotFalse($academicSlice);
+        $this->assertStringContainsString('Ekspor Excel', $rekapBkJsx);
+        $this->assertStringContainsString('Ekspor PDF', $rekapBkJsx);
+        $this->assertStringContainsString('exportBkToExcel', $rekapBkJsx);
+        $this->assertStringContainsString('exportBkToPdf', $rekapBkJsx);
+        $this->assertStringContainsString('PPLG • Unit SMK Putra', $rekapBkJsx);
+        $this->assertStringContainsString('TBS • Unit SMK Putri', $rekapBkJsx);
+        $this->assertStringContainsString("code: 'PPLG'", $academicSlice);
+        $this->assertStringContainsString("code: 'TBS'", $academicSlice);
+        $this->assertStringContainsString('T.A. 2026/2027 • Semester Ganjil', $attendanceSlice);
+
+        $appLayoutJsx = file_get_contents(resource_path('js/layouts/AppLayout.jsx'));
+        $appCss = file_get_contents(resource_path('css/app.css'));
+        $this->assertNotFalse($appLayoutJsx);
+        $this->assertNotFalse($appCss);
+        $this->assertStringNotContainsString('sidebar-divider', $appLayoutJsx);
+        $this->assertStringNotContainsString('sidebar-divider', $appCss);
+
         $this->get('/presensi/gate')
             ->assertStatus(200)
             ->assertInertia(fn (Assert $page): Assert => $page

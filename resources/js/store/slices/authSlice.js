@@ -7,9 +7,9 @@ const initialState = {
         initials: 'SA',
     },
     institution: {
-        name: "E-Al-Mujtama'",
-        subtitle: 'Sistem Informasi SMK',
-        copyright: "Hak Cipta © 2026 E-Al-Mujtama' • Sistem Informasi Manajemen Pendidikan",
+        name: "E-SMK AMT",
+        subtitle: 'Sistem Informasi Akademik',
+        copyright: "Hak Cipta © 2026 E-SMK AMT • Sistem Informasi Manajemen Pendidikan",
     },
 };
 

@@ -11,6 +11,7 @@ import {
     ClipboardCheck,
     Clock,
     Cpu,
+    FileBarChart2,
     GraduationCap,
     Home,
     IdCard,
@@ -40,11 +41,10 @@ import {
 
 function NavSectionLabel({ label }) {
     return (
-        <div className="px-4 pt-3.5 pb-1 overflow-hidden">
-            <p className="desktop-sidebar-hide-collapsed text-[10px] font-bold text-white/70 uppercase tracking-wider whitespace-nowrap max-w-xs max-h-5 opacity-100 translate-x-0">
+        <div className="desktop-sidebar-hide-collapsed px-4 pt-3.5 pb-1 overflow-hidden">
+            <p className="text-[10px] font-bold text-white/70 uppercase tracking-wider whitespace-nowrap max-w-xs max-h-5 opacity-100 translate-x-0">
                 {label}
             </p>
-            <div className="sidebar-divider w-0 opacity-0 h-0 my-0 overflow-hidden pointer-events-none bg-white/20 mx-auto" />
         </div>
     );
 }
@@ -55,17 +55,15 @@ function SidebarNavItem({ href, active, title, icon: Icon, badge = null, onClick
             href={href}
             title={title}
             onClick={onClick}
-            className={`desktop-sidebar-nav-item group flex items-center text-xs relative shrink-0 cursor-pointer w-full justify-between px-4 py-2 border-l-[3px] rounded-none transition-colors ${
-                active
+            className={`desktop-sidebar-nav-item group flex items-center text-xs relative shrink-0 cursor-pointer w-full justify-between px-4 py-2 border-l-[3px] rounded-none transition-colors ${active
                     ? 'border-lime-300 bg-black/25 text-lime-300 font-semibold'
                     : 'border-transparent font-medium text-white/70 hover:text-white hover:bg-white/10'
-            }`}
+                }`}
         >
             <div className="desktop-sidebar-nav-item-inner flex items-center min-w-0 gap-2.5">
                 <span
-                    className={`shrink-0 flex items-center justify-center w-5 h-5 transition-colors ${
-                        active ? 'text-lime-300' : 'text-white/70 group-hover:text-white'
-                    }`}
+                    className={`shrink-0 flex items-center justify-center w-5 h-5 transition-colors ${active ? 'text-lime-300' : 'text-white/70 group-hover:text-white'
+                        }`}
                 >
                     <Icon className="w-4 h-4" />
                 </span>
@@ -75,9 +73,8 @@ function SidebarNavItem({ href, active, title, icon: Icon, badge = null, onClick
             </div>
             {badge ? (
                 <span
-                    className={`desktop-sidebar-hide-collapsed px-1.5 py-0.5 rounded-sm text-[10px] font-bold ${
-                        active ? 'bg-lime-300/20 text-lime-200' : 'bg-emerald-950/60 text-white/70'
-                    }`}
+                    className={`desktop-sidebar-hide-collapsed px-1.5 py-0.5 rounded-sm text-[10px] font-bold ${active ? 'bg-lime-300/20 text-lime-200' : 'bg-emerald-950/60 text-white/70'
+                        }`}
                 >
                     {badge}
                 </span>
@@ -98,17 +95,15 @@ function SidebarNavGroup({ title, icon: Icon, active, defaultOpen, children }) {
             <button
                 type="button"
                 onClick={() => setOpen((v) => !v)}
-                className={`desktop-sidebar-nav-item group flex items-center text-xs relative shrink-0 cursor-pointer w-full justify-between px-4 py-2 border-l-[3px] rounded-none transition-colors ${
-                    active
+                className={`desktop-sidebar-nav-item group flex items-center text-xs relative shrink-0 cursor-pointer w-full justify-between px-4 py-2 border-l-[3px] rounded-none transition-colors ${active
                         ? 'is-group-active border-transparent text-white font-semibold'
                         : 'border-transparent font-medium text-white/70 hover:text-white hover:bg-white/10'
-                }`}
+                    }`}
             >
                 <div className="desktop-sidebar-nav-item-inner flex items-center min-w-0 gap-2.5">
                     <span
-                        className={`shrink-0 flex items-center justify-center w-5 h-5 transition-colors ${
-                            active ? 'text-white' : 'text-white/70 group-hover:text-white'
-                        }`}
+                        className={`shrink-0 flex items-center justify-center w-5 h-5 transition-colors ${active ? 'text-white' : 'text-white/70 group-hover:text-white'
+                            }`}
                     >
                         <Icon className="w-4 h-4" />
                     </span>
@@ -117,9 +112,8 @@ function SidebarNavGroup({ title, icon: Icon, active, defaultOpen, children }) {
                     </span>
                 </div>
                 <ChevronDown
-                    className={`desktop-sidebar-hide-collapsed sidebar-accordion-chevron w-3.5 h-3.5 text-white/70 ${
-                        open ? 'is-open' : ''
-                    }`}
+                    className={`desktop-sidebar-hide-collapsed sidebar-accordion-chevron w-3.5 h-3.5 text-white/70 ${open ? 'is-open' : ''
+                        }`}
                 />
             </button>
 
@@ -143,11 +137,10 @@ function SidebarSubItem({ href, active, children, onClick }) {
         <Link
             href={href}
             onClick={onClick}
-            className={`flex items-center text-xs w-full pl-11 pr-4 py-2 border-l-[3px] rounded-none transition-colors truncate ${
-                active
+            className={`flex items-center text-xs w-full pl-11 pr-4 py-2 border-l-[3px] rounded-none transition-colors truncate ${active
                     ? 'border-lime-300 bg-black/25 text-lime-300 font-semibold'
                     : 'border-transparent font-medium text-white/70 hover:text-white hover:bg-white/10'
-            }`}
+                }`}
         >
             <span className="truncate">{children}</span>
         </Link>
@@ -205,16 +198,16 @@ function SidebarContent({ mobile = false }) {
                     <div className="w-11 h-11 p-1 flex items-center justify-center shrink-0">
                         <img
                             src="/images/logo-almujtama.png"
-                            alt={`Logo ${institution.name || "E-Al-Mujtama'"}`}
+                            alt={`Logo ${institution.name || "E-SMK AMT"}`}
                             className="w-full h-full object-contain transition-transform duration-200 group-hover:scale-105"
                         />
                     </div>
                     <div className="desktop-sidebar-hide-collapsed overflow-hidden whitespace-nowrap max-w-[165px]">
                         <h1 className="font-bold text-white text-[13px] tracking-tight truncate flex items-center gap-1">
-                            {institution.name || "E-Al-Mujtama'"} <span className="text-white font-semibold text-xs">Pro</span>
+                            {institution.name || "E-SMK AMT'"} <span className="text-white font-semibold text-xs">PRO</span>
                         </h1>
                         <p className="text-[9px] font-semibold tracking-wider text-emerald-100/90 uppercase truncate">
-                            {institution.subtitle || 'Sistem Akademik & Kurikulum'}
+                            {institution.subtitle || 'Sistem Informasi Akademik'}
                         </p>
                     </div>
                 </Link>
@@ -353,6 +346,13 @@ function SidebarContent({ mobile = false }) {
                     active={isExact('/presensi')}
                     title="Monitoring Presensi"
                     icon={ClipboardCheck}
+                    onClick={closeMobile}
+                />
+                <SidebarNavItem
+                    href="/presensi/rekap"
+                    active={isPath('/presensi/rekap')}
+                    title="Rekap Presensi (BK)"
+                    icon={FileBarChart2}
                     onClick={closeMobile}
                 />
                 <SidebarNavGroup
@@ -510,6 +510,7 @@ const QUICK_LINKS = [
     { label: 'Kenaikan & Kelulusan', desc: 'Promosi kelas & penetapan alumni', href: '/akademik/kenaikan', icon: GraduationCap },
     { label: 'Kalender Akademik', desc: 'Event PKL/Magang, ujian & target rombel', href: '/akademik/kalender', icon: Calendar },
     { label: 'Presensi RFID Gerbang', desc: 'Mesin tap kartu siswa & guru real-time', href: '/presensi/rfid', icon: ScanLine },
+    { label: 'Rekap Presensi (BK)', desc: 'Rekapitulasi alpa, telat & tindak lanjut Guru BK', href: '/presensi/rekap', icon: FileBarChart2 },
     { label: 'Jadwal Presensi & Jam', desc: 'Minimal check-in, terlambat & maksimal check-out', href: '/presensi/jadwal', icon: Clock },
     { label: 'Presensi Otomatis', desc: 'Jadwal piket sekolah & tugas operasional terus-menerus', href: '/presensi/otomatis', icon: Zap },
     { label: 'Absensi & Jurnal Mapel', desc: 'Matriks P1-P16 & tarik data tap gerbang', href: '/presensi/mapel', icon: BookOpen },
@@ -560,8 +561,8 @@ export default function AppLayout({ title, breadcrumb = [], children }) {
         }
     };
 
-    const institutionName = props.institution?.name || "E-Al-Mujtama'";
-    const copyright = props.institution?.copyright || "Hak Cipta © 2026 E-Al-Mujtama'";
+    const institutionName = props.institution?.name || "E-SMK AMT";
+    const copyright = props.institution?.copyright || "Hak Cipta © 2026 E-SMK AMT";
     const user = props.auth?.user || { name: 'Super Admin', role: 'ADMIN_LEMBAGA', initials: 'SA' };
     const visibleBreadcrumb = breadcrumb.filter((c) => c?.label && c.label !== 'Beranda');
 
@@ -571,9 +572,8 @@ export default function AppLayout({ title, breadcrumb = [], children }) {
 
             {/* Desktop & Tablet Dark Green Sidebar */}
             <div
-                className={`desktop-sidebar-container ${
-                    sidebarCollapsed ? 'w-16' : 'w-[240px]'
-                } hidden lg:block shrink-0 sticky top-0 h-screen z-30`}
+                className={`desktop-sidebar-container ${sidebarCollapsed ? 'w-16' : 'w-[240px]'
+                    } hidden lg:block shrink-0 sticky top-0 h-screen z-30`}
             >
                 <SidebarContent />
             </div>
@@ -643,10 +643,6 @@ export default function AppLayout({ title, breadcrumb = [], children }) {
                     </div>
 
                     <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-                        <div className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm border border-slate-200 bg-white text-[11px] font-semibold text-slate-700">
-                            <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                            <span>Central API</span>
-                        </div>
 
                         <button
                             type="button"

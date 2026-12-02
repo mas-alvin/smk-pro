@@ -87,7 +87,7 @@ class AppShellAndPageHeaderTest extends TestCase
         $this->get('/civitas/siswa')
             ->assertStatus(200)
             ->assertInertia(fn (Assert $page): Assert => $page
-                ->where('institution.copyright', "Hak Cipta © 2026 E-Al-Mujtama' • Sistem Informasi Manajemen Pendidikan")
+                ->where('institution.copyright', 'Hak Cipta © 2026 E-SMK AMT • Sistem Informasi Manajemen Pendidikan')
             );
 
         $appLayout = file_get_contents(resource_path('js/layouts/AppLayout.jsx'));
@@ -100,7 +100,6 @@ class AppShellAndPageHeaderTest extends TestCase
         $this->assertStringContainsString('PRESENSI & KEHADIRAN', $appLayout);
         $this->assertStringContainsString('KESISWAAN & DISIPLIN', $appLayout);
         $this->assertStringContainsString('PENGATURAN & INTEGRASI', $appLayout);
-        $this->assertStringContainsString('Central API', $appLayout);
         $this->assertStringContainsString('border-lime-300 bg-black/25 text-lime-300 font-semibold', $appLayout);
         $this->assertStringContainsString('text-white/70', $appLayout);
         $this->assertStringContainsString('w-px bg-white/30', $appLayout);

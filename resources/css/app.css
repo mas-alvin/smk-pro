@@ -46,13 +46,6 @@
     transition: gap 280ms cubic-bezier(0.22, 1, 0.36, 1), width 280ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.sidebar-divider {
-    transition:
-        width 260ms cubic-bezier(0.22, 1, 0.36, 1),
-        opacity 220ms ease,
-        margin 240ms ease;
-}
-
 html.sidebar-is-collapsed .desktop-sidebar-container {
     width: 64px !important;
 }
@@ -104,14 +97,6 @@ html.sidebar-is-collapsed .desktop-sidebar-nav-item-inner {
 
 html.sidebar-is-collapsed .desktop-sidebar-profile-wrap {
     justify-content: center !important;
-}
-
-html.sidebar-is-collapsed .sidebar-divider {
-    width: 1.5rem !important;
-    height: 1px !important;
-    margin-top: 0.375rem !important;
-    margin-bottom: 0.375rem !important;
-    opacity: 1 !important;
 }
 
 html.sidebar-is-collapsed .sidebar-accordion.is-open {

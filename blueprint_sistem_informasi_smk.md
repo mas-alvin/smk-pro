@@ -1165,7 +1165,7 @@ Pendekatan **2 Project Terpisah (**`**Data Center**` **+** `**Akademik Terpadu**
 ## 19\. Keputusan Desain Utama
 
 1.  Sistem ini ditujukan untuk **lembaga sekolah menengah multi-unit** (`SMK`, `SMP`, `MA`, `MTs`, termasuk pembagian unit Putra/Putri), sehingga **entitas** `**campuses**` **dihapus** dan digantikan sepenuhnya oleh `educational_units`.
-2.  Arsitektur dikonsolidasikan menjadi **2 database / 2 project**: **Data Center (**`**datacenter_db**`**)** dan **Akademik Terpadu (**`**akademik_db**` **= Akademik + Absensi RFID + Kesiswaan)**.
+2.  Arsitektur dikonsolidasikan menjadi **2 database / 2 project**: **Data Center (**`**datacenter_db**`**)** dan **Akademik Terpadu (**`**akademik_db**` **\= Akademik + Absensi RFID + Kesiswaan)**.
 3.  `Data Center` menjadi _Single Source of Truth_ untuk identitas civitas (`users`, `students`, `teachers`, `staff`), master `educational_units`, SSO, dan hak akses dasar.
 4.  Penggabungan Akademik, Absensi RFID, dan Kesiswaan di dalam `akademik_db` memungkinkan jadwal, roster kelas, pertemuan mapel `P1–P16`, rekap tap gerbang, izin siswa, dan poin pelanggaran/prestasi terhubung langsung dengan **Foreign Key SQL lokal** tanpa join lintas jaringan.
 5.  Sistem tetap bebas modul ajar (LMS) agar fokus pada tata kelola kurikulum, penjadwalan, kehadiran nyata, dan pembinaan siswa.

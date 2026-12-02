@@ -17,7 +17,7 @@ class DashboardTest extends TestCase
         $response->assertStatus(200);
         $response->assertInertia(fn (Assert $page): Assert => $page
             ->component('Dashboard/Index')
-            ->where('institution.name', "E-Al-Mujtama'")
+            ->where('institution.name', 'E-SMK AMT')
         );
     }
 

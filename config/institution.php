@@ -30,10 +30,10 @@ $terminologies = [
 ];
 
 return [
-    'name' => env('INSTITUTION_NAME', "E-Al-Mujtama'"),
-    'subtitle' => env('INSTITUTION_SUBTITLE', $type === 'smk' ? 'Sistem Informasi SMK' : 'Sistem Informasi Pesantren'),
+    'name' => env('INSTITUTION_NAME', 'E-SMK AMT'),
+    'subtitle' => env('INSTITUTION_SUBTITLE', $type === 'smk' ? 'Sistem Informasi Akademik' : 'Sistem Informasi Pesantren'),
     'type' => $type,
-    'copyright' => 'Hak Cipta © 2026 E-Al-Mujtama\' • Sistem Informasi Manajemen Pendidikan',
+    'copyright' => 'Hak Cipta © 2026 E-SMK AMT • Sistem Informasi Manajemen Pendidikan',
     'academic_context' => env('ACADEMIC_CONTEXT', 'T.A. 2026/2027 • Semester Ganjil'),
     'terms' => $terminologies[$type] ?? $terminologies['smk'],
 ];
