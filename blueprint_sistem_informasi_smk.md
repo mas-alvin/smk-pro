@@ -4,7 +4,7 @@
 
 **Versi dokumen:** 3.0  
 **Tanggal:** 2 Desember 2026  
-**Status:** Blueprint Final — Arsitektur **2 Project (`datacenter_db` + `akademik_db`)**, Penghapusan entitas Kampus diganti **Unit Pendidikan (`SMK`, `SMP`, dll.)**, Pure React Redux State, Standar Keamanan (`SECURITY.md`), serta Artefak DBML (`docs/database.dbdiagram.dbml`) & draw.io (`docs/database-erd-smk-pro.drawio`)
+**Status:** Blueprint Final — Arsitektur **2 Project (**`**datacenter_db**` **+** `**akademik_db**`**)**, Penghapusan entitas Kampus diganti **Unit Pendidikan (**`**SMK**`**,** `**SMP**`**, dll.)**, Pure React Redux State, Standar Keamanan (`SECURITY.md`), serta Artefak DBML (`docs/database.dbdiagram.dbml`) & draw.io (`docs/database-erd-smk-pro.drawio`)
 
 ---
 
@@ -12,8 +12,8 @@
 
 Dokumen ini merupakan blueprint sistem informasi terintegrasi untuk yayasan atau lembaga pendidikan yang menaungi lebih dari satu unit/jenjang sekolah seperti **SMK**, **SMP**, **MA**, maupun **MTs** (termasuk pembagian rombel/unit Putra dan Putri bila diperlukan). Sistem dirancang sebagai **dua project utama dengan dua database terpisah** agar batas tanggung jawab jelas dan integrasi operasional berjalan efisien:
 
-1.  **Data Center (`datacenter_db`)** — pusat identitas global (`users.uuid`), data induk civitas (`students`, `student_guardians`, `teachers`, `staff`), **master unit pendidikan (`educational_units`: menyimpan data `"SMK"`, `"SMP"`, `"MA"`, `"MTs"`, dll.)**, jabatan (`positions`), penugasan unit (`user_assignments`), SSO/OAuth 2.0 (`applications`, `user_sessions`), serta RBAC (`roles`, `permissions`, `role_permissions`, `user_role_assignments`).
-2.  **Akademik Terpadu (`akademik_db`)** — menggabungkan **Akademik & Kurikulum**, **Absensi & Gerbang RFID**, serta **Kesiswaan & Disiplin** ke dalam satu database terpadu. Dengan penggabungan ini, jadwal pelajaran, penempatan siswa rombel, pertemuan KBM (`P1–P16`), event tap RFID, rekap harian, perizinan, dan catatan poin prestasi/pelanggaran saling terhubung melalui **Foreign Key SQL lokal**, sementara referensi civitas dan unit pendidikan merujuk ke `datacenter_db` melalui UUID.
+1.  **Data Center (**`**datacenter_db**`**)** — pusat identitas global (`users.uuid`), data induk civitas (`students`, `student_guardians`, `teachers`, `staff`), **master unit pendidikan (**`**educational_units**`**: menyimpan data** `**"SMK"**`**,** `**"SMP"**`**,** `**"MA"**`**,** `**"MTs"**`**, dll.)**, jabatan (`positions`), penugasan unit (`user_assignments`), SSO/OAuth 2.0 (`applications`, `user_sessions`), serta RBAC (`roles`, `permissions`, `role_permissions`, `user_role_assignments`).
+2.  **Akademik Terpadu (**`**akademik_db**`**)** — menggabungkan **Akademik & Kurikulum**, **Absensi & Gerbang RFID**, serta **Kesiswaan & Disiplin** ke dalam satu database terpadu. Dengan penggabungan ini, jadwal pelajaran, penempatan siswa rombel, pertemuan KBM (`P1–P16`), event tap RFID, rekap harian, perizinan, dan catatan poin prestasi/pelanggaran saling terhubung melalui **Foreign Key SQL lokal**, sementara referensi civitas dan unit pendidikan merujuk ke `datacenter_db` melalui UUID.
 
 Kedua aplikasi tetap terpisah secara kredensial dan deployment, berkomunikasi melalui API, SSO/OIDC, UUID, dan sinkronisasi proyeksi civitas (`people`). Tidak ada Foreign Key SQL lintas database.
 
@@ -116,7 +116,7 @@ Sistem akses mendukung satu akun dengan banyak role sesuai unit pendidikan (`SMK
 
 ### 4.1 Project 1 — Data Center (`datacenter_db`)
 
-**Tanggung jawab:** sumber kebenaran tunggal (*Single Source of Truth*) bagi identitas civitas, unit pendidikan, SSO, dan hak akses dasar.
+**Tanggung jawab:** sumber kebenaran tunggal (_Single Source of Truth_) bagi identitas civitas, unit pendidikan, SSO, dan hak akses dasar.
 
 Data yang dimiliki:
 
@@ -132,18 +132,18 @@ Data yang dimiliki:
 
 Data yang dimiliki:
 
-*   **Proyeksi Civitas Lokal (`people`)**: salinan ringan identitas dari `datacenter_db` via `central_user_uuid` + `educational_unit_uuid` untuk lookup cepat.
-*   **Akademik & Kurikulum**: `academic_years`, `semesters`, `majors`, `classes`, `class_students`, `subjects`, `teacher_subject_assignments`, `academic_schedules`, `academic_calendar_events`, `class_promotions`, `graduation_batches`. *(Catatan: bebas LMS/penyimpanan file tugas belajar siswa).*
-*   **Absensi & Gerbang RFID**: `attendance_cards`, `attendance_devices`, `attendance_events`, `student_daily_attendances`, `teacher_assignment_attendances`, `lesson_meetings` & `lesson_meeting_attendances` (*matriks 16 pertemuan & tarik status gerbang 1-klik*), `attendance_permissions`, `permission_targets`, `attendance_rules`, `automatic_attendance_rules`, `notification_logs`, `attendance_audit_logs`.
+*   **Proyeksi Civitas Lokal (**`**people**`**)**: salinan ringan identitas dari `datacenter_db` via `central_user_uuid` + `educational_unit_uuid` untuk lookup cepat.
+*   **Akademik & Kurikulum**: `academic_years`, `semesters`, `majors`, `classes`, `class_students`, `subjects`, `teacher_subject_assignments`, `academic_schedules`, `academic_calendar_events`, `class_promotions`, `graduation_batches`. _(Catatan: bebas LMS/penyimpanan file tugas belajar siswa)._
+*   **Absensi & Gerbang RFID**: `attendance_cards`, `attendance_devices`, `attendance_events`, `student_daily_attendances`, `teacher_assignment_attendances`, `lesson_meetings` & `lesson_meeting_attendances` (_matriks 16 pertemuan & tarik status gerbang 1-klik_), `attendance_permissions`, `permission_targets`, `attendance_rules`, `automatic_attendance_rules`, `notification_logs`, `attendance_audit_logs`.
 *   **Kesiswaan & Disiplin**: `achievement_categories`, `violation_categories`, `student_point_records`.
 
 ### 4.3 Arsitektur Frontend & State Management Saat Ini (Hybrid React + Pure Redux State)
 
 Pada implementasi prototipe antarmuka (`smk-pro`), seluruh antarmuka dibangun sebagai hybrid monolith Laravel 13 + Inertia.js + React 19 dengan prinsip:
 
-1.  **Pure React State Management (`resources/js/store/slices/*`)**: Seluruh dataset operasional dikelola murni pada React Redux Toolkit (`civitasSlice`, `academicSlice`, `attendanceSlice`, `kesiswaanSlice`, `settingsSlice`, `authSlice`, `uiSlice`), tanpa menanamkan data mock di dalam PHP Controller (`routes/web.php` memetakan rute langsung ke komponen Inertia via `Route::inertia`).
-2.  **Komponen UI Terstandar (`resources/js/components/ui/*`)**: `@tanstack/react-table` (`DataTable`), `@tanstack/charts`, Chrome-style `<Tabs>` di dalam card, `react-toastify` (*white card + colored border*), dan `lucide-react`.
-3.  **Standar Keamanan Frontend (`SECURITY.md` & `resources/js/utils/security.js`)**: `useActionLock()` anti-race condition / double-submit, `sanitizeCsvCell()` anti CSV Formula Injection (CWE-1236), `validateImageFile()` anti SVG XSS pada unggah foto, serta `sanitizeText`, `sanitizeCode`, dan `clampNumber`.
+1.  **Pure React State Management (**`**resources/js/store/slices/***`**)**: Seluruh dataset operasional dikelola murni pada React Redux Toolkit (`civitasSlice`, `academicSlice`, `attendanceSlice`, `kesiswaanSlice`, `settingsSlice`, `authSlice`, `uiSlice`), tanpa menanamkan data mock di dalam PHP Controller (`routes/web.php` memetakan rute langsung ke komponen Inertia via `Route::inertia`).
+2.  **Komponen UI Terstandar (**`**resources/js/components/ui/***`**)**: `@tanstack/react-table` (`DataTable`), `@tanstack/charts`, Chrome-style `<Tabs>` di dalam card, `react-toastify` (_white card + colored border_), dan `lucide-react`.
+3.  **Standar Keamanan Frontend (**`**SECURITY.md**` **&** `**resources/js/utils/security.js**`**)**: `useActionLock()` anti-race condition / double-submit, `sanitizeCsvCell()` anti CSV Formula Injection (CWE-1236), `validateImageFile()` anti SVG XSS pada unggah foto, serta `sanitizeText`, `sanitizeCode`, dan `clampNumber`.
 
 ### 4.4 Deployment Database Terpisah
 
@@ -163,7 +163,7 @@ Contoh:
 *   Guru A bertugas sebagai guru mata pelajaran.
 *   Guru A juga menjadi Guru BK.
 *   Guru A juga menjadi Wali Kelas.
-*   Guru A memiliki penugasan mengajar lintas unit, misalnya pada **SMK** (Putra) dan **SMP** (Putri).
+*   Guru A memiliki penugasan mengajar lintas unit lokasi SMK, yaitu pada **Unit SMK Putra** dan **Unit SMK Putri**.
 
 Akun tetap satu. Penugasan dan role dapat lebih dari satu.
 
@@ -256,7 +256,7 @@ Contoh:
 Scope yang disarankan:
 
 *   `GLOBAL`
-*   `EDUCATIONAL_UNIT` *(misalnya membatasi akses per unit `SMK`, `SMP`, `MA`, `MTs`)*
+*   `EDUCATIONAL_UNIT` _(misalnya membatasi akses per unit_ `_SMK_`_,_ `_SMP_`_,_ `_MA_`_,_ `_MTs_`_)_
 *   `CLASS`
 *   `OWN`
 *   `ASSIGNMENT`
@@ -285,7 +285,7 @@ Jangan hanya menyembunyikan tombol di frontend. Setiap endpoint backend wajib me
 ### 6.5 Rekomendasi penempatan role
 
 *   Identitas akun, daftar aplikasi SSO, penugasan unit pendidikan, dan matriks dasar RBAC (`roles`, `permissions`, `role_permissions`, `user_role_assignments`) tersentralisasi di **Data Center** (`datacenter_db`).
-*   Penegakan guard otorisasi (*middleware / Laravel Policy*) dijalankan di masing-masing aplikasi sesuai konteks `scope_type` (`GLOBAL`, `EDUCATIONAL_UNIT`, `CLASS`, `OWN`, `ASSIGNMENT`).
+*   Penegakan guard otorisasi (_middleware / Laravel Policy_) dijalankan di masing-masing aplikasi sesuai konteks `scope_type` (`GLOBAL`, `EDUCATIONAL_UNIT`, `CLASS`, `OWN`, `ASSIGNMENT`).
 
 ---
 
@@ -414,10 +414,10 @@ Kehadiran guru dievaluasi per penugasan/unit pendidikan (`user_assignments`), bu
 
 Contoh:
 
-*   Guru B memiliki penugasan di unit **SMK Putra** dan **SMP Putri**.
-*   Tap di gerbang **SMK Putra** menjadi bukti kehadiran di unit tersebut.
-*   Tap tersebut tidak otomatis membuktikan kehadiran di unit **SMP Putri**.
-*   Jika guru menjalankan tugas resmi di unit SMK dan dibebaskan dari kewajiban tap di SMP, harus ada penugasan/pengecualian yang disetujui untuk penugasan terkait.
+*   Guru B memiliki penugasan di **Unit SMK Putra** dan **Unit SMK Putri**.
+*   Tap di gerbang **Unit SMK Putra** menjadi bukti kehadiran di lokasi tersebut.
+*   Tap tersebut tidak otomatis membuktikan kehadiran di **Unit SMK Putri**.
+*   Jika guru menjalankan tugas resmi di SMK Putra dan dibebaskan dari kewajiban tap di SMK Putri, harus ada penugasan/pengecualian yang disetujui untuk penugasan terkait.
 *   Jika belum ada tap dan belum melewati batas evaluasi, status tetap `PENDING`, bukan langsung `ABSENT`.
 
 Jika kedua unit mewajibkan kehadiran fisik, bukti kehadiran dicatat pada masing-masing `teacher_assignment_attendances`.
@@ -446,21 +446,21 @@ Karena **Akademik, Absensi RFID, dan Kesiswaan** terpadu dalam satu database (`a
 Fitur inti terpadu di `akademik_db`:
 
 *   **Manajemen Tahun Ajaran & Semester**: Aktivasi periode akademik aktif (`GANJIL`/`GENAP`) secara atomik agar seluruh kalender, rombel, dan penjadwalan merujuk satu periode aktif.
-*   **Manajemen Jurusan & Kompetensi Keahlian (`majors`)**: Pengelolaan program keahlian unit SMK (`RPL`, `TKJ`, `DKV`, `TB`, `AKL`), penetapan Ketua Program (Kaprog), akreditasi, dan daya tampung SPMB.
-*   **Kelas & Rombel (`classes`)**: Rombongan belajar per unit pendidikan (`SMK`, `SMP`, `MA`, `MTs`), tingkat, dan pembagian Putra/Putri, lengkap dengan wali kelas dan kapasitas siswa.
-*   **Penempatan Siswa (`class_students`)**: Mapping siswa aktif ke rombel per tahun ajaran.
-*   **Struktur Mata Pelajaran (`subjects`)**: Kelompok kurikulum (`Kejuruan Produktif`, `Muatan Nasional`, `Kejuruan`, `Mulok`) beserta beban jam per minggu (`JP`).
-*   **Penugasan Guru Pengampu (`teacher_subject_assignments`)**: Penetapan guru yang mengampu mata pelajaran pada kelas dan tahun ajaran tertentu (mendukung penugasan lintas unit `SMK`/`SMP`).
-*   **Jadwal Pelajaran Mingguan (`academic_schedules`)**: Matriks jadwal KBM (`Matriks Penuh`, `Fokus 1 Hari`, `Tabel Rinci`) dengan deteksi bentrok guru dan ruangan.
-*   **Kalender Akademik (`academic_calendar_events`)**: Tampilan kalender bulanan interaktif dan tabel agenda (`PKL`, `EXAM`, `HOLIDAY`, `EVENT`) dengan sasaran spesifik per jurusan, tingkat, rombel, atau unit pendidikan.
-*   **Kenaikan Kelas & Kelulusan (`class_promotions`, `graduation_batches`)**: Alur promosi kelas massal (`X → XI → XII` atau `VII → VIII → IX`) dan penetapan kelulusan tingkat akhir ke status Alumni.
+*   **Manajemen Jurusan & Kompetensi Keahlian (**`**majors**`**)**: Pengelolaan program keahlian unit SMK (`RPL`, `TKJ`, `DKV`, `TB`, `AKL`), penetapan Ketua Program (Kaprog), akreditasi, dan daya tampung SPMB.
+*   **Kelas & Rombel (**`**classes**`**)**: Rombongan belajar per unit pendidikan (`SMK`, `SMP`, `MA`, `MTs`), tingkat, dan pembagian Putra/Putri, lengkap dengan wali kelas dan kapasitas siswa.
+*   **Penempatan Siswa (**`**class_students**`**)**: Mapping siswa aktif ke rombel per tahun ajaran.
+*   **Struktur Mata Pelajaran (**`**subjects**`**)**: Kelompok kurikulum (`Kejuruan Produktif`, `Muatan Nasional`, `Kejuruan`, `Mulok`) beserta beban jam per minggu (`JP`).
+*   **Penugasan Guru Pengampu (**`**teacher_subject_assignments**`**)**: Penetapan guru yang mengampu mata pelajaran pada kelas dan tahun ajaran tertentu (mendukung penugasan lintas unit `SMK`/`SMP`).
+*   **Jadwal Pelajaran Mingguan (**`**academic_schedules**`**)**: Matriks jadwal KBM (`Matriks Penuh`, `Fokus 1 Hari`, `Tabel Rinci`) dengan deteksi bentrok guru dan ruangan.
+*   **Kalender Akademik (**`**academic_calendar_events**`**)**: Tampilan kalender bulanan interaktif dan tabel agenda (`PKL`, `EXAM`, `HOLIDAY`, `EVENT`) dengan sasaran spesifik per jurusan, tingkat, rombel, atau unit pendidikan.
+*   **Kenaikan Kelas & Kelulusan (**`**class_promotions**`**,** `**graduation_batches**`**)**: Alur promosi kelas massal (`X → XI → XII` atau `VII → VIII → IX`) dan penetapan kelulusan tingkat akhir ke status Alumni.
 *   **Kesiswaan & Disiplin Terpisah**: Pencatatan kategori dan transaksi **Manajemen Prestasi** (`ACHIEVEMENT`) serta **Manajemen Pelanggaran & Takzir** (`VIOLATION`) pada tabel `achievement_categories`, `violation_categories`, dan `student_point_records`.
 
 ### 9.2 Pemisahan Domain dari LMS & Integrasi Presensi Gerbang
 
 1.  **Bebas Modul Pembelajaran (LMS)**:  
     Pengelolaan berkas materi/tugas video dihindari agar database akademik tetap ringan dan fokus pada administrasi KBM resmi.
-2.  **Integrasi Cerdas ke Presensi & Jurnal Mapel (`P1–P16`)**:  
+2.  **Integrasi Cerdas ke Presensi & Jurnal Mapel (**`**P1–P16**`**)**:  
     Data tap gerbang harian (`attendance_events` & `student_daily_attendances`) berada satu database dengan `lesson_meetings` & `lesson_meeting_attendances`, sehingga pada modul **Presensi Harian & Mapel**, guru melakukan alur 3 langkah (_Pilih Mapel → Matriks 16 Pertemuan → Validasi Pertemuan dengan 1-klik Tarik Data Tap Gerbang & Izin_) secara langsung tanpa sinkronisasi API eksternal antar database.
 
 ---
@@ -591,7 +591,7 @@ Data tenaga kependidikan/non-guru.
 
 ## A7. `educational_units` (Unit Pendidikan / Jenjang Lembaga)
 
-Menggantikan konsep `campuses` (yang tidak relevan untuk sekolah menengah). Tabel ini menyimpan daftar seluruh jenjang / unit sekolah di bawah naungan lembaga, seperti **`SMK`**, **`SMP`**, **`MA`**, **`MTs`**, dan **`SD`**.
+Menggantikan konsep `campuses` (yang tidak relevan untuk sekolah menengah). Tabel ini menyimpan daftar seluruh jenjang / unit sekolah di bawah naungan lembaga, seperti `**SMK**`, `**SMP**`, `**MA**`, `**MTs**`, dan `**SD**`.
 
 | Kolom | Tipe | Keterangan |
 | --- | --- | --- |
@@ -599,7 +599,7 @@ Menggantikan konsep `campuses` (yang tidak relevan untuk sekolah menengah). Tabe
 | uuid | UUID UNIQUE | Referensi lintas project (`educational_unit_uuid` di `akademik_db`) |
 | code | VARCHAR(30) UNIQUE | Kode unik unit (contoh: `UNIT-SMK`, `UNIT-SMP`, `UNIT-MA`) |
 | name | VARCHAR(150) | Nama resmi sekolah/unit |
-| level | VARCHAR(30) | Jenjang pendidikan: **`SMK`**, **`SMP`**, **`MA`**, **`MTs`**, **`SD`** |
+| level | VARCHAR(30) | Jenjang pendidikan: `**SMK**`, `**SMP**`, `**MA**`, `**MTs**`, `**SD**` |
 | npsn | VARCHAR(30) NULL | Nomor Pokok Sekolah Nasional |
 | gender\_division | VARCHAR(20) | Pembagian lingkungan belajar: `PUTRA`, `PUTRI`, atau `CAMPURAN` |
 | address | TEXT NULL | Alamat unit sekolah |
@@ -608,15 +608,15 @@ Menggantikan konsep `campuses` (yang tidak relevan untuk sekolah menengah). Tabe
 | created\_at | TIMESTAMP | Dibuat |
 | updated\_at | TIMESTAMP | Diperbarui |
 
-**Contoh Data Tersimpan di Tabel `educational_units`:**
+**Contoh Data Tersimpan di Tabel** `**educational_units**`**:**
 
 | id | code | name | level | npsn | gender\_division | status |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | `UNIT-SMK-PA` | SMK Al-Mujtama' Putra | **`SMK`** | `69981234` | `PUTRA` | `ACTIVE` |
-| 2 | `UNIT-SMK-PI` | SMK Al-Mujtama' Putri | **`SMK`** | `69981235` | `PUTRI` | `ACTIVE` |
-| 3 | `UNIT-SMP` | SMP Islam Al-Mujtama' | **`SMP`** | `20561201` | `CAMPURAN` | `ACTIVE` |
-| 4 | `UNIT-MA` | Madrasah Aliyah Al-Mujtama' | **`MA`** | `13123528` | `CAMPURAN` | `ACTIVE` |
-| 5 | `UNIT-MTS` | MTs Al-Mujtama' | **`MTs`** | `12123528` | `CAMPURAN` | `ACTIVE` |
+| 1 | `UNIT-SMK-PA` | SMK Al-Mujtama' Putra | `**SMK**` | `69981234` | `PUTRA` | `ACTIVE` |
+| 2 | `UNIT-SMK-PI` | SMK Al-Mujtama' Putri | `**SMK**` | `69981235` | `PUTRI` | `ACTIVE` |
+| 3 | `UNIT-SMP` | SMP Islam Al-Mujtama' | `**SMP**` | `20561201` | `CAMPURAN` | `ACTIVE` |
+| 4 | `UNIT-MA` | Madrasah Aliyah Al-Mujtama' | `**MA**` | `13123528` | `CAMPURAN` | `ACTIVE` |
+| 5 | `UNIT-MTS` | MTs Al-Mujtama' | `**MTs**` | `12123528` | `CAMPURAN` | `ACTIVE` |
 
 ## A8. `positions`
 
@@ -685,7 +685,7 @@ Jika menggunakan identity provider/OIDC yang sudah matang, ikuti mekanisme sesi 
 
 # BAGIAN B — DATABASE AKADEMIK TERPADU (`akademik_db`: Akademik + Absensi + Kesiswaan)
 
-Seluruh operasional Akademik/Kurikulum, Absensi Gerbang RFID, Jurnal Mapel, Perizinan, dan Poin Kesiswaan digabung ke dalam satu database: **`akademik_db`**. Karena berada pada satu database yang sama, relasi antar-tabel seperti jadwal (`academic_schedules`) ke pertemuan tatap muka (`lesson_meetings`) serta kelas (`classes`) ke poin siswa (`student_point_records`) memakai **Foreign Key SQL lokal**, sedangkan referensi identitas civitas & unit pendidikan merujuk ke `datacenter_db` via UUID.
+Seluruh operasional Akademik/Kurikulum, Absensi Gerbang RFID, Jurnal Mapel, Perizinan, dan Poin Kesiswaan digabung ke dalam satu database: `**akademik_db**`. Karena berada pada satu database yang sama, relasi antar-tabel seperti jadwal (`academic_schedules`) ke pertemuan tatap muka (`lesson_meetings`) serta kelas (`classes`) ke poin siswa (`student_point_records`) memakai **Foreign Key SQL lokal**, sedangkan referensi identitas civitas & unit pendidikan merujuk ke `datacenter_db` via UUID.
 
 ---
 
@@ -745,13 +745,13 @@ Proyeksi civitas dari `datacenter_db` untuk lookup cepat absensi dan anggota rom
 | capacity | SMALLINT | Kapasitas kursi |
 | status | VARCHAR(20) | ACTIVE, INACTIVE, ARCHIVED |
 
-**Contoh Data `classes` lintas unit pendidikan:**
+**Contoh Data** `**classes**` **lintas unit pendidikan:**
 
 | id | class\_code | class\_name | grade\_level | unit (educational\_unit\_uuid) | major | gender\_group |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | `XII-RPL-1` | XII RPL 1 | `XII` | `UNIT-SMK-PA` (**SMK**) | `RPL` | `PUTRA` |
 | 2 | `X-TB-1` | X Tata Busana 1 | `X` | `UNIT-SMK-PI` (**SMK**) | `TB` | `PUTRI` |
-| 3 | `VIII-A-SMP` | Kelas VIII A | `VIII` | `UNIT-SMP` (**SMP**) | `NULL` *(Non-Kejuruan)* | `CAMPURAN` |
+| 3 | `VIII-A-SMP` | Kelas VIII A | `VIII` | `UNIT-SMP` (**SMP**) | `NULL` _(Non-Kejuruan)_ | `CAMPURAN` |
 
 *   `class_students`: `id PK`, `class_id FK classes.id`, `person_id FK people.id`, `start_date`, `end_date NULL`, `enrollment_status` (`ACTIVE`, `MOVED`, `PROMOTED`, `GRADUATED`, `MUTATED_OUT`).
 
@@ -785,7 +785,7 @@ Semua tabel operasional kehadiran fisik dan pembelajaran tinggal langsung di dal
 *   `attendance_events`: `id PK`, `event_uuid UNIQUE`, `person_id FK people.id`, `card_id FK attendance_cards.id`, `device_id FK attendance_devices.id`, `event_type` (`CHECK_IN`, `CHECK_OUT`), `event_time`, `source` (`RFID`, `MANUAL`), `validation_status` (`VALID`, `REJECTED`, `REVIEW`).
 *   `student_daily_attendances`: `id PK`, `attendance_uuid UNIQUE`, `person_id FK people.id`, `educational_unit_uuid`, `attendance_date`, `first_check_in_event_id FK`, `last_check_out_event_id FK`, `attendance_status`.
 *   `teacher_assignment_attendances`: `id PK`, `attendance_uuid UNIQUE`, `person_id FK people.id`, `assignment_uuid`, `work_date`, `first_check_in_event_id FK`, `last_check_out_event_id FK`, `attendance_status`.
-*   `lesson_meetings` *(terhubung FK ke `academic_schedules.id`, `classes.id`, `subjects.id`, `people.id`)*: `id PK`, `meeting_uuid UNIQUE`, `schedule_id FK`, `class_id FK`, `subject_id FK`, `teacher_person_id FK`, `meeting_number (1..16)`, `meeting_date`, `journal_topic`, `status` (`DRAFT`, `FINALIZED`).
+*   `lesson_meetings` _(terhubung FK ke_ `_academic_schedules.id_`_,_ `_classes.id_`_,_ `_subjects.id_`_,_ `_people.id_`_)_: `id PK`, `meeting_uuid UNIQUE`, `schedule_id FK`, `class_id FK`, `subject_id FK`, `teacher_person_id FK`, `meeting_number (1..16)`, `meeting_date`, `journal_topic`, `status` (`DRAFT`, `FINALIZED`).
 *   `lesson_meeting_attendances`: `id PK`, `lesson_meeting_id FK lesson_meetings.id`, `person_id FK people.id`, `daily_attendance_id FK student_daily_attendances.id NULL`, `recommended_status`, `final_status`, `is_overridden`, `override_reason`.
 *   `attendance_permissions` & `permission_targets`: pengajuan izin (`SAKIT`, `IZIN`, `DISPENSASI`, `TUGAS_LUAR`, `LOMBA`) dan target unit/kelas/pertemuan yang terdampak.
 *   `attendance_rules`, `automatic_attendance_rules`, `notification_logs`, `attendance_audit_logs`.
@@ -1006,7 +1006,7 @@ Contoh endpoint konseptual integrasi antara `Data Center` (`datacenter_db`) dan 
 Karena **Akademik, Absensi RFID, dan Kesiswaan** berada pada satu database (`akademik_db`), modul-modul berikut berkomunikasi langsung melalui query SQL & service internal yang kohesif:
 
 *   **Gerbang RFID & Absensi Harian:**
-    *   `POST /api/v1/device/attendance-events` *(terima tap UID dari reader terautentikasi)*
+    *   `POST /api/v1/device/attendance-events` _(terima tap UID dari reader terautentikasi)_
     *   `GET /api/v1/students/{uuid}/daily-attendance?date=YYYY-MM-DD`
     *   `GET /api/v1/attendance/assignments/{uuid}/daily`
 *   **Perizinan Siswa & Guru:**
@@ -1014,10 +1014,10 @@ Karena **Akademik, Absensi RFID, dan Kesiswaan** berada pada satu database (`aka
     *   `POST /api/v1/attendance/permissions`
     *   `POST /api/v1/attendance/permissions/{uuid}/approve`
     *   `POST /api/v1/attendance/permissions/{uuid}/reject`
-*   **Akademik, Jadwal & Presensi Mapel (`P1–P16`):**
+*   **Akademik, Jadwal & Presensi Mapel (**`**P1–P16**`**):**
     *   `GET /api/v1/classes/{id}/students`
     *   `GET /api/v1/schedules`
-    *   `POST /api/v1/lesson-meetings/{id}/attendance/pull-gate` *(1-klik tarik rekomendasi status tap gerbang & izin)*
+    *   `POST /api/v1/lesson-meetings/{id}/attendance/pull-gate` _(1-klik tarik rekomendasi status tap gerbang & izin)_
     *   `POST /api/v1/lesson-meetings/{id}/attendance/finalize`
 *   **Kesiswaan & Poin Disiplin:**
     *   `GET /api/v1/kesiswaan/records?type=ACHIEVEMENT|VIOLATION`
@@ -1040,7 +1040,7 @@ API yang mengekspos data pribadi wajib memeriksa autentikasi, permission, scope 
 
 ### 15.2 Index yang disarankan
 
-**Data Center (`datacenter_db`):**
+**Data Center (**`**datacenter_db**`**):**
 
 *   `users(uuid)` UNIQUE, `users(email)` UNIQUE.
 *   `educational_units(code)` UNIQUE, `educational_units(level_type)`.
@@ -1049,7 +1049,7 @@ API yang mengekspos data pribadi wajib memeriksa autentikasi, permission, scope 
 *   `user_assignments(user_id, educational_unit_id, status, start_date, end_date)`.
 *   `user_role_assignments(user_id, role_id, scope_type, scope_uuid)`.
 
-**Akademik Terpadu (`akademik_db`):**
+**Akademik Terpadu (**`**akademik_db**`**):**
 
 *   `people(central_user_uuid)` UNIQUE, `people(educational_unit_uuid, person_type)`.
 *   `classes(academic_year_id, educational_unit_uuid, class_code)` UNIQUE.
@@ -1090,10 +1090,10 @@ Audit wajib dicatat pada `attendance_audit_logs` / `activity_logs` untuk:
 
 Selain keamanan API/database, lapisan antarmuka React + Redux menerapkan standar pada `SECURITY.md` dan `resources/js/utils/security.js`:
 
-*   **Anti-Race Condition (`useActionLock`)**: Mutex lock `runLocked()` pada setiap mutasi form dan aksi persetujuan/promosi untuk mencegah klik ganda atau transaksi tumpang tindih.
-*   **CSV Formula Injection (`sanitizeCsvCell`)**: Menetralkan sel CSV ekspor yang diawali `=`, `+`, `-`, `@`, `\t`, atau `\r` (CWE-1236).
-*   **Upload Foto Aman (`validateImageFile`, `isSafeImageDataUrl`)**: Hanya mengizinkan `JPEG`, `PNG`, `WEBP` maksimal 2 MB dan memblokir berkas SVG.
-*   **Sanitasi Input & Allowlist (`sanitizeText`, `sanitizeCode`, `clampNumber`, `pickAllowedFields`, `isSafeHref`)**: Menghindari Prototype Pollution, URL `javascript:`, dan overflow angka.
+*   **Anti-Race Condition (**`**useActionLock**`**)**: Mutex lock `runLocked()` pada setiap mutasi form dan aksi persetujuan/promosi untuk mencegah klik ganda atau transaksi tumpang tindih.
+*   **CSV Formula Injection (**`**sanitizeCsvCell**`**)**: Menetralkan sel CSV ekspor yang diawali `=`, `+`, `-`, `@`, `\t`, atau `\r` (CWE-1236).
+*   **Upload Foto Aman (**`**validateImageFile**`**,** `**isSafeImageDataUrl**`**)**: Hanya mengizinkan `JPEG`, `PNG`, `WEBP` maksimal 2 MB dan memblokir berkas SVG.
+*   **Sanitasi Input & Allowlist (**`**sanitizeText**`**,** `**sanitizeCode**`**,** `**clampNumber**`**,** `**pickAllowedFields**`**,** `**isSafeHref**`**)**: Menghindari Prototype Pollution, URL `javascript:`, dan overflow angka.
 
 ---
 
@@ -1110,8 +1110,8 @@ Beberapa aturan operasional perlu disahkan oleh pihak yayasan/sekolah sebelum de
 7.  Wewenang persetujuan izin bertingkat (Wali Kelas vs BK vs Kesiswaan vs Kepala Unit).
 8.  Apakah izin dapat diajukan/disetujui secara retroaktif.
 9.  Kewajiban tap guru per penugasan unit pendidikan (misal guru mengajar di `SMK` pagi dan `SMP` siang).
-10. Penanganan fallback saat perangkat RFID rusak atau jaringan lokal terputus.
-11. Batas waktu revisi absensi pertemuan `P1–P16` setelah difinalisasi guru.
+10.  Penanganan fallback saat perangkat RFID rusak atau jaringan lokal terputus.
+11.  Batas waktu revisi absensi pertemuan `P1–P16` setelah difinalisasi guru.
 
 ---
 
@@ -1158,15 +1158,15 @@ Beberapa aturan operasional perlu disahkan oleh pihak yayasan/sekolah sebelum de
 *   **Queue & Cache:** Laravel Queue (database queue untuk tahap awal, Redis saat beban sinkronisasi & notifikasi meningkat).
 *   **RFID Integration:** REST API HTTPS dengan token perangkat ter-hash dan mekanisme antrean offline lokal.
 
-Pendekatan **2 Project Terpisah (`Data Center` + `Akademik Terpadu`)** menghindari kompleksitas microservices berlebihan sekaligus menjaga pemisahan identitas terpusat dari transaksi operasional harian.
+Pendekatan **2 Project Terpisah (**`**Data Center**` **+** `**Akademik Terpadu**`**)** menghindari kompleksitas microservices berlebihan sekaligus menjaga pemisahan identitas terpusat dari transaksi operasional harian.
 
 ---
 
 ## 19\. Keputusan Desain Utama
 
-1.  Sistem ini ditujukan untuk **lembaga sekolah menengah multi-unit** (`SMK`, `SMP`, `MA`, `MTs`, termasuk pembagian unit Putra/Putri), sehingga **entitas `campuses` dihapus** dan digantikan sepenuhnya oleh `educational_units`.
-2.  Arsitektur dikonsolidasikan menjadi **2 database / 2 project**: **Data Center (`datacenter_db`)** dan **Akademik Terpadu (`akademik_db` = Akademik + Absensi RFID + Kesiswaan)**.
-3.  `Data Center` menjadi *Single Source of Truth* untuk identitas civitas (`users`, `students`, `teachers`, `staff`), master `educational_units`, SSO, dan hak akses dasar.
+1.  Sistem ini ditujukan untuk **lembaga sekolah menengah multi-unit** (`SMK`, `SMP`, `MA`, `MTs`, termasuk pembagian unit Putra/Putri), sehingga **entitas** `**campuses**` **dihapus** dan digantikan sepenuhnya oleh `educational_units`.
+2.  Arsitektur dikonsolidasikan menjadi **2 database / 2 project**: **Data Center (**`**datacenter_db**`**)** dan **Akademik Terpadu (**`**akademik_db**` **= Akademik + Absensi RFID + Kesiswaan)**.
+3.  `Data Center` menjadi _Single Source of Truth_ untuk identitas civitas (`users`, `students`, `teachers`, `staff`), master `educational_units`, SSO, dan hak akses dasar.
 4.  Penggabungan Akademik, Absensi RFID, dan Kesiswaan di dalam `akademik_db` memungkinkan jadwal, roster kelas, pertemuan mapel `P1–P16`, rekap tap gerbang, izin siswa, dan poin pelanggaran/prestasi terhubung langsung dengan **Foreign Key SQL lokal** tanpa join lintas jaringan.
 5.  Sistem tetap bebas modul ajar (LMS) agar fokus pada tata kelola kurikulum, penjadwalan, kehadiran nyata, dan pembinaan siswa.
 6.  Integrasi antara `datacenter_db` dan `akademik_db` menggunakan UUID (`central_user_uuid`, `educational_unit_uuid`, `assignment_uuid`), API terotorisasi, dan sinkronisasi proyeksi `people`.
@@ -1178,10 +1178,10 @@ Pendekatan **2 Project Terpisah (`Data Center` + `Akademik Terpadu`)** menghinda
 
 Rancangan visual dan definisi skema database tersedia dalam dua format berikut:
 
-1.  **Kode DBML Khusus Database Akademik Terpadu (`akademik_db` saja) untuk `https://dbdiagram.io/d`:**
+1.  **Kode DBML Khusus Database Akademik Terpadu (**`**akademik_db**` **saja) untuk** `**https://dbdiagram.io/d**`**:**
     *   File: [`docs/database.dbdiagram.dbml`](file:///opt/lampp/htdocs/smk-pro/docs/database.dbdiagram.dbml)
-    *   **Cakupan:** Murni **30 tabel `akademik_db`** (`proyeksi_identitas_lokal`, `akademik_kurikulum_mutasi` termasuk `homeroom_assignments` & `student_mutations`, `absensi_rfid_izin_jurnal`, serta `kesiswaan_disiplin`). **Tabel Data Center (`datacenter_db`) tidak dicampurkan** di file ini dan cukup direferensikan melalui kolom `*_uuid`.
-    *   Cara pakai: Buka [https://dbdiagram.io/d](https://dbdiagram.io/d), lalu salin-tempel (*paste*) atau impor seluruh isi file `docs/database.dbdiagram.dbml`.
+    *   **Cakupan:** Murni **30 tabel** `**akademik_db**` (`proyeksi_identitas_lokal`, `akademik_kurikulum_mutasi` termasuk `homeroom_assignments` & `student_mutations`, `absensi_rfid_izin_jurnal`, serta `kesiswaan_disiplin`). **Tabel Data Center (**`**datacenter_db**`**) tidak dicampurkan** di file ini dan cukup direferensikan melalui kolom `*_uuid`.
+    *   Cara pakai: Buka [https://dbdiagram.io/d](https://dbdiagram.io/d), lalu salin-tempel (_paste_) atau impor seluruh isi file `docs/database.dbdiagram.dbml`.
 2.  **Diagram ERD Aplikasi draw.io / diagrams.net:**
     *   File: [`docs/database-erd-smk-pro.drawio`](file:///opt/lampp/htdocs/smk-pro/docs/database-erd-smk-pro.drawio)
     *   Menampilkan arsitektur menyeluruh 2 database terpisah (`datacenter_db` dan `akademik_db`) beserta penghubung UUID lintas project.
@@ -1190,6 +1190,6 @@ Rancangan visual dan definisi skema database tersedia dalam dua format berikut:
 
 ## 21\. Catatan Penutup
 
-Blueprint Versi 3.0 ini menyederhanakan arsitektur menjadi **2 database utama (`datacenter_db` dan `akademik_db`)** dan mengganti istilah kampus menjadi **`educational_units`** dengan contoh jenjang nyata seperti **SMK**, **SMP**, **MA**, dan **MTs**.
+Blueprint Versi 3.0 ini menyederhanakan arsitektur menjadi **2 database utama (**`**datacenter_db**` **dan** `**akademik_db**`**)** dan mengganti istilah kampus menjadi `**educational_units**` dengan contoh jenjang nyata seperti **SMK**, **SMP**, **MA**, dan **MTs**.
 
-Urutan implementasi paling aman adalah membangun **`datacenter_db` (Data Center)** terlebih dahulu agar identitas UUID, master unit pendidikan, wali siswa, dan SSO stabil sebelum dikonsumsi oleh **`akademik_db` (Akademik Terpadu)** saat implementasi backend penuh.
+Urutan implementasi paling aman adalah membangun `**datacenter_db**` **(Data Center)** terlebih dahulu agar identitas UUID, master unit pendidikan, wali siswa, dan SSO stabil sebelum dikonsumsi oleh `**akademik_db**` **(Akademik Terpadu)** saat implementasi backend penuh.
