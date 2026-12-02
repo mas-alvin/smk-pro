@@ -8,11 +8,11 @@ import DataTable from '../../components/tables/DataTable';
 import Modal from '../../components/common/Modal';
 
 const TEACHER_LOGS = [
-    { id: '1', name: 'Ahmad Fauzi, S.Kom', nip: '198804152015051001 • Kaprog RPL', campus: 'Kampus Putra', schedule: '07:30 – 09:45 WIB (XII RPL 1)', tap: '06:38:10 WIB', status: 'Hadir • Jurnal Aktif' },
-    { id: '2', name: 'Ahmad Fauzi, S.Kom', nip: '198804152015051001 • Pembimbing TKJ', campus: 'Kampus Putri', schedule: '13:00 – 14:30 WIB (XI TB 1)', tap: '-', status: 'Menunggu Tap Siang' },
-    { id: '3', name: 'Nur Lailatul, S.Pd', nip: '199208152019032003 • B. Inggris', campus: 'Kampus Putri', schedule: '07:30 – 09:00 WIB (X TB 1)', tap: '06:48:30 WIB', status: 'Hadir Tepat Waktu' },
-    { id: '4', name: 'Budi Santoso, S.T', nip: '198508192014011002 • Kaprog TKJ', campus: 'Kampus Putra', schedule: '07:30 – 11:00 WIB (XI TKJ 2)', tap: '06:42:05 WIB', status: 'Hadir Tepat Waktu' },
-    { id: '5', name: 'Siti Aminah, M.Kom', nip: '199002112016032004 • Wali XI RPL 1', campus: 'Kampus Putra', schedule: '10:00 – 12:15 WIB (XI RPL 1)', tap: 'DINAS LUAR', status: 'Tugas Luar (LKS)' },
+    { id: '1', name: 'Ahmad Fauzi, S.Kom', nip: '198804152015051001 • Kaprog RPL', campus: 'Unit SMK Putra', schedule: '07:30 – 09:45 WIB (XII RPL 1)', tap: '06:38:10 WIB', status: 'Hadir • Jurnal Aktif' },
+    { id: '2', name: 'Ahmad Fauzi, S.Kom', nip: '198804152015051001 • Pembimbing TKJ', campus: 'Unit SMK Putri', schedule: '13:00 – 14:30 WIB (XI TB 1)', tap: '-', status: 'Menunggu Tap Siang' },
+    { id: '3', name: 'Nur Lailatul, S.Pd', nip: '199208152019032003 • B. Inggris', campus: 'Unit SMK Putri', schedule: '07:30 – 09:00 WIB (X TB 1)', tap: '06:48:30 WIB', status: 'Hadir Tepat Waktu' },
+    { id: '4', name: 'Budi Santoso, S.T', nip: '198508192014011002 • Kaprog TKJ', campus: 'Unit SMK Putra', schedule: '07:30 – 11:00 WIB (XI TKJ 2)', tap: '06:42:05 WIB', status: 'Hadir Tepat Waktu' },
+    { id: '5', name: 'Siti Aminah, M.Kom', nip: '199002112016032004 • Wali XI RPL 1', campus: 'Unit SMK Putra', schedule: '10:00 – 12:15 WIB (XI RPL 1)', tap: 'DINAS LUAR', status: 'Tugas Luar (LKS)' },
 ];
 
 export default function PresensiGuru() {
@@ -38,17 +38,17 @@ export default function PresensiGuru() {
 
     return (
         <AppLayout title="Presensi Guru & Staf" breadcrumb={[{ label: 'Presensi Harian & Mapel', href: '/presensi/guru' }, { label: 'Presensi Guru & Staf' }]}>
-            <PageHeader variant="list" title="Presensi Guru & Staf Multi-Lokasi" description="Evaluasi kehadiran guru di Kampus Putra maupun Kampus Putri sebelum membuka & mengisi jurnal mata pelajaran." />
+            <PageHeader variant="list" title="Presensi Guru & Staf Multi-Lokasi" description="Evaluasi kehadiran guru di Unit SMK Putra maupun Unit SMK Putri sebelum membuka & mengisi jurnal mata pelajaran." />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <StatCard title="TOTAL PENUGASAN HARI INI" value={34} unit="Tugas" subtitle="Putra & Putri digabung" color="blue" icon={Briefcase} />
-                <StatCard title="TERKONFIRMASI HADIR" value={29} unit="Tugas" subtitle="Tap RFID sesuai kampus tugas" color="emerald" icon={CheckCircle2} />
+                <StatCard title="TERKONFIRMASI HADIR" value={29} unit="Tugas" subtitle="Tap RFID sesuai lokasi unit SMK tugas" color="emerald" icon={CheckCircle2} />
                 <StatCard title="BELUM TAP (PENDING)" value={3} unit="Tugas" subtitle="Menunggu jam masuk lokasi" color="orange" icon={Clock} />
                 <StatCard title="DINAS / TUGAS LUAR" value={2} unit="Tugas" subtitle="Disetujui via E-Perizinan" color="purple" icon={FileCheck} />
             </div>
 
             <DataTable
-                title="Kehadiran Guru & Staf per Penugasan Kampus"
+                title="Kehadiran Guru & Staf per Penugasan Unit SMK"
                 subtitle="Guru yang sudah tap gerbang langsung diizinkan mengisi jurnal & menarik absensi siswa."
                 searchPlaceholder="Cari nama guru, NIP, mapel..."
                 data={filteredData}
@@ -57,8 +57,8 @@ export default function PresensiGuru() {
                 filters={(
                     <select value={campusFilter} onChange={(e) => setCampusFilter(e.target.value)} className="bg-slate-50 border border-slate-200 rounded-sm px-2.5 py-1.5 text-xs font-medium cursor-pointer">
                         <option value="all">Semua Lokasi</option>
-                        <option value="Putra">Kampus Putra</option>
-                        <option value="Putri">Kampus Putri</option>
+                        <option value="Putra">Unit SMK Putra</option>
+                        <option value="Putri">Unit SMK Putri</option>
                     </select>
                 )}
                 onResetFilters={() => setCampusFilter('all')}
@@ -67,7 +67,7 @@ export default function PresensiGuru() {
             <Modal open={Boolean(selectedTeacher)} onClose={() => setSelectedTeacher(null)} title="Koreksi Kehadiran Penugasan Guru" subtitle={selectedTeacher ? `${selectedTeacher.name} (${selectedTeacher.campus})` : ''}>
                 <div className="space-y-3">
                     <select className="w-full border border-slate-200 rounded-sm px-3 py-2">
-                        <option>Hadir (Tap Manual Kampus)</option>
+                        <option>Hadir (Tap Manual Unit SMK)</option>
                         <option>Tugas Dinas Luar</option>
                         <option>Izin / Sakit</option>
                     </select>

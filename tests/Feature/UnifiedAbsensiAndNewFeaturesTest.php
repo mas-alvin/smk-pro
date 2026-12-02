@@ -38,7 +38,7 @@ class UnifiedAbsensiAndNewFeaturesTest extends TestCase
         $this->assertStringContainsString('Presensi Otomatis (Jadwal Khusus)', $otomatisJsx);
         $this->assertStringContainsString('Terus-Menerus (Tanpa Batas)', $otomatisJsx);
         $this->assertStringContainsString('Pilih Hari Berlaku', $otomatisJsx);
-        $this->assertStringContainsString('Piket Dapur Pesantren', $attendanceSlice);
+        $this->assertStringContainsString('Piket Tata Laksana Lab RPL & Bengkel Pagi', $attendanceSlice);
     }
 
     public function test_jadwal_presensi_page_renders_min_max_checkin_and_checkout_rules(): void

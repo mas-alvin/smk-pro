@@ -50,7 +50,7 @@ export default function AkademikRombel() {
             { header: 'Kode', accessorKey: 'code', cell: ({ getValue }) => <span className="font-mono font-semibold text-slate-700">{getValue()}</span> },
             { header: 'Nama Rombel', accessorKey: 'name', cell: ({ getValue }) => <span className="font-semibold text-slate-900">{getValue()}</span> },
             {
-                header: 'Kampus',
+                header: 'Unit SMK',
                 accessorKey: 'campus',
                 cell: ({ getValue }) => <Badge tone={getValue() === 'Putra' ? 'blue' : 'purple'}>{getValue()}</Badge>,
             },
@@ -90,14 +90,14 @@ export default function AkademikRombel() {
                 { label: 'Rombel (Kelas)' },
             ]}
         >
-            <PageHeader variant="list" title="Rombel (Kelas)" description="Manajemen rombongan belajar aktif, penempatan wali kelas, dan kapasitas siswa per kampus." />
+            <PageHeader variant="list" title="Rombel (Kelas)" description="Manajemen rombongan belajar aktif, penempatan wali kelas, dan kapasitas siswa per unit SMK." />
 
             {/* 4 StatCards Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <StatCard title="TOTAL ROMBEL" value={stats.total_classes ?? classList.length} unit="Rombel" subtitle="Putra & Putri Aktif" color="blue" icon={Layers} />
                 <StatCard title="GURU WALI KELAS" value={classList.length || 18} unit="Wali" subtitle="Aktif membina kelas" color="emerald" icon={UserCheck} />
                 <StatCard title="SISWA TERALOKASI" value={totalStudentsInClasses} unit="Siswa" subtitle="Total populasi dalam daftar" color="purple" icon={Users} />
-                <StatCard title="KOMPOSISI KAMPUS" value={`${putraRombelCount} / ${putriRombelCount}`} unit="Pa / Pi" subtitle="Sebaran Putra & Putri" color="orange" icon={Building2} />
+                <StatCard title="KOMPOSISI UNIT SMK" value={`${putraRombelCount} / ${putriRombelCount}`} unit="Pa / Pi" subtitle="Sebaran Putra & Putri" color="orange" icon={Building2} />
             </div>
 
             <DataTable
@@ -109,14 +109,14 @@ export default function AkademikRombel() {
                 exportFilename="daftar-rombel-smk.csv"
                 filters={(
                     <Select
-                        inlinePrefix="Kampus:"
+                        inlinePrefix="Unit SMK:"
                         size="sm"
                         value={campusFilter}
                         onChange={(e) => setCampusFilter(e.target.value)}
                         options={[
-                            { value: 'all', label: 'Semua Kampus' },
-                            { value: 'Putra', label: 'Kampus Putra' },
-                            { value: 'Putri', label: 'Kampus Putri' },
+                            { value: 'all', label: 'Semua Unit' },
+                            { value: 'Putra', label: 'Unit SMK Putra' },
+                            { value: 'Putri', label: 'Unit SMK Putri' },
                         ]}
                     />
                 )}
@@ -147,12 +147,12 @@ export default function AkademikRombel() {
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <Select
-                            label="Kampus"
+                            label="Unit SMK"
                             value={newForm.campus}
                             onChange={(e) => setNewForm((p) => ({ ...p, campus: e.target.value }))}
                             options={[
-                                { value: 'Putra', label: 'Kampus Putra' },
-                                { value: 'Putri', label: 'Kampus Putri' },
+                                { value: 'Putra', label: 'Unit SMK Putra' },
+                                { value: 'Putri', label: 'Unit SMK Putri' },
                             ]}
                         />
                         <Input

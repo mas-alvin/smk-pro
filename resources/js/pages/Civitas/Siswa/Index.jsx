@@ -231,7 +231,7 @@ export default function CivitasSiswaIndex() {
                         <Badge tone={getValue() === 'Putra' ? 'blue' : 'purple'}>
                             {getValue()}
                         </Badge>
-                        <p className="text-[10px] text-slate-400 mt-1">Kampus {getValue()}</p>
+                        <p className="text-[10px] text-slate-400 mt-1">Unit SMK {getValue()}</p>
                     </div>
                 ),
             },
@@ -303,13 +303,13 @@ export default function CivitasSiswaIndex() {
                 variant="list"
                 icon={Users}
                 title={terms.student_directory || 'Direktori Siswa'}
-                description={`Data induk ${labelStudent.toLowerCase()}, penempatan rombel, pembagian kampus putra/putri, dan pemetaan kartu RFID.`}
+                description={`Data induk ${labelStudent.toLowerCase()}, penempatan rombel, pembagian unit SMK putra/putri, dan pemetaan kartu RFID.`}
             />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <StatCard title={`TOTAL ${labelStudent.toUpperCase()}`} value={stats.total_siswa ?? studentList.length} unit={labelStudent} subtitle="Putra & Putri Aktif" color="blue" icon={Users} />
-                <StatCard title={`${labelStudent.toUpperCase()} PUTRA`} value={stats.siswa_putra ?? 312} unit={labelStudent} subtitle="Komplek Kampus Putra" color="emerald" icon={UserCheck} />
-                <StatCard title={`${labelStudent.toUpperCase()} PUTRI`} value={stats.siswa_putri ?? 230} unit={labelStudent} subtitle="Komplek Kampus Putri" color="orange" icon={UserCheck} />
+                <StatCard title={`${labelStudent.toUpperCase()} PUTRA`} value={stats.siswa_putra ?? 312} unit={labelStudent} subtitle="Komplek Unit SMK Putra" color="emerald" icon={UserCheck} />
+                <StatCard title={`${labelStudent.toUpperCase()} PUTRI`} value={stats.siswa_putri ?? 230} unit={labelStudent} subtitle="Komplek Unit SMK Putri" color="orange" icon={UserCheck} />
                 <StatCard title="KARTU RFID AKTIF" value={stats.rfid_terdaftar ?? 538} unit="Kartu" subtitle={`Cakupan ${stats.rfid_coverage ?? '99.2%'}`} color="purple" icon={IdCard} />
             </div>
 
@@ -324,7 +324,7 @@ export default function CivitasSiswaIndex() {
                 filters={(
                     <>
                         <Select
-                            inlinePrefix="Kampus:"
+                            inlinePrefix="Unit SMK:"
                             size="sm"
                             value={campusFilter}
                             onChange={(e) => setCampusFilter(e.target.value)}
@@ -443,7 +443,7 @@ export default function CivitasSiswaIndex() {
                                         ]}
                                     />
                                     <Select
-                                        label="Kampus"
+                                        label="Unit SMK"
                                         value={formData.campus}
                                         onChange={(e) => setFormData((p) => ({ ...p, campus: e.target.value }))}
                                         options={[

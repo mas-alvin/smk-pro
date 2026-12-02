@@ -48,7 +48,7 @@ export default function KesiswaanPrestasiPeringkat() {
             },
             { header: 'Nama Siswa', accessorKey: 'student_name', cell: ({ getValue }) => <span className="font-semibold text-slate-900">{getValue()}</span> },
             { header: 'Rombel', accessorKey: 'class_name' },
-            { header: 'Kampus', accessorKey: 'campus', cell: ({ getValue }) => <Badge tone={getValue() === 'Putra' ? 'blue' : 'purple'}>{getValue()}</Badge> },
+            { header: 'Unit SMK', accessorKey: 'campus', cell: ({ getValue }) => <Badge tone={getValue() === 'Putra' ? 'blue' : 'purple'}>{getValue()}</Badge> },
             { header: 'Jumlah Prestasi', accessorKey: 'count', cell: ({ getValue }) => <span className="font-semibold">{getValue()} Sertifikat</span> },
             {
                 header: 'Total Poin Prestasi',

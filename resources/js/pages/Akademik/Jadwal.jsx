@@ -103,7 +103,7 @@ export default function AkademikJadwal({ selectedClassFilter = 'all' }) {
             classes.map((c) => ({
                 value: c.name,
                 label: c.name,
-                description: `Kampus ${c.campus} • Wali: ${c.homeroom}`,
+                description: `Unit SMK ${c.campus} • Wali: ${c.homeroom}`,
             })),
         [classes],
     );

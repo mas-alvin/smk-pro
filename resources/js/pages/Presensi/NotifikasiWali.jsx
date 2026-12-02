@@ -9,10 +9,10 @@ import Modal from '../../components/common/Modal';
 
 const NOTIF_LOGS = [
     { id: 'N-1', student: 'Ahmad (X TKJ 1)', guardian: 'Bpk. Hendra (0812-3456-7890)', event: 'Terlambat 07:12', summary: 'Ananda Ahmad hari ini tercatat TERLAMBAT masuk pukul 07:12 WIB.', channel: 'WA', status: 'WA Terkirim' },
-    { id: 'N-2', student: 'Randi Pangalila (XII RPL 1)', guardian: 'Ibu Kartika (App Wali)', event: 'Hadir 06:34', summary: 'Ananda Randi telah hadir tepat waktu di Kampus Putra pukul 06:34 WIB.', channel: 'APP', status: 'App Dibaca' },
+    { id: 'N-2', student: 'Randi Pangalila (XII RPL 1)', guardian: 'Ibu Kartika (App Wali)', event: 'Hadir 06:34', summary: 'Ananda Randi telah hadir tepat waktu di Unit SMK Putra pukul 06:34 WIB.', channel: 'APP', status: 'App Dibaca' },
     { id: 'N-3', student: 'Bagus Setiawan (XII TKJ 2)', guardian: 'Bpk. Slamet (0856-9911-2233)', event: 'Alpa Cutoff', summary: 'Ananda Bagus belum tercatat tap gerbang hingga 08:30 WIB.', channel: 'WA', status: 'WA Terkirim' },
     { id: 'N-4', student: 'Siti Nurhaliza (XI TB 1)', guardian: 'Ibu Aminah (App Wali)', event: 'Pulang 15:08', summary: 'Ananda Siti Nurhaliza telah tap pulang di Gerbang Putri.', channel: 'APP', status: 'App Terkirim' },
-    { id: 'N-5', student: 'Faris Dimas (XI TKJ 1)', guardian: 'Ibu Sulastri (0813-8822-1199)', event: 'Piket Otomatis', summary: 'Ananda Faris tercatat hadir melalui jadwal piket dapur pesantren.', channel: 'WA', status: 'WA Terkirim' },
+    { id: 'N-5', student: 'Faris Dimas (XI TKJ 1)', guardian: 'Ibu Sulastri (0813-8822-1199)', event: 'Piket Otomatis', summary: 'Ananda Faris tercatat hadir melalui jadwal piket lab & tugas operasional sekolah.', channel: 'WA', status: 'WA Terkirim' },
 ];
 
 export default function PresensiNotifikasiWali() {

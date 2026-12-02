@@ -274,7 +274,7 @@ function SidebarContent({ mobile = false }) {
                         Data {terms.teacher_label || 'Guru'}
                     </SidebarSubItem>
                     <SidebarSubItem href="/civitas/guru/penugasan" active={isPath('/civitas/guru/penugasan')} onClick={closeMobile}>
-                        Penugasan Kampus
+                        Penugasan Unit &amp; Lokasi
                     </SidebarSubItem>
                     <SidebarSubItem href="/civitas/guru/wali-bk" active={isPath('/civitas/guru/wali-bk')} onClick={closeMobile}>
                         Wali Kelas &amp; BK
@@ -511,7 +511,7 @@ const QUICK_LINKS = [
     { label: 'Kalender Akademik', desc: 'Event PKL/Magang, ujian & target rombel', href: '/akademik/kalender', icon: Calendar },
     { label: 'Presensi RFID Gerbang', desc: 'Mesin tap kartu siswa & guru real-time', href: '/presensi/rfid', icon: ScanLine },
     { label: 'Jadwal Presensi & Jam', desc: 'Minimal check-in, terlambat & maksimal check-out', href: '/presensi/jadwal', icon: Clock },
-    { label: 'Presensi Otomatis', desc: 'Jadwal piket pesantren terus-menerus', href: '/presensi/otomatis', icon: Zap },
+    { label: 'Presensi Otomatis', desc: 'Jadwal piket sekolah & tugas operasional terus-menerus', href: '/presensi/otomatis', icon: Zap },
     { label: 'Absensi & Jurnal Mapel', desc: 'Matriks P1-P16 & tarik data tap gerbang', href: '/presensi/mapel', icon: BookOpen },
     { label: 'Prestasi & Pelanggaran', desc: 'Catatan poin positif & negatif siswa', href: '/kesiswaan/prestasi', icon: Trophy },
     { label: 'Notifikasi Wali & Pesan', desc: 'WhatsApp & Aplikasi Pesan Wali Mandiri', href: '/presensi/notifikasi', icon: MessageSquare },

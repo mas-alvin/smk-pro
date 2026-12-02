@@ -57,7 +57,7 @@ export default function PresensiMapel() {
                 cell: ({ row }) => (
                     <div>
                         <Badge tone="emerald" className="rounded-sm">{row.original.className}</Badge>
-                        <p className="text-[10px] text-slate-400 mt-1">Kampus {row.original.campus}</p>
+                        <p className="text-[10px] text-slate-400 mt-1">Unit SMK {row.original.campus}</p>
                     </div>
                 ),
             },
@@ -184,12 +184,12 @@ export default function PresensiMapel() {
                 filters={(
                     <>
                         <Select
-                            inlinePrefix="Kampus:"
+                            inlinePrefix="Unit SMK:"
                             size="sm"
                             value={campusFilter}
                             onChange={(e) => setCampusFilter(e.target.value)}
                             options={[
-                                { value: 'all', label: 'Semua Kampus' },
+                                { value: 'all', label: 'Semua Unit' },
                                 { value: 'Putra', label: 'Putra' },
                                 { value: 'Putri', label: 'Putri' },
                             ]}

@@ -14,7 +14,7 @@ const PROFILE_ROWS = [
     { name: 'Jadwal Hari Jumat', target: 'Jumat • Semua Siswa', minIn: '06:30 WIB', onTime: '07:00 WIB', maxIn: '07:20 WIB', outRange: '11:15 – 14:00 WIB', status: 'Aktif' },
     { name: 'Jadwal Praktik Bengkel / Sabtu', target: 'Sabtu • Siswa Produktif', minIn: '06:45 WIB', onTime: '07:30 WIB', maxIn: '08:00 WIB', outRange: '12:00 – 15:00 WIB', status: 'Aktif' },
     { name: 'Jadwal Guru & Staf', target: 'Senin–Sabtu • Putra & Putri', minIn: '06:00 WIB', onTime: '06:50 WIB', maxIn: '07:15 WIB', outRange: '15:30 – 18:00 WIB', status: 'Aktif' },
-    { name: 'Jadwal Malam Asrama & Anak Kos', target: 'Setiap Hari • Penghuni Kos/Asrama', minIn: '18:00 WIB', onTime: '20:45 WIB', maxIn: '21:00 WIB', outRange: '04:30 – 06:30 WIB', status: 'Aktif' },
+    { name: 'Jadwal Presensi Ekstrakurikuler & Malam', target: 'Setiap Hari • Siswa Izin Kegiatan Sekolah', minIn: '18:00 WIB', onTime: '20:45 WIB', maxIn: '21:00 WIB', outRange: '04:30 – 06:30 WIB', status: 'Aktif' },
 ];
 
 export default function PresensiJadwal() {
@@ -105,7 +105,7 @@ export default function PresensiJadwal() {
                             <input type="time" value={scheduleRule.maxCheckOut} onChange={(e) => dispatch(updateScheduleRule({ maxCheckOut: e.target.value }))} className="w-full bg-slate-50 border border-slate-200 rounded-sm px-3 py-2 font-mono font-semibold text-rose-700" />
                         </div>
                         <div>
-                            <label className="block font-semibold text-slate-700 mb-1">Batas Malam Asrama/Kos</label>
+                            <label className="block font-semibold text-slate-700 mb-1">Batas Maksimal Tap Pulang</label>
                             <input type="time" value={scheduleRule.nightCurfew} onChange={(e) => dispatch(updateScheduleRule({ nightCurfew: e.target.value }))} className="w-full bg-slate-50 border border-slate-200 rounded-sm px-3 py-2 font-mono font-semibold text-purple-700" />
                         </div>
                     </div>

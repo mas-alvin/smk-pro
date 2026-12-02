@@ -108,7 +108,7 @@ export default function KesiswaanPrestasi() {
                     <div>
                         <div className="font-semibold text-slate-900">{row.original.student_name}</div>
                         <div className="text-[11px] text-slate-400">
-                            {row.original.class_name} &bull; Kampus {row.original.campus}
+                            {row.original.class_name} &bull; Unit SMK {row.original.campus}
                         </div>
                     </div>
                 ),
@@ -188,14 +188,14 @@ export default function KesiswaanPrestasi() {
                 exportFilename="manajemen-prestasi-siswa.csv"
                 filters={(
                     <Select
-                        inlinePrefix="Kampus:"
+                        inlinePrefix="Unit SMK:"
                         size="sm"
                         value={campusFilter}
                         onChange={(e) => setCampusFilter(e.target.value)}
                         options={[
-                            { value: 'all', label: 'Semua Kampus' },
-                            { value: 'Putra', label: 'Kampus Putra' },
-                            { value: 'Putri', label: 'Kampus Putri' },
+                            { value: 'all', label: 'Semua Unit' },
+                            { value: 'Putra', label: 'Unit SMK Putra' },
+                            { value: 'Putri', label: 'Unit SMK Putri' },
                         ]}
                     />
                 )}

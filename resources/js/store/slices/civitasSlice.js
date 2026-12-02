@@ -22,7 +22,7 @@ const initialState = {
         rfid_terdaftar: 538,
         rfid_coverage: '99.2%',
         total_guru: 48,
-        guru_lintas_kampus: 6,
+        guru_lintas_unit: 6,
         total_staf: 28,
         mutasi_masuk: 14,
         mutasi_keluar: 3,
@@ -231,31 +231,40 @@ const initialState = {
     ],
     mutations: [
         {
+            id: 'mut-001',
             name: 'Fahmi Ahmad Maulana',
+            nis: '2026045',
             type: 'Mutasi Masuk',
             date: '10 Jan 2026',
             from_to: 'Dari: SMK TI Global Malang',
-            target_class: 'XI RPL 1 (Kampus Putra)',
+            target_class: 'XI RPL 1 (SMK Putra)',
+            certificate_no: '421.5/112/SMK-TI/2026',
             status: 'Terverifikasi & Aktif',
             notes: 'Pindahan domisili orang tua ke Pamekasan. Berkas Dapodik lengkap.',
         },
         {
+            id: 'mut-002',
             name: 'Dewi Nur Halimah',
+            nis: '2026046',
             type: 'Mutasi Masuk',
             date: '05 Jan 2026',
-            from_to: 'Dari: MA Al-Inayah Surabaya',
-            target_class: 'X TB 2 (Kampus Putri)',
+            from_to: 'Dari: SMK Negeri 1 Surabaya',
+            target_class: 'X TB 2 (SMK Putri)',
+            certificate_no: '421.5/084/SMKN1/2026',
             status: 'Menunggu Surat Pengesahan',
             notes: 'Verifikasi transkrip nilai semester gasal sedang diproses dinas.',
         },
         {
+            id: 'mut-003',
             name: 'Rizal Fikri Pratama',
+            nis: '2024019',
             type: 'Mutasi Keluar',
             date: '18 Des 2025',
             from_to: 'Ke: SMK Negeri 2 Bangkalan',
-            target_class: 'Kelas Asal: XI TKJ 2',
+            target_class: 'Kelas Asal: XI TKJ 2 (SMK Putra)',
+            certificate_no: '422/305/SMK-AM/2025',
             status: 'Selesai (Surat Keluar Diterbitkan)',
-            notes: 'Bebas tanggungan pondok dan perpustakaan telah disahkan.',
+            notes: 'Bebas tanggungan laboratorium, perpustakaan, dan tata usaha telah disahkan.',
         },
     ],
     alumniHighlights: [
@@ -263,7 +272,7 @@ const initialState = {
             generation: 'Angkatan 2025 (Al-Fatih)',
             total_graduated: 168,
             kerja: '54% (Industri Software & Network)',
-            kuliah: '32% (PTN & Kampus Islam)',
+            kuliah: '32% (PTN & Politeknik Vokasi)',
             wirausaha: '14% (Kriya & Bisnis Digital)',
         },
     ],
@@ -274,7 +283,7 @@ const initialState = {
             niy: 'AM-2015-081',
             name: 'Ahmad Fauzi, S.Kom., M.T.',
             gender: 'L',
-            homebase: 'Kampus Putra',
+            homebase: 'SMK Putra',
             type: 'Guru Produktif Kejuruan',
             subject: 'Pemrograman Web & Mobile',
             role: 'Wali Kelas XII RPL 1 & Kaprog RPL',
@@ -285,7 +294,7 @@ const initialState = {
             birth_place: 'Pamekasan, Jawa Timur',
             birth_date: '15 April 1988',
             education: 'S2 Teknik Informatika (ITS)',
-            address: 'Perum Pondok Pesantren Al-Mujtama Blok C-12, Kec. Pegantenan, Kab. Pamekasan',
+            address: 'Perum Pegantenan Blok C-12, Kec. Pegantenan, Kab. Pamekasan',
             join_year: '2015',
             employment_status: 'Guru Tetap Yayasan (GTY)',
             rfid_uid: 'G1:4A:90:12',
@@ -298,7 +307,7 @@ const initialState = {
             niy: 'AM-2019-112',
             name: 'Budi Santoso, S.T.',
             gender: 'L',
-            homebase: 'Kampus Putra',
+            homebase: 'SMK Putra',
             type: 'Guru Produktif Kejuruan',
             subject: 'Administrasi Server Jaringan',
             role: 'Wali Kelas XI TKJ 2 & Tim IT',
@@ -322,7 +331,7 @@ const initialState = {
             niy: 'AM-2014-065',
             name: 'Siti Nurhaliza, S.Pd.',
             gender: 'P',
-            homebase: 'Kampus Putri',
+            homebase: 'SMK Putri',
             type: 'Guru Normatif / Adaptif',
             subject: 'Bahasa Inggris Kejuruan',
             role: 'Koordinator Bahasa Asing',
@@ -346,7 +355,7 @@ const initialState = {
             niy: 'AM-2017-094',
             name: 'Dewi Sartika, S.Sn.',
             gender: 'P',
-            homebase: 'Kampus Putri',
+            homebase: 'SMK Putri',
             type: 'Guru Produktif Kejuruan',
             subject: 'Desain Busana & Pola Digital',
             role: 'Kaprog Tata Busana & Kriya',
@@ -368,12 +377,12 @@ const initialState = {
             id: 'gur-005',
             nip: '198511052012011005',
             niy: 'AM-2012-042',
-            name: 'K.H. Moh. Hasan Basri, Lc., M.Pd.I.',
+            name: 'Drs. H. Moh. Hasan Basri, M.Pd.I.',
             gender: 'L',
-            homebase: 'Lintas Kampus',
-            type: 'Asatidz Kepondokan Salaf',
-            subject: 'Fathul Qorib & Ushul Fiqh',
-            role: 'Pengasuh Pondok & Pembina Diniyah',
+            homebase: 'Lintas Unit Pa/Pi',
+            type: 'Guru Muatan Nasional',
+            subject: 'Pendidikan Agama & Budi Pekerti',
+            role: 'Koordinator Pembinaan Karakter SMK',
             phone: '0813-5566-7788',
             sso_account: 'hasan.basri@almujtama.sch.id',
             status: 'Aktif Mengajar',
@@ -381,9 +390,9 @@ const initialState = {
             birth_place: 'Pamekasan, Jawa Timur',
             birth_date: '05 November 1985',
             education: 'S2 Pendidikan Agama Islam',
-            address: 'Ndalam Kompleks Pondok Pesantren Al-Mujtama',
+            address: 'Kompleks Perumahan Guru Blok A-05, Pegantenan, Pamekasan',
             join_year: '2012',
-            employment_status: 'Pengasuh & Guru Tetap',
+            employment_status: 'Guru Tetap Yayasan (GTY)',
             rfid_uid: 'G5:00:11:9E',
             weekly_hours: 18,
             photo: null,
@@ -394,10 +403,10 @@ const initialState = {
             niy: 'AM-2020-138',
             name: 'Ustazah Fatimah Azzahra, S.Psi.',
             gender: 'P',
-            homebase: 'Kampus Putri',
+            homebase: 'SMK Putri',
             type: 'Konselor BP / BK',
             subject: 'Bimbingan Konseling & Karir',
-            role: 'Konselor BK Putri & Psikolog Sekolah',
+            role: 'Konselor BK Putri & BKK Karir',
             phone: '0896-1234-5678',
             sso_account: 'fatimah.azzahra@almujtama.sch.id',
             status: 'Aktif Mengajar',
@@ -405,7 +414,7 @@ const initialState = {
             birth_place: 'Malang, Jawa Timur',
             birth_date: '25 Juli 1993',
             education: 'S1 Psikologi Pendidikan',
-            address: 'Asrama Pembina Putri Blok A-01, Pegantenan',
+            address: 'Perumahan Guru Putri Blok A-01, Pegantenan',
             join_year: '2020',
             employment_status: 'Guru Tetap Yayasan (GTY)',
             rfid_uid: 'G6:91:30:AA',
@@ -416,71 +425,71 @@ const initialState = {
     teacherAttendanceSample: [
         { date: '01 Des 2026', tap_in: '06:45:10', tap_out: '14:35:00', terminal: 'Gate Guru & Staf Putra', status: 'Hadir Tepat Waktu' },
         { date: '30 Nov 2026', tap_in: '06:51:22', tap_out: '14:40:15', terminal: 'Gate Guru & Staf Putra', status: 'Hadir Tepat Waktu' },
-        { date: '29 Nov 2026', tap_in: '07:12:04', tap_out: '14:22:30', terminal: 'Gate Utama Putri #01', status: 'Lintas Kampus Aktif' },
+        { date: '29 Nov 2026', tap_in: '07:12:04', tap_out: '14:22:30', terminal: 'Gate Utama SMK Putri #01', status: 'Lintas Unit Pa/Pi Aktif' },
     ],
     teacherAssignments: [
         {
             teacher: 'Ahmad Fauzi, S.Kom., M.T.',
-            homebase: 'Kampus Putra',
+            homebase: 'SMK Putra',
             morning_slot: {
-                campus: 'Kampus Putra',
+                campus: 'Unit SMK Putra',
                 time: '07:30 - 09:45 WIB',
                 subject: 'Pemrograman Web (XII RPL 1)',
                 room: 'Lab Komputer 1',
             },
             afternoon_slot: {
-                campus: 'Kampus Putri',
+                campus: 'Unit SMK Putri',
                 time: '10:30 - 12:45 WIB',
                 subject: 'Basis Data & SQL (XI RPL Putri)',
                 room: 'Lab RPL Putri',
             },
-            notes: 'Wajib tap RFID di Gate Putra (pagi) dan Gate Putri (siang).',
+            notes: 'Wajib tap RFID di Gate SMK Putra (pagi) dan Gate SMK Putri (siang).',
         },
         {
             teacher: 'Siti Nurhaliza, S.Pd.',
-            homebase: 'Kampus Putri',
+            homebase: 'SMK Putri',
             morning_slot: {
-                campus: 'Kampus Putri',
+                campus: 'Unit SMK Putri',
                 time: '07:30 - 09:45 WIB',
                 subject: 'Bahasa Inggris (X TB 1)',
                 room: 'Ruang 104 Putri',
             },
             afternoon_slot: {
-                campus: 'Kampus Putra',
+                campus: 'Unit SMK Putra',
                 time: '10:00 - 12:15 WIB',
                 subject: 'Bahasa Inggris Teknik (XII TKJ 1)',
                 room: 'Ruang 202 Putra',
             },
-            notes: 'Perpindahan antar kampus dengan dispensasi 15 menit waktu transit.',
+            notes: 'Perpindahan antar gedung unit Putra & Putri dengan dispensasi 15 menit waktu transit.',
         },
         {
-            teacher: 'K.H. Moh. Hasan Basri, Lc., M.Pd.I.',
-            homebase: 'Lintas Kampus',
+            teacher: 'Drs. H. Moh. Hasan Basri, M.Pd.I.',
+            homebase: 'Lintas Unit Pa/Pi',
             morning_slot: {
-                campus: 'Masjid Kampus Putra',
-                time: '05:30 - 07:00 WIB',
-                subject: 'Kajian Kitab Tafsir Jalalain',
-                room: 'Serambi Masjid Utama',
+                campus: 'Unit SMK Putra',
+                time: '07:00 - 09:15 WIB',
+                subject: 'Pendidikan Agama & Budi Pekerti (X TKJ 1)',
+                room: 'Ruang Teori 105 Putra',
             },
             afternoon_slot: {
-                campus: 'Musholla Kampus Putri',
-                time: '16:00 - 17:30 WIB',
-                subject: 'Kajian Akhlaq Lil Banat',
-                room: 'Aula Pondok Putri',
+                campus: 'Unit SMK Putri',
+                time: '10:00 - 12:15 WIB',
+                subject: 'Pendidikan Agama & Budi Pekerti (XI TB 1)',
+                room: 'Ruang Teori 204 Putri',
             },
-            notes: 'Penugasan terintegrasi dengan jadwal kepondokan & tahfidz.',
+            notes: 'Penugasan lintas unit SMK Putra dan SMK Putri pada jam tatap muka terjadwal.',
         },
     ],
     waliClasses: [
-        { class: 'X RPL 1', campus: 'Putra', wali: 'Bahrudin, S.Kom.', students: 32, bk: 'Ust. Ilham Wahyudi, S.Psi.' },
-        { class: 'X RPL 2', campus: 'Putra', wali: 'Farhan Majid, S.Pd.', students: 30, bk: 'Ust. Ilham Wahyudi, S.Psi.' },
-        { class: 'XI RPL 1', campus: 'Putra', wali: 'Zainal Abidin, S.Kom.', students: 28, bk: 'Ust. Ilham Wahyudi, S.Psi.' },
-        { class: 'XII RPL 1', campus: 'Putra', wali: 'Ahmad Fauzi, S.Kom., M.T.', students: 31, bk: 'Ust. Ilham Wahyudi, S.Psi.' },
-        { class: 'X TKJ 1', campus: 'Putra', wali: 'Arif Budiman, S.T.', students: 34, bk: 'Ust. Ilham Wahyudi, S.Psi.' },
-        { class: 'XI TKJ 2', campus: 'Putra', wali: 'Budi Santoso, S.T.', students: 32, bk: 'Ust. Ilham Wahyudi, S.Psi.' },
-        { class: 'X TB 1', campus: 'Putri', wali: 'Dewi Sartika, S.Sn.', students: 29, bk: 'Ustazah Fatimah Azzahra, S.Psi.' },
-        { class: 'XI TB 2', campus: 'Putri', wali: 'Nurul Hidayati, S.Pd.', students: 30, bk: 'Ustazah Fatimah Azzahra, S.Psi.' },
-        { class: 'XII TB 1', campus: 'Putri', wali: 'Siti Aminah, S.Sn.', students: 27, bk: 'Ustazah Fatimah Azzahra, S.Psi.' },
+        { id: 'wl-01', class: 'X RPL 1', campus: 'SMK Putra', wali: 'Bahrudin, S.Kom.', students: 32, bk: 'Ust. Ilham Wahyudi, S.Psi.', sk_number: 'SK-WK/2026/001', period: '2026/2027' },
+        { id: 'wl-02', class: 'X RPL 2', campus: 'SMK Putra', wali: 'Farhan Majid, S.Pd.', students: 30, bk: 'Ust. Ilham Wahyudi, S.Psi.', sk_number: 'SK-WK/2026/002', period: '2026/2027' },
+        { id: 'wl-03', class: 'XI RPL 1', campus: 'SMK Putra', wali: 'Zainal Abidin, S.Kom.', students: 28, bk: 'Ust. Ilham Wahyudi, S.Psi.', sk_number: 'SK-WK/2026/003', period: '2026/2027' },
+        { id: 'wl-04', class: 'XII RPL 1', campus: 'SMK Putra', wali: 'Ahmad Fauzi, S.Kom., M.T.', students: 31, bk: 'Ust. Ilham Wahyudi, S.Psi.', sk_number: 'SK-WK/2026/004', period: '2026/2027' },
+        { id: 'wl-05', class: 'X TKJ 1', campus: 'SMK Putra', wali: 'Arif Budiman, S.T.', students: 34, bk: 'Ust. Ilham Wahyudi, S.Psi.', sk_number: 'SK-WK/2026/005', period: '2026/2027' },
+        { id: 'wl-06', class: 'XI TKJ 2', campus: 'SMK Putra', wali: 'Budi Santoso, S.T.', students: 32, bk: 'Ust. Ilham Wahyudi, S.Psi.', sk_number: 'SK-WK/2026/006', period: '2026/2027' },
+        { id: 'wl-07', class: 'X TB 1', campus: 'SMK Putri', wali: 'Dewi Sartika, S.Sn.', students: 29, bk: 'Ustazah Fatimah Azzahra, S.Psi.', sk_number: 'SK-WK/2026/007', period: '2026/2027' },
+        { id: 'wl-08', class: 'XI TB 2', campus: 'SMK Putri', wali: 'Nurul Hidayati, S.Pd.', students: 30, bk: 'Ustazah Fatimah Azzahra, S.Psi.', sk_number: 'SK-WK/2026/008', period: '2026/2027' },
+        { id: 'wl-09', class: 'XII TB 1', campus: 'SMK Putri', wali: 'Siti Aminah, S.Sn.', students: 27, bk: 'Ustazah Fatimah Azzahra, S.Psi.', sk_number: 'SK-WK/2026/009', period: '2026/2027' },
     ],
     staffMembers: [
         {
@@ -489,7 +498,7 @@ const initialState = {
             position: 'Kepala Tata Usaha & Keuangan',
             unit: 'Administrasi Pusat',
             role: 'Super Administrator (SSO)',
-            campus: 'Kantor Pusat',
+            campus: 'Kantor Pusat SMK',
             phone: '0812-9988-1122',
             rfid: 'ST-001-A1',
             status: 'Aktif',
@@ -511,7 +520,7 @@ const initialState = {
             position: 'Operator Dapodik & Presensi',
             unit: 'Bidang Akademik',
             role: 'Operator Data Siswa & RFID',
-            campus: 'Kampus Putra & Putri',
+            campus: 'Unit SMK Putra & Putri',
             phone: '0822-3344-5566',
             rfid: 'ST-003-C3',
             status: 'Aktif',
@@ -529,22 +538,22 @@ const initialState = {
         },
         {
             id: 'stf-005',
-            name: 'Ustadz Ridwan Al-Mansyur',
-            position: 'Lurah Asrama Pondok Putra',
-            unit: 'Pengurus Kepondokan',
-            role: 'Verifikator Izin & Asrama',
-            campus: 'Asrama Pondok Putra',
+            name: 'Drs. Ridwan Al-Mansyur',
+            position: 'Kepala Perpustakaan & Arsip Kurikulum',
+            unit: 'Perpustakaan & Sumber Belajar',
+            role: 'Pengelola Katalog & Mutasi Siswa',
+            campus: 'Unit SMK Putra',
             phone: '0852-1122-3344',
             rfid: 'ST-005-E5',
             status: 'Aktif',
         },
         {
             id: 'stf-006',
-            name: "Ustadzah Halimah As-Sa'diyah",
-            position: 'Lurah Asrama Pondok Putri',
-            unit: 'Pengurus Kepondokan Putri',
-            role: 'Verifikator Izin & Asrama',
-            campus: 'Asrama Pondok Putri',
+            name: "Halimah As-Sa'diyah, S.T.",
+            position: 'Teknisi Laboratorium & Sarpras',
+            unit: 'Bengkel Kejuruan & Sarpras',
+            role: 'Pengelola Lab Kejuruan & Inventaris',
+            campus: 'Unit SMK Putri',
             phone: '0898-7788-9900',
             rfid: 'ST-006-F6',
             status: 'Aktif',
@@ -638,6 +647,62 @@ const civitasSlice = createSlice({
                     : c,
             );
         },
+        addMutation(state, action) {
+            const payload = action.payload;
+            state.mutations.unshift(payload);
+            if (payload.type === 'Mutasi Masuk') {
+                state.stats.mutasi_masuk += 1;
+                if (payload.newStudent) {
+                    state.students.unshift(payload.newStudent);
+                    state.stats.total_siswa += 1;
+                    if (payload.newStudent.campus === 'Putra') state.stats.siswa_putra += 1;
+                    else state.stats.siswa_putri += 1;
+                }
+            } else if (payload.type === 'Mutasi Keluar') {
+                state.stats.mutasi_keluar += 1;
+                if (payload.studentId) {
+                    state.students = state.students.map((s) =>
+                        s.id === payload.studentId ? { ...s, status: 'Mutasi Keluar' } : s,
+                    );
+                }
+            } else if (payload.type === 'Pindah Rombel' && payload.studentId && payload.nextRombel) {
+                state.students = state.students.map((s) =>
+                    s.id === payload.studentId
+                        ? { ...s, rombel: payload.nextRombel, campus: payload.nextCampus || s.campus }
+                        : s,
+                );
+            }
+        },
+        saveWaliPlotting(state, action) {
+            const entry = action.payload;
+            const exists = state.waliClasses.some((item) => item.id === entry.id || item.class === entry.class);
+            if (exists) {
+                state.waliClasses = state.waliClasses.map((item) =>
+                    item.id === entry.id || item.class === entry.class ? { ...item, ...entry } : item,
+                );
+            } else {
+                state.waliClasses.unshift(entry);
+            }
+            if (entry.class && entry.wali) {
+                state.students = state.students.map((s) =>
+                    s.rombel === entry.class ? { ...s, homeroom_teacher: entry.wali } : s,
+                );
+            }
+        },
+        removeWaliPlotting(state, action) {
+            const idOrClass = action.payload;
+            state.waliClasses = state.waliClasses.filter((item) => item.id !== idOrClass && item.class !== idOrClass);
+        },
+        addTeacherAssignment(state, action) {
+            const item = action.payload;
+            const idx = state.teacherAssignments.findIndex((t) => t.teacher === item.teacher);
+            if (idx >= 0) {
+                state.teacherAssignments[idx] = item;
+            } else {
+                state.teacherAssignments.unshift(item);
+                state.stats.guru_lintas_unit += 1;
+            }
+        },
     },
 });
 
@@ -653,6 +718,10 @@ export const {
     addRfidCard,
     updateRfidCard,
     unlinkRfidCard,
+    addMutation,
+    saveWaliPlotting,
+    removeWaliPlotting,
+    addTeacherAssignment,
 } = civitasSlice.actions;
 
 export default civitasSlice.reducer;

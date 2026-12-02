@@ -59,7 +59,7 @@ export default function PresensiSiswa() {
                 ),
             },
             {
-                header: 'Kampus',
+                header: 'Unit SMK',
                 accessorKey: 'campus',
                 cell: ({ getValue }) => <Badge tone={getValue() === 'Putra' ? 'blue' : 'purple'}>{getValue()}</Badge>,
             },
@@ -127,12 +127,12 @@ export default function PresensiSiswa() {
                 filters={(
                     <>
                         <Select
-                            inlinePrefix="Kampus:"
+                            inlinePrefix="Unit SMK:"
                             size="sm"
                             value={campusFilter}
                             onChange={(e) => setCampusFilter(e.target.value)}
                             options={[
-                                { value: 'all', label: 'Semua Kampus' },
+                                { value: 'all', label: 'Semua Unit' },
                                 { value: 'Putra', label: 'Putra' },
                                 { value: 'Putri', label: 'Putri' },
                             ]}

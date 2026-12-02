@@ -9,11 +9,11 @@ export default function PengaturanLembaga() {
     const { campuses, units } = useSelector((state) => state.settings);
     return (
         <AppLayout title="Lembaga & Unit" breadcrumb={[{ label: 'Lembaga & Satelit', href: '/pengaturan/lembaga' }, { label: 'Lembaga & Unit' }]}>
-            <PageHeader variant="list" title="Lembaga & Unit Kerja" description="Profil lembaga, lokasi kampus terpisah (Putra & Putri), serta unit pendidikan aktif." />
+            <PageHeader variant="list" title="Lembaga & Unit Kerja" description="Profil lembaga, pembagian lokasi unit SMK Putra & Putri terintegrasi." />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <StatCard title="KAMPUS AKTIF" value={campuses.length} unit="Kampus" subtitle="Kampus Putra & Kampus Putri" color="blue" icon={Building2} />
-                <StatCard title="UNIT PENDIDIKAN" value={units.length} unit="Unit" subtitle="SMK & Pondok Pesantren" color="emerald" icon={School} />
+                <StatCard title="LOKASI UNIT SMK" value={campuses.length} unit="Lokasi" subtitle="Unit SMK Putra & SMK Putri" color="blue" icon={Building2} />
+                <StatCard title="UNIT PENDIDIKAN" value={units.length} unit="Unit" subtitle="Kompetensi Kejuruan SMK" color="emerald" icon={School} />
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

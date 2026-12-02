@@ -22,7 +22,7 @@ export default function CivitasGuruShow({ teacherId = 'gur-001' }) {
     const teachingSchedule = useMemo(
         () => [
             { day: 'Senin', time: '07:30 - 09:45 WIB', subject: teacher.subject, rombel: 'XII RPL 1', campus: teacher.homebase, room: 'Lab Komputer 1' },
-            { day: 'Selasa', time: '10:15 - 12:30 WIB', subject: teacher.subject, rombel: 'XI RPL 1', campus: teacher.cross_campus ? 'Kampus Putri' : teacher.homebase, room: 'Lab RPL Terpadu' },
+            { day: 'Selasa', time: '10:15 - 12:30 WIB', subject: teacher.subject, rombel: 'XI RPL 1', campus: teacher.cross_campus ? 'SMK Putri' : teacher.homebase, room: 'Lab RPL Terpadu' },
             { day: 'Kamis', time: '07:30 - 09:00 WIB', subject: 'Bimbingan Proyek Industri', rombel: 'XII RPL 1', campus: teacher.homebase, room: 'Studio Multimedia' },
         ],
         [teacher],
@@ -35,7 +35,7 @@ export default function CivitasGuruShow({ teacherId = 'gur-001' }) {
         name: teacher.name || '',
         niy: teacher.niy || '',
         nip: teacher.nip || '',
-        homebase: teacher.homebase || 'Kampus Putra',
+        homebase: teacher.homebase || 'Unit SMK Putra',
         type: teacher.type || '',
         subject: teacher.subject || '',
         role: teacher.role || '',
@@ -85,7 +85,7 @@ export default function CivitasGuruShow({ teacherId = 'gur-001' }) {
             { header: 'Jam KBM', accessorKey: 'time', cell: ({ getValue }) => <span className="font-mono text-xs text-slate-700">{getValue()}</span> },
             { header: 'Mata Pelajaran', accessorKey: 'subject', cell: ({ getValue }) => <span className="font-semibold text-emerald-700">{getValue()}</span> },
             { header: 'Rombel', accessorKey: 'rombel', cell: ({ getValue }) => <Badge tone="slate">{getValue()}</Badge> },
-            { header: 'Kampus & Ruang', accessorKey: 'room', cell: ({ row }) => <span>{row.original.campus} &bull; {row.original.room}</span> },
+            { header: 'Unit SMK & Ruang', accessorKey: 'room', cell: ({ row }) => <span>{row.original.campus} &bull; {row.original.room}</span> },
         ],
         [],
     );
@@ -241,7 +241,7 @@ export default function CivitasGuruShow({ teacherId = 'gur-001' }) {
                         {activeTab === 'schedule' ? (
                             <DataTable
                                 title="Jadwal Mengajar & Mata Pelajaran Diampu"
-                                subtitle="Alokasi jam tatap muka di Kampus Putra dan Kampus Putri."
+                                subtitle="Alokasi jam tatap muka di Unit SMK Putra dan Unit SMK Putri."
                                 countLabel="Sesi"
                                 data={teachingSchedule}
                                 columns={scheduleColumns}
@@ -251,7 +251,7 @@ export default function CivitasGuruShow({ teacherId = 'gur-001' }) {
                         {activeTab === 'attendance' ? (
                             <DataTable
                                 title="Log Kehadiran & Tap Gerbang RFID Guru"
-                                subtitle="Rekaman check-in gerbang dan penugasan lintas kampus."
+                                subtitle="Rekaman check-in gerbang dan penugasan lintas unit SMK."
                                 countLabel="Log"
                                 data={attendanceLogs}
                                 columns={attendanceColumns}
@@ -262,10 +262,10 @@ export default function CivitasGuruShow({ teacherId = 'gur-001' }) {
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
                                 <div className="space-y-2">
                                     <h3 className="font-bold text-slate-900 text-sm pb-2 border-b border-slate-100 flex items-center gap-2">
-                                        <MapPin className="w-4 h-4 text-emerald-700" /> Penugasan Kampus
+                                        <MapPin className="w-4 h-4 text-emerald-700" /> Penugasan Unit &amp; Lokasi
                                     </h3>
                                     <div className="flex justify-between py-2 border-b border-slate-100"><span className="text-slate-500">Homebase Utama</span><span className="font-semibold text-slate-800">{teacherData.homebase}</span></div>
-                                    <div className="flex justify-between py-2 border-b border-slate-100"><span className="text-slate-500">Izin Lintas Kampus</span><Badge tone={teacherData.cross_campus ? 'purple' : 'slate'}>{teacherData.cross_campus ? 'Diizinkan Putra/Putri' : 'Homebase Tunggal'}</Badge></div>
+                                    <div className="flex justify-between py-2 border-b border-slate-100"><span className="text-slate-500">Izin Lintas Unit Pa/Pi</span><Badge tone={teacherData.cross_campus ? 'purple' : 'slate'}>{teacherData.cross_campus ? 'Diizinkan Putra/Putri' : 'Homebase Tunggal'}</Badge></div>
                                     <div className="flex justify-between py-2 border-b border-slate-100"><span className="text-slate-500">Mapel Utama</span><span className="font-semibold text-slate-800">{teacherData.subject}</span></div>
                                 </div>
                                 <div className="space-y-2">
@@ -308,9 +308,9 @@ export default function CivitasGuruShow({ teacherId = 'gur-001' }) {
                             value={editForm.homebase}
                             onChange={(e) => setEditForm((p) => ({ ...p, homebase: e.target.value }))}
                             options={[
-                                { value: 'Kampus Putra', label: 'Kampus Putra' },
-                                { value: 'Kampus Putri', label: 'Kampus Putri' },
-                                { value: 'Lintas Kampus', label: 'Lintas Kampus' },
+                                { value: 'Unit SMK Putra', label: 'Unit SMK Putra' },
+                                { value: 'Unit SMK Putri', label: 'Unit SMK Putri' },
+                                { value: 'Lintas Unit Pa/Pi', label: 'Lintas Unit Pa/Pi' },
                             ]}
                         />
                     </div>

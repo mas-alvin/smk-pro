@@ -247,7 +247,7 @@ export default function PresensiOtomatis() {
                             onChange={(e) => setForm((p) => ({ ...p, activity: e.target.value }))}
                             options={[
                                 { value: 'Piket Dapur Pesantren', label: 'Piket Dapur Pesantren' },
-                                { value: 'Piket Kebersihan Pondok / Masjid', label: 'Piket Kebersihan Pondok / Masjid' },
+                                { value: 'Piket Tata Laksana & Kebersihan Lab', label: 'Piket Tata Laksana & Kebersihan Lab' },
                                 { value: 'Piket Keamanan / Penerima Tamu', label: 'Piket Keamanan / Penerima Tamu' },
                                 { value: 'Petugas Upacara / OSIS', label: 'Petugas Upacara / OSIS' },
                             ]}

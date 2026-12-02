@@ -149,7 +149,7 @@ export default function CivitasSiswaShow({ studentId = 'sis-001' }) {
                 backHref="/civitas/siswa"
                 backTooltip="Kembali ke Direktori Siswa"
                 title={studentData.name || 'Profil Siswa'}
-                description={`Profil 360° Siswa • NISN ${studentData.nisn || '-'} • ${studentData.rombel} • Kampus ${studentData.campus}`}
+                description={`Profil 360° Siswa • NISN ${studentData.nisn || '-'} • ${studentData.rombel} • Unit SMK ${studentData.campus}`}
             />
 
             {/* Two-Column Split: Left Portrait Identity Card | Right Folder Tabs */}
@@ -189,7 +189,7 @@ export default function CivitasSiswaShow({ studentId = 'sis-001' }) {
                         <div className="flex flex-wrap items-center justify-center gap-1.5 mt-3">
                             <Badge tone="emerald" dot>{studentData.status || 'Aktif'}</Badge>
                             <Badge tone={studentData.campus === 'Putra' ? 'blue' : 'purple'}>
-                                Kampus {studentData.campus}
+                                Unit SMK {studentData.campus}
                             </Badge>
                         </div>
                     </div>
@@ -281,7 +281,7 @@ export default function CivitasSiswaShow({ studentId = 'sis-001' }) {
                                         <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Hubungan Keluarga</span><span className="font-semibold text-slate-800">{studentData.guardian_relation}</span></div>
                                         <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Pekerjaan Wali</span><span className="font-semibold text-slate-800">{studentData.guardian_job}</span></div>
                                         <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">WhatsApp Wali</span><span className="font-mono font-semibold text-emerald-700">{studentData.guardian_phone}</span></div>
-                                        <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Penempatan Kampus</span><span className="font-semibold text-slate-800">Kampus {studentData.campus}</span></div>
+                                        <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Unit Penempatan</span><span className="font-semibold text-slate-800">Unit SMK {studentData.campus}</span></div>
                                     </div>
                                 </div>
                             </div>
@@ -368,7 +368,7 @@ export default function CivitasSiswaShow({ studentId = 'sis-001' }) {
                         <Input label="NIS" required value={profileForm.nis} onChange={(e) => setProfileForm((p) => ({ ...p, nis: e.target.value }))} />
                         <Input label="NISN" required value={profileForm.nisn} onChange={(e) => setProfileForm((p) => ({ ...p, nisn: e.target.value }))} />
                         <Select
-                            label="Kampus"
+                            label="Unit SMK"
                             value={profileForm.campus}
                             onChange={(e) => setProfileForm((p) => ({ ...p, campus: e.target.value }))}
                             options={[

@@ -73,7 +73,7 @@ export default function PresensiMapelShow({ code = 'MKB-RPL-01' }) {
                         <div>
                             <div className="flex items-center gap-2">
                                 <h2 className="font-bold text-slate-900 text-sm md:text-base">Absensi Kelas: XII RPL 1 (Lab Komputer RPL 1)</h2>
-                                <Badge tone="emerald" dot>Kampus Putra</Badge>
+                                <Badge tone="emerald" dot>Unit SMK Putra</Badge>
                             </div>
                             <p className="text-xs text-slate-500 mt-0.5">Rekayasa Perangkat Lunak &bull; Pengampu: Ahmad Fauzi, S.Kom</p>
                         </div>

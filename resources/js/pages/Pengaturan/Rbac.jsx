@@ -9,9 +9,9 @@ import Modal from '../../components/common/Modal';
 
 const ROLES = [
     { slug: 'wali_kelas', name: 'Wali Kelas', scope: 'Scoped per Rombel', users: 18 },
-    { slug: 'guru_bk', name: 'Guru BK', scope: 'Kampus Putra / Putri', users: 4 },
+    { slug: 'guru_bk', name: 'Guru BK', scope: 'Unit SMK Putra / Putri', users: 4 },
     { slug: 'guru_mapel', name: 'Guru Mapel', scope: 'Jadwal Mengajar', users: 28 },
-    { slug: 'admin_absensi', name: 'Admin Presensi', scope: 'Semua Kampus', users: 3 },
+    { slug: 'admin_absensi', name: 'Admin Presensi', scope: 'Semua Unit SMK', users: 3 },
     { slug: 'super_admin', name: 'Super Admin Pusat', scope: 'Penuh Lintas Modul', users: 2 },
 ];
 
@@ -28,7 +28,7 @@ const USER_ASSIGNMENTS = [
     { name: 'Siti Aminah, M.Kom.', nip: '199002112016032004', modules: 'Akademik + Presensi Terpadu', roles: 'Wali Kelas (XI RPL 1) • Guru Mapel', campus: 'Putra', status: 'ACTIVE' },
     { name: 'H. Mulyadi, S.E.', nip: '197809102008011005', modules: 'Semua Modul Terpadu', roles: 'Super Admin Pusat • Kepala Unit SMK', campus: 'Putra & Putri', status: 'ACTIVE' },
     { name: 'Fatimah Zahra, M.Pd.', nip: '198905052015042001', modules: 'Akademik + Kesiswaan', roles: 'Wakakur • Wali Kelas (XI TB 1)', campus: 'Putri', status: 'ACTIVE' },
-    { name: 'Ust. Fikri Hasan', nip: 'STF-2021009', modules: 'Kesiswaan + Presensi Otomatis', roles: 'Pembina Asrama • Petugas Piket', campus: 'Putra', status: 'ACTIVE' },
+    { name: 'Ust. Fikri Hasan', nip: 'STF-2021009', modules: 'Kesiswaan + Presensi Otomatis', roles: 'Staf Kesiswaan • Petugas Piket', campus: 'Putra', status: 'ACTIVE' },
 ];
 
 export default function PengaturanRbac() {
@@ -47,7 +47,7 @@ export default function PengaturanRbac() {
             { header: 'Pengguna & NIP', accessorKey: 'name', cell: ({ row }) => <div><div className="font-semibold text-slate-900">{row.original.name}</div><div className="text-[11px] font-mono text-slate-400">{row.original.nip}</div></div> },
             { header: 'Modul Terhubung', accessorKey: 'modules' },
             { header: 'Role & Scope Penugasan (Multi-Role)', accessorKey: 'roles', cell: ({ getValue }) => <span className="inline-block px-2 py-1 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-semibold">{getValue()}</span> },
-            { header: 'Kampus', accessorKey: 'campus' },
+            { header: 'Unit SMK', accessorKey: 'campus' },
             { header: 'Status', accessorKey: 'status', cell: ({ getValue }) => <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">{getValue()}</span> },
             { id: 'actions', header: 'Aksi', meta: { align: 'right' }, enableSorting: false, cell: ({ row }) => <button type="button" onClick={() => setSelectedUser(row.original)} className="text-xs text-emerald-600 hover:text-emerald-800 font-semibold cursor-pointer">Atur Multi-Role →</button> },
         ],
@@ -136,9 +136,9 @@ export default function PengaturanRbac() {
                 exportFilename="multi-role-pengguna.csv"
                 filters={(
                     <select value={campusFilter} onChange={(e) => setCampusFilter(e.target.value)} className="bg-slate-50 border border-slate-200 rounded-sm px-2.5 py-1.5 text-xs font-medium cursor-pointer">
-                        <option value="all">Semua Kampus</option>
-                        <option value="Putra">Kampus Putra</option>
-                        <option value="Putri">Kampus Putri</option>
+                        <option value="all">Semua Unit SMK</option>
+                        <option value="Putra">Unit SMK Putra</option>
+                        <option value="Putri">Unit SMK Putri</option>
                         <option value="Putra & Putri">Putra &amp; Putri</option>
                     </select>
                 )}
@@ -162,7 +162,7 @@ export default function PengaturanRbac() {
 
             <Modal open={Boolean(selectedUser)} onClose={() => setSelectedUser(null)} title="Atur Multi-Role Pengguna" subtitle={selectedUser?.name}>
                 <div className="space-y-2.5">
-                    {['Wali Kelas', 'Guru BK', 'Guru Pengampu Mapel', 'Admin Presensi & Gate', 'Pembina Asrama'].map((r) => (
+                    {['Wali Kelas', 'Guru BK', 'Guru Pengampu Mapel', 'Admin Presensi & Gate', 'Staf Kesiswaan'].map((r) => (
                         <label key={r} className="flex items-center gap-2 p-2.5 rounded border border-slate-200">
                             <input type="checkbox" defaultChecked={selectedUser?.roles?.includes(r)} className="rounded text-emerald-600" />
                             <span className="font-medium text-slate-700">{r}</span>

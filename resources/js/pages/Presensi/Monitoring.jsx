@@ -47,7 +47,7 @@ export default function PresensiMonitoring() {
 
     return (
         <AppLayout title="Monitoring Presensi" breadcrumb={[{ label: 'Monitoring Presensi' }]}>
-            <PageHeader variant="list" title="Monitoring Presensi" description="Rekapitulasi kehadiran siswa, anak kos/asrama, guru, dan staf terhubung terminal RFID." />
+            <PageHeader variant="list" title="Monitoring Presensi" description="Rekapitulasi kehadiran siswa, guru, dan staf terhubung terminal RFID." />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <StatCard title="TINGKAT KEHADIRAN" value={stats.attendance_rate ?? '97.2%'} subtitle="Populasi Hari Ini" color="emerald" icon={ShieldCheck} />
@@ -66,14 +66,14 @@ export default function PresensiMonitoring() {
                 filters={(
                     <>
                         <select value={campusFilter} onChange={(e) => setCampusFilter(e.target.value)} className="bg-slate-50 border border-slate-200 rounded-sm px-2.5 py-1.5 text-xs font-medium cursor-pointer">
-                            <option value="all">Semua Kampus</option>
-                            <option value="Putra">Kampus Putra</option>
-                            <option value="Putri">Kampus Putri</option>
+                            <option value="all">Semua Unit SMK</option>
+                            <option value="Putra">Unit SMK Putra</option>
+                            <option value="Putri">Unit SMK Putri</option>
                         </select>
                         <select value={domicileFilter} onChange={(e) => setDomicileFilter(e.target.value)} className="bg-slate-50 border border-slate-200 rounded-sm px-2.5 py-1.5 text-xs font-medium cursor-pointer">
                             <option value="all">Semua Domisili</option>
                             <option value="Anak Kos">Anak Kos</option>
-                            <option value="Asrama">Asrama</option>
+                            <option value="Anak Kos">Anak Kos</option>
                             <option value="Reguler">Reguler</option>
                             <option value="Guru / Staf">Guru / Staf</option>
                         </select>
@@ -82,7 +82,7 @@ export default function PresensiMonitoring() {
                 actions={(
                     <>
                         <button type="button" onClick={() => setShowDormModal(true)} className="px-3 py-1.5 border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 rounded-sm text-xs font-semibold cursor-pointer">
-                            Absen Anak Kos &amp; Asrama
+                            Monitoring Reguler &amp; Kos
                         </button>
                         <button type="button" onClick={() => setShowInputModal(true)} className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-sm text-xs font-semibold cursor-pointer">
                             + Input / Koreksi Presensi
@@ -105,7 +105,7 @@ export default function PresensiMonitoring() {
                 </div>
             </Modal>
 
-            <Modal open={showDormModal} onClose={() => setShowDormModal(false)} title="Absen Penghuni Anak Kos & Asrama">
+            <Modal open={showDormModal} onClose={() => setShowDormModal(false)} title="Monitoring Kehadiran Siswa Reguler & Kos">
                 <div className="divide-y divide-slate-100">
                     {dormResidents.map((d) => (
                         <div key={d.id} className="py-2 flex items-center justify-between gap-2">

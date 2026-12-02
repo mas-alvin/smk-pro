@@ -11,10 +11,10 @@ import Modal from '../../components/common/Modal';
 import { recordRfidTap } from '../../store/slices/attendanceSlice';
 
 const SAMPLE_CARDS = [
-    { uid: 'RF-8841209A', name: 'Randi Pangalila Putra', number: 'NIS 2024001', type: 'SISWA', unit: 'XII RPL 1 • Kampus Putra', status: 'ON_TIME', statusLabel: 'Hadir Tepat Waktu', notif: 'WA & App Wali Terkirim + Siap Mapel' },
-    { uid: 'RF-5520194B', name: 'Muhammad Ilham', number: 'NIS 20260102', type: 'SISWA', unit: 'X TKJ 1 • Kampus Putra', status: 'LATE', statusLabel: 'Terlambat (07:12 WIB)', notif: 'Peringatan Telat Terkirim ke Wali' },
-    { uid: 'RF-1029384F', name: 'Ahmad Fauzi, S.Kom', number: 'NIP 198804152015051001', type: 'GURU', unit: 'Kaprog RPL • Kampus Putra', status: 'ON_TIME', statusLabel: 'Hadir Guru Tepat Waktu', notif: 'Akses Jurnal Mengajar Dibuka' },
-    { uid: 'RF-9910023D', name: 'Bagus Setiawan', number: 'NIS 20260105', type: 'SISWA', unit: 'XII TKJ 2 • Kampus Putra', status: 'BLOCKED', statusLabel: 'Ditolak: Kartu Diblokir', notif: 'Kartu dilaporkan hilang — hub. satpam' },
+    { uid: 'RF-8841209A', name: 'Randi Pangalila Putra', number: 'NIS 2024001', type: 'SISWA', unit: 'XII RPL 1 • Unit SMK Putra', status: 'ON_TIME', statusLabel: 'Hadir Tepat Waktu', notif: 'WA & App Wali Terkirim + Siap Mapel' },
+    { uid: 'RF-5520194B', name: 'Muhammad Ilham', number: 'NIS 20260102', type: 'SISWA', unit: 'X TKJ 1 • Unit SMK Putra', status: 'LATE', statusLabel: 'Terlambat (07:12 WIB)', notif: 'Peringatan Telat Terkirim ke Wali' },
+    { uid: 'RF-1029384F', name: 'Ahmad Fauzi, S.Kom', number: 'NIP 198804152015051001', type: 'GURU', unit: 'Kaprog RPL • Unit SMK Putra', status: 'ON_TIME', statusLabel: 'Hadir Guru Tepat Waktu', notif: 'Akses Jurnal Mengajar Dibuka' },
+    { uid: 'RF-9910023D', name: 'Bagus Setiawan', number: 'NIS 20260105', type: 'SISWA', unit: 'XII TKJ 2 • Unit SMK Putra', status: 'BLOCKED', statusLabel: 'Ditolak: Kartu Diblokir', notif: 'Kartu dilaporkan hilang — hub. satpam' },
 ];
 
 export default function PresensiRfidGerbang() {
@@ -43,7 +43,7 @@ export default function PresensiRfidGerbang() {
         avatarBg: 'bg-emerald-100 text-emerald-700',
         initials: 'RP',
         name: 'Randi Pangalila Putra',
-        meta: 'NIS 2024001 • XII RPL 1 • Kampus Putra',
+        meta: 'NIS 2024001 • XII RPL 1 • Unit SMK Putra',
         uid: 'RF-8841209A',
         time: '06:34:12 WIB',
         gate: 'GATE-PUTRA-01',
@@ -231,7 +231,7 @@ export default function PresensiRfidGerbang() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                     <StatCard title="TOTAL TAP VALID HARI INI" value={rfidStats.valid} unit="Tap" subtitle="Gerbang Putra & Putri" color="emerald" icon={Radio} />
                     <StatCard title="SISWA HADIR GERBANG" value={rfidStats.students} unit="Siswa" subtitle="Siap ditarik ke Absensi Mapel" color="blue" icon={Users} />
-                    <StatCard title="GURU & STAF HADIR" value={rfidStats.teachers} unit="Pegawai" subtitle="Lintas Kampus Putra & Putri" color="purple" icon={CheckCircle2} />
+                    <StatCard title="GURU & STAF HADIR" value={rfidStats.teachers} unit="Pegawai" subtitle="Lintas Unit SMK Putra & Putri" color="purple" icon={CheckCircle2} />
                     <StatCard title="TERLAMBAT / DITOLAK" value={rfidStats.alerts} unit="Event" subtitle="Debounce 15s, Blokir & Telat" color="orange" icon={ShieldAlert} />
                 </div>
 

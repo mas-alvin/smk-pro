@@ -197,7 +197,7 @@ export default function CivitasSiswaRfid() {
                 ),
             },
             {
-                header: 'Kampus',
+                header: 'Unit SMK',
                 accessorKey: 'campus',
                 cell: ({ getValue }) => (
                     <Badge tone={getValue() === 'Putra' ? 'blue' : getValue() === 'Putri' ? 'purple' : 'slate'}>
@@ -361,7 +361,7 @@ export default function CivitasSiswaRfid() {
                                 onChange={(e) => setManageForm((p) => ({ ...p, role: e.target.value }))}
                             />
                             <Select
-                                label="Zona Kampus"
+                                label="Unit Penempatan SMK"
                                 value={manageForm.campus}
                                 onChange={(e) => setManageForm((p) => ({ ...p, campus: e.target.value }))}
                                 options={[

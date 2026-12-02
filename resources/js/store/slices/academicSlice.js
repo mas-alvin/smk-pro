@@ -139,7 +139,7 @@ const initialState = {
             category: 'PKL',
             category_label: 'PKL / Magang',
             scope_type: 'ROMBEL',
-            target_label: 'Rombel: XI TB 1 (Kampus Putri)',
+            target_label: 'Rombel: XI TB 1 (Unit SMK Putri)',
             impact: 'Bebas Tap Gerbang (Khusus Rombel Terpilih)',
         },
         {

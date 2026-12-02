@@ -117,7 +117,18 @@ class CivitasTest extends TestCase
     }
 
     /**
-     * Test that Penugasan Kampus (Multi-lokasi) renders via Inertia.
+     * Test that Mutasi Siswa page includes recording modal & Redux mutation support.
+     */
+    public function test_siswa_mutasi_supports_recording_mutations(): void
+    {
+        $mutasiJsx = file_get_contents(resource_path('js/pages/Civitas/Siswa/Mutasi.jsx'));
+        $this->assertNotFalse($mutasiJsx);
+        $this->assertStringContainsString('Catat Mutasi Siswa', $mutasiJsx);
+        $this->assertStringContainsString('addMutation', $mutasiJsx);
+    }
+
+    /**
+     * Test that Penugasan Unit & Lokasi (SMK Putra & Putri) renders via Inertia.
      */
     public function test_guru_penugasan_renders_successfully(): void
     {
@@ -126,10 +137,16 @@ class CivitasTest extends TestCase
             ->assertInertia(fn (Assert $page): Assert => $page
                 ->component('Civitas/Guru/Penugasan')
             );
+
+        $penugasanJsx = file_get_contents(resource_path('js/pages/Civitas/Guru/Penugasan.jsx'));
+        $this->assertNotFalse($penugasanJsx);
+        $this->assertStringContainsString('Penugasan Unit & Lokasi', $penugasanJsx);
+        $this->assertStringNotContainsString('Penugasan Kampus', $penugasanJsx);
+        $this->assertStringNotContainsString('SMP', $penugasanJsx);
     }
 
     /**
-     * Test that Wali Kelas & BK renders via Inertia.
+     * Test that Wali Kelas & BK plotting renders via Inertia.
      */
     public function test_guru_wali_bk_renders_successfully(): void
     {
@@ -138,10 +155,15 @@ class CivitasTest extends TestCase
             ->assertInertia(fn (Assert $page): Assert => $page
                 ->component('Civitas/Guru/WaliBk')
             );
+
+        $waliBkJsx = file_get_contents(resource_path('js/pages/Civitas/Guru/WaliBk.jsx'));
+        $this->assertNotFalse($waliBkJsx);
+        $this->assertStringContainsString('Plotting Wali Kelas', $waliBkJsx);
+        $this->assertStringContainsString('saveWaliPlotting', $waliBkJsx);
     }
 
     /**
-     * Test that Pengurus & Staf renders via Inertia.
+     * Test that Pengurus & Staf renders without Asrama terminology via Inertia.
      */
     public function test_staf_index_renders_successfully(): void
     {
@@ -150,6 +172,10 @@ class CivitasTest extends TestCase
             ->assertInertia(fn (Assert $page): Assert => $page
                 ->component('Civitas/Staf/Index')
             );
+
+        $stafJsx = file_get_contents(resource_path('js/pages/Civitas/Staf/Index.jsx'));
+        $this->assertNotFalse($stafJsx);
+        $this->assertStringNotContainsStringIgnoringCase('asrama', $stafJsx);
     }
 
     /**

@@ -18,7 +18,7 @@ function createEmptyTeacherForm() {
         nip: '',
         niy: '',
         gender: 'L',
-        homebase: 'Kampus Putra',
+        homebase: 'SMK Putra',
         type: 'Guru Produktif Kejuruan',
         subject: '',
         role: '',
@@ -177,7 +177,7 @@ export default function CivitasGuruIndex() {
                             {row.original.homebase}
                         </Badge>
                         {row.original.cross_campus ? (
-                            <p className="text-[10px] text-purple-600 font-semibold">Lintas Kampus Pa/Pi</p>
+                            <p className="text-[10px] text-purple-600 font-semibold">Lintas Unit Pa/Pi</p>
                         ) : null}
                     </div>
                 ),
@@ -274,13 +274,13 @@ export default function CivitasGuruIndex() {
                 variant="list"
                 icon={BookOpen}
                 title={`Direktori ${teacherTerm}`}
-                description="Master data pendidik, pengampu mata pelajaran produktif/normatif, serta penugasan jadwal lintas kampus Putra dan Putri."
+                description="Master data pendidik, pengampu mata pelajaran produktif/normatif, serta penugasan jadwal lintas unit SMK Putra dan Putri."
             />
 
             {/* 4 Complete StatCards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <StatCard title="TOTAL GURU & ASATIDZ" value={stats.total_guru ?? teacherList.length} unit="Pendidik" subtitle="Produktif, Adaptif & Asatidz" color="blue" icon={Users} />
-                <StatCard title="PENUGASAN LINTAS KAMPUS" value={stats.guru_lintas_kampus ?? 6} unit="Guru" subtitle="Mengajar di Putra & Putri" color="purple" icon={GitBranch} />
+                <StatCard title="PENUGASAN LINTAS UNIT" value={stats.guru_lintas_unit ?? 6} unit="Guru" subtitle="Mengajar di Putra & Putri" color="purple" icon={GitBranch} />
                 <StatCard title="GURU KEJURUAN PRODUKTIF" value={vocationalCount} unit="Sampel Inti" subtitle="Pengampu Kompetensi RPL/TKJ/TB" color="emerald" icon={Award} />
                 <StatCard title="WALI KELAS & KONSELOR BK" value={waliCount} unit="Pembina" subtitle="Pembinaan Akademik & Karakter" color="orange" icon={ShieldCheck} />
             </div>
@@ -301,9 +301,9 @@ export default function CivitasGuruIndex() {
                         onChange={(e) => setHomebaseFilter(e.target.value)}
                         options={[
                             { value: 'all', label: 'Semua Homebase' },
-                            { value: 'Kampus Putra', label: 'Kampus Putra' },
-                            { value: 'Kampus Putri', label: 'Kampus Putri' },
-                            { value: 'Lintas Kampus', label: 'Lintas Kampus' },
+                            { value: 'Unit SMK Putra', label: 'Unit SMK Putra' },
+                            { value: 'Unit SMK Putri', label: 'Unit SMK Putri' },
+                            { value: 'Lintas Unit Pa/Pi', label: 'Lintas Unit Pa/Pi' },
                         ]}
                     />
                 )}
@@ -328,7 +328,7 @@ export default function CivitasGuruIndex() {
                         bodyClassName="p-4"
                         tabs={[
                             { id: 'personal', label: 'Identitas & Kepegawaian' },
-                            { id: 'academic', label: 'Mapel, Amanah & Kampus' },
+                            { id: 'academic', label: 'Mapel, Amanah & Unit' },
                             { id: 'access', label: 'Kontak, RFID & Akun SSO' },
                         ]}
                     >
@@ -418,18 +418,18 @@ export default function CivitasGuruIndex() {
                                         options={[
                                             { value: 'Guru Produktif Kejuruan', label: 'Guru Produktif Kejuruan' },
                                             { value: 'Guru Normatif / Adaptif', label: 'Guru Normatif / Adaptif' },
-                                            { value: 'Asatidz Kepondokan Salaf', label: 'Asatidz Kepondokan Salaf' },
+                                            { value: 'Guru Muatan Khusus / Agama', label: 'Guru Muatan Khusus / Agama' },
                                             { value: 'Konselor BP / BK', label: 'Konselor BP / BK' },
                                         ]}
                                     />
                                     <Select
-                                        label="Homebase Kampus"
+                                        label="Homebase Unit SMK"
                                         value={formData.homebase}
                                         onChange={(e) => setFormData((p) => ({ ...p, homebase: e.target.value }))}
                                         options={[
-                                            { value: 'Kampus Putra', label: 'Kampus Putra' },
-                                            { value: 'Kampus Putri', label: 'Kampus Putri' },
-                                            { value: 'Lintas Kampus', label: 'Lintas Kampus' },
+                                            { value: 'Unit SMK Putra', label: 'Unit SMK Putra' },
+                                            { value: 'Unit SMK Putri', label: 'Unit SMK Putri' },
+                                            { value: 'Lintas Unit Pa/Pi', label: 'Lintas Unit Pa/Pi' },
                                         ]}
                                     />
                                 </div>
@@ -447,8 +447,8 @@ export default function CivitasGuruIndex() {
                                 />
                                 <div className="flex items-center justify-between p-3 bg-slate-50 border border-slate-200/80 rounded-sm">
                                     <div>
-                                        <p className="text-xs font-semibold text-slate-800">Izin Mengajar Lintas Kampus (Pa/Pi)</p>
-                                        <p className="text-[11px] text-slate-500">Aktifkan bila terjadwal tap RFID di kedua kompleks kampus.</p>
+                                        <p className="text-xs font-semibold text-slate-800">Izin Mengajar Lintas Unit SMK (Pa/Pi)</p>
+                                        <p className="text-[11px] text-slate-500">Aktifkan bila terjadwal tap RFID di kedua unit SMK Putra & Putri.</p>
                                     </div>
                                     <input
                                         type="checkbox"
