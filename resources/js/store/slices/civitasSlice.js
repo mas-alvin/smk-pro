@@ -15,6 +15,27 @@ const DEFAULT_STUDENT_EXTRAS = {
 };
 
 const initialState = {
+    studentCache: {
+        pages: {},
+        details: {},
+        summary: null,
+        classOptions: [],
+    },
+    rfidCache: {
+        pages: {},
+        details: {},
+        summary: null,
+        studentOptions: [],
+        deviceOptions: [],
+    },
+    mutationCache: {
+        pages: {},
+        details: {},
+        summary: null,
+        alumniHighlights: [],
+        activeStudentOptions: [],
+        classOptions: [],
+    },
     stats: {
         total_siswa: 542,
         siswa_putra: 312,
@@ -766,6 +787,73 @@ const civitasSlice = createSlice({
             state.staffMembers = state.staffMembers.filter((item) => item.id !== action.payload);
             state.stats.total_staf = Math.max(0, state.stats.total_staf - 1);
         },
+        setStudentPageCache(state, action) {
+            const { cacheKey, items, meta, summary, classOptions } = action.payload;
+            state.studentCache.pages[cacheKey] = { items, meta, cachedAt: Date.now() };
+            if (summary) state.studentCache.summary = summary;
+            if (Array.isArray(classOptions) && classOptions.length > 0) {
+                state.studentCache.classOptions = classOptions;
+            }
+        },
+        setStudentDetailCache(state, action) {
+            const { key, detail } = action.payload;
+            state.studentCache.details[String(key)] = detail;
+            if (detail?.id) {
+                state.studentCache.details[String(detail.id)] = detail;
+            }
+        },
+        patchStudentAfterMutation(state, action) {
+            const { summary, detail, deletedId } = action.payload;
+            if (summary) state.studentCache.summary = summary;
+            if (deletedId) {
+                delete state.studentCache.details[String(deletedId)];
+            } else if (detail?.id) {
+                state.studentCache.details[String(detail.id)] = detail;
+            }
+            state.studentCache.pages = {};
+        },
+        setRfidPageCache(state, action) {
+            const { cacheKey, items, meta, summary, studentOptions, deviceOptions } = action.payload;
+            state.rfidCache.pages[cacheKey] = { items, meta, cachedAt: Date.now() };
+            if (summary) state.rfidCache.summary = summary;
+            if (Array.isArray(studentOptions)) state.rfidCache.studentOptions = studentOptions;
+            if (Array.isArray(deviceOptions)) state.rfidCache.deviceOptions = deviceOptions;
+        },
+        setRfidDetailCache(state, action) {
+            const { id, detail } = action.payload;
+            state.rfidCache.details[String(id)] = detail;
+        },
+        patchRfidAfterMutation(state, action) {
+            const { summary, detail } = action.payload;
+            if (summary) state.rfidCache.summary = summary;
+            if (detail?.id) {
+                state.rfidCache.details[String(detail.id)] = detail;
+            }
+            state.rfidCache.pages = {};
+            state.studentCache.pages = {};
+        },
+        setMutationPageCache(state, action) {
+            const { cacheKey, items, meta, summary, alumniHighlights, activeStudentOptions, classOptions } = action.payload;
+            state.mutationCache.pages[cacheKey] = { items, meta, cachedAt: Date.now() };
+            if (summary) state.mutationCache.summary = summary;
+            if (Array.isArray(alumniHighlights)) state.mutationCache.alumniHighlights = alumniHighlights;
+            if (Array.isArray(activeStudentOptions)) state.mutationCache.activeStudentOptions = activeStudentOptions;
+            if (Array.isArray(classOptions)) state.mutationCache.classOptions = classOptions;
+        },
+        setMutationDetailCache(state, action) {
+            const { id, detail } = action.payload;
+            state.mutationCache.details[String(id)] = detail;
+        },
+        patchMutationAfterMutation(state, action) {
+            const { summary, detail } = action.payload;
+            if (summary) state.mutationCache.summary = summary;
+            if (detail?.id) {
+                state.mutationCache.details[String(detail.id)] = detail;
+            }
+            state.mutationCache.pages = {};
+            state.studentCache.pages = {};
+            state.studentCache.details = {};
+        },
     },
 });
 
@@ -788,6 +876,15 @@ export const {
     addStaff,
     updateStaff,
     removeStaff,
+    setStudentPageCache,
+    setStudentDetailCache,
+    patchStudentAfterMutation,
+    setRfidPageCache,
+    setRfidDetailCache,
+    patchRfidAfterMutation,
+    setMutationPageCache,
+    setMutationDetailCache,
+    patchMutationAfterMutation,
 } = civitasSlice.actions;
 
 export default civitasSlice.reducer;

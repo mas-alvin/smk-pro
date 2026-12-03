@@ -34,6 +34,31 @@ class Person extends Model
         'notes',
     ];
 
+    /**
+     * Kolom proyeksi minimal untuk daftar Siswa (Buku Induk).
+     *
+     * @var array<int, string>
+     */
+    public const STUDENT_LIST_COLUMNS = [
+        'people.id',
+        'people.full_name',
+        'people.identity_number',
+        'people.gender',
+        'people.unit_placement',
+        'people.status',
+    ];
+
+    /**
+     * Kolom tambahan lazy detail profil siswa.
+     *
+     * @var array<int, string>
+     */
+    public const STUDENT_LAZY_DETAIL_COLUMNS = [
+        'id',
+        'guardian_phone',
+        'notes',
+    ];
+
     protected $table = 'people';
 
     protected $fillable = [
@@ -73,5 +98,28 @@ class Person extends Model
     public function graduationRecords(): HasMany
     {
         return $this->hasMany(GraduationBatchStudent::class, 'person_id');
+    }
+
+    public function studentProfile(): HasOne
+    {
+        return $this->hasOne(StudentProfile::class, 'person_id');
+    }
+
+    public function credentials(): HasMany
+    {
+        return $this->hasMany(PersonCredential::class, 'person_id');
+    }
+
+    public function activeRfidCredential(): HasOne
+    {
+        return $this->hasOne(PersonCredential::class, 'person_id')
+            ->where('credential_type', 'RFID')
+            ->where('is_active', true)
+            ->latestOfMany('id');
+    }
+
+    public function mutations(): HasMany
+    {
+        return $this->hasMany(StudentMutation::class, 'person_id');
     }
 }
