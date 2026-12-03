@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Briefcase, CheckCircle2, Clock, Eye, FileText, Plus } from 'lucide-react';
 import { toast } from 'react-toastify';
@@ -8,155 +8,338 @@ import StatCard from '../../components/common/StatCard';
 import DataTable from '../../components/tables/DataTable';
 import Modal from '../../components/common/Modal';
 import { Badge, Button, Checkbox, Combobox, Input, Select, Textarea } from '../../components/ui';
-import { addPermission, updatePermissionStatus } from '../../store/slices/kesiswaanSlice';
-import { sanitizeText, useActionLock } from '../../utils/security';
+import {
+    patchPermissionAfterMutation,
+    setPermissionDetailCache,
+    setPermissionPageCache,
+} from '../../store/slices/kesiswaanSlice';
+import { clampNumber, sanitizeText, useActionLock } from '../../utils/security';
+
+function getCsrfToken() {
+    return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+}
+
+const STATUS_DISPLAY = {
+    APPROVED: { label: 'Disetujui', tone: 'emerald' },
+    REJECTED: { label: 'Ditolak', tone: 'rose' },
+    SUBMITTED: { label: 'Menunggu', tone: 'amber' },
+    DRAFT: { label: 'Draf', tone: 'slate' },
+};
 
 export default function KesiswaanPerizinan() {
     const dispatch = useDispatch();
-    const { permissions, permissionTypes = [] } = useSelector((state) => state.kesiswaan);
-    const { students = [] } = useSelector((state) => state.civitas || {});
-    const { classes = [] } = useSelector((state) => state.academic || {});
-    const { runLocked } = useActionLock();
+    const cache = useSelector((state) => state.kesiswaan.permissionCache || {});
+    const pagesCache = cache.pages || {};
+    const detailsCache = cache.details || {};
+    const summary = cache.summary;
+    const typeOptions = cache.typeOptions || [];
+    const studentOptions = cache.studentOptions || [];
+    const { isLocked, runLocked } = useActionLock();
 
     const [statusFilter, setStatusFilter] = useState('all');
+    const [page, setPage] = useState(1);
+    const [perPage, setPerPage] = useState(5);
+    const [searchInput, setSearchInput] = useState('');
+    const [debouncedSearch, setDebouncedSearch] = useState('');
+    const [isTableLoading, setIsTableLoading] = useState(true);
+
     const [selectedItem, setSelectedItem] = useState(null);
+    const [selectedDetail, setSelectedDetail] = useState(null);
+    const [isDetailLoading, setIsDetailLoading] = useState(false);
+    const [syncDecisionGate, setSyncDecisionGate] = useState(true);
+    const [decisionNotes, setDecisionNotes] = useState('');
+
     const [showAddModal, setShowAddModal] = useState(false);
-
-    const activeTypeOptions = useMemo(() => {
-        const active = permissionTypes.filter((t) => t.active);
-        if (active.length > 0) {
-            return active.map((t) => ({ value: t.name, label: t.name }));
-        }
-        return [
-            { value: 'Izin Sakit (Surat Dokter / UKS)', label: 'Izin Sakit (Surat Dokter / UKS)' },
-            { value: 'Izin Kepentingan Keluarga', label: 'Izin Kepentingan Keluarga' },
-            { value: 'Tugas Luar / Lomba & Piket', label: 'Tugas Luar / Lomba & Piket' },
-            { value: 'Dispensasi Jam KBM / Praktik', label: 'Dispensasi Jam KBM / Praktik' },
-        ];
-    }, [permissionTypes]);
-
-    const studentOptions = useMemo(
-        () =>
-            students.map((s) => ({
-                value: s.name,
-                label: s.name,
-                description: `${s.rombel} • Unit SMK ${s.campus}`,
-            })),
-        [students],
-    );
-
-    const rombelOptions = useMemo(() => {
-        const list = classes.length > 0
-            ? classes.map((c) => c.name)
-            : ['X PPLG 1', 'XI PPLG 1', 'XII PPLG 1', 'XI PPLG 2', 'X TBS 1'];
-        return Array.from(new Set(list)).map((name) => ({ value: name, label: name }));
-    }, [classes]);
-
     const [form, setForm] = useState({
-        student_name: students[0]?.name || 'Randi Pangalila Putra',
-        class: students[0]?.rombel || 'XII PPLG 1',
-        type_label: activeTypeOptions[0]?.value || 'Izin Sakit (Surat Dokter / UKS)',
-        start_date: '02 Des 2026',
-        end_date: '03 Des 2026',
+        person_ids: [],
+        picked_person_id: '',
+        permission_type_id: '',
+        title: '',
+        start_at: '2026-12-03T07:30',
+        end_at: '2026-12-03T15:30',
+        scope_type: 'FULL_DAY',
         reason: '',
         free_gate: true,
     });
 
-    const filteredData = useMemo(
-        () => permissions.filter((p) => statusFilter === 'all' || p.status === statusFilter),
-        [permissions, statusFilter],
-    );
+    const listSeqRef = useRef(0);
+    const detailSeqRef = useRef(0);
 
-    const approvedCount = permissions.filter((p) => p.status === 'APPROVED').length;
-    const pendingCount = permissions.filter((p) => p.status === 'SUBMITTED').length;
-    const dutyCount = permissions.filter((p) => p.type === 'TUGAS_LUAR' || p.type === 'LOMBA/KEGIATAN').length;
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            setDebouncedSearch(searchInput.trim());
+            setPage(1);
+        }, 300);
+        return () => clearTimeout(timer);
+    }, [searchInput]);
+
+    const cacheKey = `${statusFilter}|${debouncedSearch.toLowerCase()}|p${page}|n${perPage}`;
+    const currentPageEntry = pagesCache[cacheKey] || null;
+    const rows = currentPageEntry?.items || [];
+    const meta = currentPageEntry?.meta || {
+        current_page: page,
+        per_page: perPage,
+        total: 0,
+        last_page: 1,
+        from: null,
+        to: null,
+    };
+
+    useEffect(() => {
+        if (currentPageEntry) {
+            setIsTableLoading(false);
+            return;
+        }
+
+        const controller = new AbortController();
+        const seq = ++listSeqRef.current;
+        setIsTableLoading(true);
+
+        const params = new URLSearchParams({
+            status: statusFilter,
+            page: String(page),
+            per_page: String(clampNumber(perPage, 5, 50, 5)),
+        });
+        if (debouncedSearch) params.set('search', debouncedSearch);
+
+        fetch(`/kesiswaan/perizinan/records?${params.toString()}`, {
+            headers: { Accept: 'application/json' },
+            signal: controller.signal,
+        })
+            .then(async (res) => {
+                if (!res.ok) throw new Error('Gagal memuat daftar perizinan.');
+                return res.json();
+            })
+            .then((json) => {
+                if (seq !== listSeqRef.current) return;
+                dispatch(
+                    setPermissionPageCache({
+                        cacheKey,
+                        items: json.data || [],
+                        meta: json.meta,
+                        summary: json.summary,
+                        typeOptions: json.type_options,
+                        studentOptions: json.student_options,
+                    }),
+                );
+            })
+            .catch((err) => {
+                if (err.name === 'AbortError') return;
+                toast.error(err.message || 'Gagal memuat perizinan siswa.');
+            })
+            .finally(() => {
+                if (seq === listSeqRef.current) {
+                    setIsTableLoading(false);
+                }
+            });
+
+        return () => controller.abort();
+    }, [statusFilter, page, perPage, debouncedSearch, cacheKey, currentPageEntry, dispatch]);
+
+    const openAddModal = () => {
+        const defaultStudentId = studentOptions[0]?.id ? String(studentOptions[0].id) : '';
+        const defaultType = typeOptions[0];
+        setForm({
+            person_ids: defaultStudentId ? [Number(defaultStudentId)] : [],
+            picked_person_id: defaultStudentId,
+            permission_type_id: defaultType?.id ? String(defaultType.id) : '',
+            title: '',
+            start_at: '2026-12-03T07:30',
+            end_at: '2026-12-03T15:30',
+            scope_type: 'FULL_DAY',
+            reason: '',
+            free_gate: defaultType ? Boolean(defaultType.free_gate) : true,
+        });
+        setShowAddModal(true);
+    };
+
+    const openDetailModal = async (item) => {
+        const key = String(item.id);
+        setSelectedItem(item);
+        setSyncDecisionGate(Boolean(item.free_gate));
+        setDecisionNotes('');
+
+        if (Object.hasOwn(detailsCache, key)) {
+            setSelectedDetail(detailsCache[key]);
+            setIsDetailLoading(false);
+            return;
+        }
+
+        setSelectedDetail(null);
+        const seq = ++detailSeqRef.current;
+        setIsDetailLoading(true);
+
+        try {
+            const res = await fetch(`/kesiswaan/perizinan/${item.id}`, {
+                headers: { Accept: 'application/json' },
+            });
+            if (!res.ok) throw new Error('Gagal memuat detail izin.');
+            const json = await res.json();
+            if (seq !== detailSeqRef.current) return;
+            const detail = json.data || {};
+            dispatch(setPermissionDetailCache({ id: item.id, detail }));
+            setSelectedDetail(detail);
+        } catch (err) {
+            toast.error(err.message || 'Gagal memuat detail alasan izin.');
+        } finally {
+            if (seq === detailSeqRef.current) {
+                setIsDetailLoading(false);
+            }
+        }
+    };
+
+    const addStudentToPermissionList = (idStr) => {
+        const numId = Number(idStr);
+        if (!numId) return;
+        setForm((prev) => ({
+            ...prev,
+            picked_person_id: idStr,
+            person_ids: prev.person_ids.includes(numId) ? prev.person_ids : [...prev.person_ids, numId],
+        }));
+    };
+
+    const removeStudentFromPermissionList = (numId) => {
+        setForm((prev) => ({
+            ...prev,
+            person_ids: prev.person_ids.filter((id) => id !== numId),
+        }));
+    };
 
     const handleCreatePermission = (e) => {
         e.preventDefault();
-        runLocked(() => {
-            const cleanName = sanitizeText(form.student_name, { maxLength: 120 });
-            const cleanReason = sanitizeText(form.reason, { maxLength: 280 });
-            if (!cleanName || !cleanReason) {
-                toast.error('Nama siswa dan alasan izin wajib diisi.');
+        runLocked(async () => {
+            const cleanReason = sanitizeText(form.reason, 500);
+            if (form.person_ids.length === 0 || !form.permission_type_id || !cleanReason) {
+                toast.error('Pilih siswa, jenis perizinan, dan isi keterangan izin.');
                 return;
             }
-            const matchedStudent = students.find((s) => s.name === cleanName);
-            const campus = matchedStudent?.campus || (form.class.includes('TB') || cleanName.includes('Salsa') || cleanName.includes('Aisyah') ? 'Putri' : 'Putra');
-            const newEntry = {
-                id: `PRZ-${Date.now().toString().slice(-4)}`,
-                student_name: cleanName,
-                class: matchedStudent?.rombel || form.class,
-                campus,
-                type: form.type_label.includes('Tugas Luar') ? 'TUGAS_LUAR' : form.type_label.includes('Sakit') ? 'SAKIT' : 'IZIN',
-                type_label: form.type_label,
-                start_date: sanitizeText(form.start_date, { maxLength: 40 }),
-                end_date: sanitizeText(form.end_date, { maxLength: 40 }),
-                reason: cleanReason,
-                attendance_impact: form.free_gate ? 'Bebas Alpa RFID & Sinkron Mapel' : 'Wajib Lapor Wali Kelas',
-                status: 'SUBMITTED',
-            };
-            dispatch(addPermission(newEntry));
-            toast.success(`Pengajuan izin untuk ${cleanName} berhasil ditambahkan.`);
-            setShowAddModal(false);
-            setForm((p) => ({ ...p, reason: '' }));
+
+            try {
+                const res = await fetch('/kesiswaan/perizinan', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Accept: 'application/json',
+                        'X-CSRF-TOKEN': getCsrfToken(),
+                    },
+                    body: JSON.stringify({
+                        permission_type_id: Number(form.permission_type_id),
+                        person_ids: form.person_ids,
+                        title: sanitizeText(form.title, 160) || null,
+                        start_at: form.start_at,
+                        end_at: form.end_at,
+                        scope_type: form.scope_type,
+                        free_gate: Boolean(form.free_gate),
+                        reason: cleanReason,
+                    }),
+                });
+                const json = await res.json();
+                if (!res.ok) {
+                    const firstErr = Object.values(json.errors || {})[0]?.[0];
+                    throw new Error(firstErr || json.message || 'Gagal menyimpan pengajuan izin.');
+                }
+
+                dispatch(patchPermissionAfterMutation({ summary: json.summary, detail: json.detail }));
+                toast.success(json.message);
+                setShowAddModal(false);
+            } catch (err) {
+                toast.error(err.message || 'Terjadi kesalahan saat menyimpan izin.');
+            }
         });
     };
 
     const handleDecision = (status) => {
         if (!selectedItem) return;
-        runLocked(() => {
-            dispatch(
-                updatePermissionStatus({
-                    id: selectedItem.id,
-                    status,
-                    impact: status === 'APPROVED' ? 'Bebas Alpa RFID & Sinkron Mapel' : 'Ditolak (Alpa jika tidak hadir)',
-                }),
-            );
-            if (status === 'APPROVED') {
-                toast.success(`Izin ${selectedItem.student_name} disetujui dan disinkronkan ke RFID.`);
-            } else {
-                toast.error(`Pengajuan izin ${selectedItem.student_name} ditolak.`);
+        runLocked(async () => {
+            try {
+                const res = await fetch(`/kesiswaan/perizinan/${selectedItem.id}/decide`, {
+                    method: 'PATCH',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Accept: 'application/json',
+                        'X-CSRF-TOKEN': getCsrfToken(),
+                    },
+                    body: JSON.stringify({
+                        status,
+                        free_gate: status === 'APPROVED' ? Boolean(syncDecisionGate) : false,
+                        notes: sanitizeText(decisionNotes, 300) || null,
+                    }),
+                });
+                const json = await res.json();
+                if (!res.ok) throw new Error(json.message || 'Gagal memproses keputusan izin.');
+
+                dispatch(patchPermissionAfterMutation({ summary: json.summary, detail: json.detail }));
+                if (status === 'APPROVED') {
+                    toast.success(json.message);
+                } else {
+                    toast.error(json.message);
+                }
+                setSelectedItem(null);
+            } catch (err) {
+                toast.error(err.message || 'Gagal memperbarui status izin.');
             }
-            setSelectedItem(null);
         });
     };
 
+    const comboboxStudentOptions = useMemo(
+        () => studentOptions.map((s) => ({
+            value: String(s.id),
+            label: s.full_name,
+            description: `${s.class_name} • Unit SMK ${s.unit_placement}`,
+        })),
+        [studentOptions],
+    );
+
     const columns = useMemo(
         () => [
-            { header: 'Kode Izin', accessorKey: 'id', cell: ({ getValue }) => <span className="font-mono font-semibold text-slate-700">{getValue()}</span> },
+            {
+                header: 'Kode Izin',
+                accessorKey: 'permission_code',
+                cell: ({ getValue }) => <span className="font-mono font-semibold text-slate-700">{getValue()}</span>,
+            },
             {
                 header: 'Siswa & Kelas',
-                accessorKey: 'student_name',
+                accessorKey: 'primary_student_name',
                 cell: ({ row }) => (
                     <div>
-                        <div className="font-semibold text-slate-900">{row.original.student_name}</div>
+                        <div className="font-semibold text-slate-900">
+                            {row.original.primary_student_name}
+                            {row.original.persons_count > 1 ? (
+                                <span className="ml-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700">
+                                    +{row.original.persons_count - 1} lainnya
+                                </span>
+                            ) : null}
+                        </div>
                         <div className="text-[11px] text-slate-400">
-                            {row.original.class} &bull; Unit SMK {row.original.campus}
+                            {row.original.primary_class_name} &bull; Unit SMK {row.original.primary_unit_placement}
                         </div>
                     </div>
                 ),
             },
             {
                 header: 'Jenis & Waktu',
-                accessorKey: 'type_label',
+                accessorKey: 'type_name',
                 cell: ({ row }) => (
                     <div>
-                        <div className="font-medium text-slate-800">{row.original.type_label}</div>
+                        <div className="font-medium text-slate-800">{row.original.type_name}</div>
                         <div className="text-[11px] text-slate-400">
-                            {row.original.start_date} &ndash; {row.original.end_date}
+                            {row.original.start_at} &ndash; {row.original.end_at}
                         </div>
                     </div>
                 ),
             },
-            { header: 'Dampak Presensi', accessorKey: 'attendance_impact', cell: ({ getValue }) => <span className="text-[11px] font-medium text-emerald-700">{getValue()}</span> },
+            {
+                header: 'Dampak Presensi',
+                accessorKey: 'attendance_impact',
+                cell: ({ getValue }) => <span className="text-[11px] font-medium text-emerald-700">{getValue()}</span>,
+            },
             {
                 header: 'Status',
                 accessorKey: 'status',
-                cell: ({ getValue }) => (
-                    <Badge tone={getValue() === 'APPROVED' ? 'emerald' : getValue() === 'REJECTED' ? 'rose' : 'amber'} dot>
-                        {getValue() === 'APPROVED' ? 'Disetujui' : getValue() === 'REJECTED' ? 'Ditolak' : 'Menunggu'}
-                    </Badge>
-                ),
+                cell: ({ getValue }) => {
+                    const info = STATUS_DISPLAY[getValue()] || { label: getValue(), tone: 'slate' };
+                    return <Badge tone={info.tone} dot>{info.label}</Badge>;
+                },
             },
             {
                 id: 'actions',
@@ -164,14 +347,16 @@ export default function KesiswaanPerizinan() {
                 meta: { align: 'right' },
                 enableSorting: false,
                 cell: ({ row }) => (
-                    <Button variant="ghost" size="xs" leftIcon={Eye} onClick={() => setSelectedItem(row.original)}>
+                    <Button variant="ghost" size="xs" leftIcon={Eye} onClick={() => openDetailModal(row.original)}>
                         Detail
                     </Button>
                 ),
             },
         ],
-        [],
+        [detailsCache],
     );
+
+    const showKpiSkeleton = isTableLoading && !summary;
 
     return (
         <AppLayout
@@ -185,19 +370,45 @@ export default function KesiswaanPerizinan() {
                 description="Pengajuan sakit, izin keluarga, tugas luar, serta dispensasi tap gerbang yang otomatis tersinkron ke absensi mapel."
             />
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <StatCard title="TOTAL PENGAJUAN" value={permissions.length} unit="Izin" subtitle="Semester berjalan" color="blue" icon={FileText} />
-                <StatCard title="DISETUJUI" value={approvedCount} unit="Izin" subtitle="Bebas Alpa RFID & Mapel" color="emerald" icon={CheckCircle2} />
-                <StatCard title="MENUNGGU APPROVAL" value={pendingCount} unit="Pengajuan" subtitle="Perlu verifikasi wali/kesiswaan" color="orange" icon={Clock} />
-                <StatCard title="TUGAS LUAR AKTIF" value={dutyCount} unit="Siswa" subtitle="Lomba & Piket Lapangan" color="purple" icon={Briefcase} />
-            </div>
+            {showKpiSkeleton ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    {[1, 2, 3, 4].map((idx) => (
+                        <div key={idx} className="bg-white border border-slate-200 rounded-sm p-4 animate-pulse space-y-2.5">
+                            <div className="h-3 w-28 bg-slate-200 rounded-sm" />
+                            <div className="h-7 w-16 bg-slate-200 rounded-sm" />
+                            <div className="h-3 w-36 bg-slate-100 rounded-sm" />
+                        </div>
+                    ))}
+                </div>
+            ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <StatCard title="TOTAL PENGAJUAN" value={summary?.total_requests ?? 0} unit="Izin" subtitle="Semester berjalan" color="blue" icon={FileText} />
+                    <StatCard title="DISETUJUI" value={summary?.approved_count ?? 0} unit="Izin" subtitle="Bebas Alpa RFID & Mapel" color="emerald" icon={CheckCircle2} />
+                    <StatCard title="MENUNGGU APPROVAL" value={summary?.pending_count ?? 0} unit="Pengajuan" subtitle="Perlu verifikasi wali/kesiswaan" color="orange" icon={Clock} />
+                    <StatCard title="TUGAS LUAR & DISPENSASI" value={summary?.duty_count ?? 0} unit="Izin" subtitle="Lomba, Piket & Dispensasi" color="purple" icon={Briefcase} />
+                </div>
+            )}
 
             <DataTable
                 title="Daftar Pengajuan Izin & Tugas Luar"
                 subtitle="Tambahkan pengajuan izin baru atau verifikasi izin yang masuk agar tersinkron ke gerbang RFID."
                 countLabel="Pengajuan"
-                searchPlaceholder="Cari nama siswa, kode izin, alasan..."
-                data={filteredData}
+                loading={isTableLoading}
+                skeletonRows={perPage}
+                serverSide
+                serverMeta={meta}
+                pageSize={perPage}
+                onPageChange={(nextPage) => setPage(nextPage)}
+                onPageSizeChange={(nextSize) => {
+                    setPerPage(clampNumber(nextSize, 5, 50, 5));
+                    setPage(1);
+                }}
+                searchValue={searchInput}
+                onSearchChange={setSearchInput}
+                searchPlaceholder="Cari nama siswa, kode izin, atau judul..."
+                preferenceKey="kesiswaan_perizinan_daftar"
+                persistColumns
+                data={rows}
                 columns={columns}
                 exportFilename="perizinan-siswa.csv"
                 filters={(
@@ -205,7 +416,10 @@ export default function KesiswaanPerizinan() {
                         inlinePrefix="Status:"
                         size="sm"
                         value={statusFilter}
-                        onChange={(e) => setStatusFilter(e.target.value)}
+                        onChange={(e) => {
+                            setStatusFilter(e.target.value);
+                            setPage(1);
+                        }}
                         options={[
                             { value: 'all', label: 'Semua Status' },
                             { value: 'APPROVED', label: 'Disetujui' },
@@ -215,61 +429,103 @@ export default function KesiswaanPerizinan() {
                     />
                 )}
                 actions={(
-                    <Button variant="primary" size="sm" leftIcon={Plus} onClick={() => setShowAddModal(true)}>
+                    <Button variant="primary" size="sm" leftIcon={Plus} onClick={openAddModal}>
                         + Tambah Perizinan
                     </Button>
                 )}
-                onResetFilters={() => setStatusFilter('all')}
+                onResetFilters={() => {
+                    setStatusFilter('all');
+                    setSearchInput('');
+                    setPage(1);
+                }}
             />
 
             <Modal
                 open={showAddModal}
                 onClose={() => setShowAddModal(false)}
                 title="Tambah Pengajuan Perizinan Siswa"
-                subtitle="Catat izin sakit, urusan keluarga, atau tugas luar agar otomatis terbaca pada absensi mapel & gate."
+                subtitle="Mendukung izin perorangan maupun rombongan agar otomatis terbaca pada absensi mapel & gate."
                 maxWidth="max-w-lg"
             >
                 <form onSubmit={handleCreatePermission} className="space-y-3.5">
                     <Combobox
-                        label="Pilih Siswa"
-                        required
-                        options={studentOptions}
-                        value={form.student_name}
-                        onChange={(val) => {
-                            const found = students.find((s) => s.name === val);
-                            setForm((p) => ({
-                                ...p,
-                                student_name: val,
-                                class: found?.rombel || p.class,
-                            }));
-                        }}
-                        placeholder="Cari nama siswa..."
+                        label="Tambahkan Siswa"
+                        options={comboboxStudentOptions}
+                        value={form.picked_person_id}
+                        onChange={addStudentToPermissionList}
+                        placeholder="Cari & pilih siswa..."
                     />
+
+                    {form.person_ids.length > 0 ? (
+                        <div className="flex flex-wrap gap-1.5">
+                            {form.person_ids.map((pid) => {
+                                const found = studentOptions.find((s) => s.id === pid);
+                                return (
+                                    <span key={pid} className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-medium">
+                                        {found?.full_name || `Siswa #${pid}`}
+                                        <button
+                                            type="button"
+                                            onClick={() => removeStudentFromPermissionList(pid)}
+                                            className="text-emerald-600 hover:text-rose-600 font-bold cursor-pointer"
+                                        >
+                                            &times;
+                                        </button>
+                                    </span>
+                                );
+                            })}
+                        </div>
+                    ) : null}
+
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <Select
-                            label="Kelas / Rombel"
-                            value={form.class}
-                            onChange={(e) => setForm((p) => ({ ...p, class: e.target.value }))}
-                            options={rombelOptions}
-                        />
-                        <Select
                             label="Jenis Perizinan"
-                            value={form.type_label}
+                            required
+                            value={form.permission_type_id}
                             onChange={(e) => {
-                                const selectedType = permissionTypes.find((t) => t.name === e.target.value);
+                                const picked = typeOptions.find((t) => String(t.id) === e.target.value);
                                 setForm((p) => ({
                                     ...p,
-                                    type_label: e.target.value,
-                                    free_gate: selectedType ? selectedType.free_gate : p.free_gate,
+                                    permission_type_id: e.target.value,
+                                    free_gate: picked ? Boolean(picked.free_gate) : p.free_gate,
                                 }));
                             }}
-                            options={activeTypeOptions}
+                            options={typeOptions.map((t) => ({ value: String(t.id), label: t.name }))}
+                        />
+                        <Select
+                            label="Cakupan Waktu"
+                            value={form.scope_type}
+                            onChange={(e) => setForm((p) => ({ ...p, scope_type: e.target.value }))}
+                            options={[
+                                { value: 'FULL_DAY', label: 'Seharian Penuh' },
+                                { value: 'PARTIAL_HOURS', label: 'Jam Pelajaran Tertentu' },
+                            ]}
                         />
                     </div>
-                    <div className="grid grid-cols-2 gap-3">
-                        <Input label="Tanggal Mulai" value={form.start_date} onChange={(e) => setForm((p) => ({ ...p, start_date: e.target.value }))} />
-                        <Input label="Tanggal Selesai" value={form.end_date} onChange={(e) => setForm((p) => ({ ...p, end_date: e.target.value }))} />
+
+                    <Input
+                        label="Judul Singkat Izin (Opsional)"
+                        value={form.title}
+                        onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))}
+                        placeholder="Misal: Delegasi LKS Web Technologies"
+                    />
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <Input
+                            label="Waktu Mulai"
+                            type="datetime-local"
+                            required
+                            value={form.start_at}
+                            onChange={(e) => setForm((p) => ({ ...p, start_at: e.target.value }))}
+                        />
+                        <Input
+                            label="Waktu Selesai"
+                            type="datetime-local"
+                            required
+                            value={form.end_at}
+                            onChange={(e) => setForm((p) => ({ ...p, end_at: e.target.value }))}
+                        />
                     </div>
+
                     <Textarea
                         label="Alasan / Keterangan Izin"
                         required
@@ -277,6 +533,7 @@ export default function KesiswaanPerizinan() {
                         onChange={(e) => setForm((p) => ({ ...p, reason: e.target.value }))}
                         placeholder="Contoh: Sakit demam dengan surat keterangan istirahat 2 hari..."
                     />
+
                     <div className="p-2.5 rounded-sm bg-slate-50 border border-slate-200">
                         <Checkbox
                             label="Bebas Alpa Tap Gerbang & Sinkron Otomatis ke Absensi Mapel"
@@ -284,13 +541,10 @@ export default function KesiswaanPerizinan() {
                             onChange={(e) => setForm((p) => ({ ...p, free_gate: e.target.checked }))}
                         />
                     </div>
+
                     <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">
-                        <Button variant="secondary" size="sm" onClick={() => setShowAddModal(false)}>
-                            Batal
-                        </Button>
-                        <Button type="submit" variant="primary" size="sm">
-                            Simpan Pengajuan Izin
-                        </Button>
+                        <Button variant="secondary" size="sm" onClick={() => setShowAddModal(false)}>Batal</Button>
+                        <Button type="submit" variant="primary" size="sm" loading={isLocked}>Simpan Pengajuan Izin</Button>
                     </div>
                 </form>
             </Modal>
@@ -299,29 +553,80 @@ export default function KesiswaanPerizinan() {
                 open={Boolean(selectedItem)}
                 onClose={() => setSelectedItem(null)}
                 title="Detail & Persetujuan Izin"
-                subtitle={selectedItem ? `${selectedItem.student_name} (${selectedItem.class})` : ''}
+                subtitle={selectedItem ? `${selectedItem.permission_code} • ${selectedItem.title}` : ''}
+                maxWidth="max-w-lg"
             >
-                <div className="space-y-3.5">
-                    <div className="p-3 rounded-sm bg-slate-50 border border-slate-200 space-y-1 text-xs">
-                        <p className="font-semibold text-slate-800">{selectedItem?.type_label}</p>
-                        <p className="text-slate-600">{selectedItem?.reason}</p>
-                        <p className="text-[11px] font-mono text-slate-400">
-                            {selectedItem?.start_date} &ndash; {selectedItem?.end_date}
-                        </p>
+                {isDetailLoading ? (
+                    <div className="space-y-3 animate-pulse py-3">
+                        <div className="h-16 w-full bg-slate-100 rounded-sm" />
+                        <div className="h-24 w-full bg-slate-100 rounded-sm" />
                     </div>
-                    <Checkbox
-                        label="Sinkronkan ke Bebas Tap Gerbang & Absensi Mapel selama masa izin"
-                        defaultChecked
-                    />
-                    <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">
-                        <Button variant="danger" size="sm" onClick={() => handleDecision('REJECTED')}>
-                            Tolak
-                        </Button>
-                        <Button variant="primary" size="sm" onClick={() => handleDecision('APPROVED')}>
-                            Setujui Izin
-                        </Button>
+                ) : (
+                    <div className="space-y-3.5 text-xs">
+                        <div className="p-3 rounded-sm bg-slate-50 border border-slate-200 space-y-1">
+                            <p className="font-semibold text-slate-800">{selectedItem?.type_name}</p>
+                            <p className="text-slate-600">{selectedDetail?.reason || '-'}</p>
+                            <p className="text-[11px] font-mono text-slate-400">
+                                {selectedItem?.start_at} &ndash; {selectedItem?.end_at}
+                            </p>
+                        </div>
+
+                        {Array.isArray(selectedDetail?.persons) && selectedDetail.persons.length > 0 ? (
+                            <div className="border border-slate-200 rounded-sm p-2.5 space-y-1.5">
+                                <p className="font-semibold text-slate-700">Peserta Terdaftar ({selectedDetail.persons.length} Siswa)</p>
+                                <div className="flex flex-wrap gap-1.5">
+                                    {selectedDetail.persons.map((p) => (
+                                        <Badge key={p.id} tone="blue">{p.full_name} ({p.class_name})</Badge>
+                                    ))}
+                                </div>
+                            </div>
+                        ) : null}
+
+                        {Array.isArray(selectedDetail?.statuses) && selectedDetail.statuses.length > 0 ? (
+                            <div className="border border-slate-200 rounded-sm overflow-hidden">
+                                <div className="px-3 py-1.5 bg-slate-50 border-b border-slate-200 font-semibold text-slate-700">
+                                    Riwayat Status Persetujuan
+                                </div>
+                                <div className="divide-y divide-slate-100 max-h-40 overflow-y-auto">
+                                    {selectedDetail.statuses.map((st) => {
+                                        const info = STATUS_DISPLAY[st.status] || { label: st.status, tone: 'slate' };
+                                        return (
+                                            <div key={st.id} className="px-3 py-2 flex items-start justify-between gap-2">
+                                                <div>
+                                                    <Badge tone={info.tone}>{info.label}</Badge>
+                                                    <p className="text-slate-600 mt-0.5">{st.notes}</p>
+                                                </div>
+                                                <span className="text-[10px] text-slate-400 whitespace-nowrap">{st.changed_by_name}</span>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        ) : null}
+
+                        <Input
+                            label="Catatan Verifikator (Opsional)"
+                            value={decisionNotes}
+                            onChange={(e) => setDecisionNotes(e.target.value)}
+                            placeholder="Catatan keputusan persetujuan atau penolakan..."
+                        />
+
+                        <Checkbox
+                            label="Sinkronkan ke Bebas Tap Gerbang & Absensi Mapel selama masa izin"
+                            checked={syncDecisionGate}
+                            onChange={(e) => setSyncDecisionGate(e.target.checked)}
+                        />
+
+                        <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">
+                            <Button variant="danger" size="sm" loading={isLocked} onClick={() => handleDecision('REJECTED')}>
+                                Tolak
+                            </Button>
+                            <Button variant="primary" size="sm" loading={isLocked} onClick={() => handleDecision('APPROVED')}>
+                                Setujui Izin
+                            </Button>
+                        </div>
                     </div>
-                </div>
+                )}
             </Modal>
         </AppLayout>
     );

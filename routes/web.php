@@ -3,8 +3,10 @@
 use App\Http\Controllers\AcademicCalendarEventController;
 use App\Http\Controllers\AcademicScheduleController;
 use App\Http\Controllers\AcademicYearController;
+use App\Http\Controllers\AttendancePermissionController;
 use App\Http\Controllers\HomeroomAssignmentController;
 use App\Http\Controllers\MajorController;
+use App\Http\Controllers\PermissionTypeController;
 use App\Http\Controllers\PersonCredentialController;
 use App\Http\Controllers\PromotionGraduationController;
 use App\Http\Controllers\SchoolClassController;
@@ -130,11 +132,21 @@ Route::prefix('civitas')->name('civitas.')->group(function () {
     Route::delete('/staf/{staff}', [StaffController::class, 'destroy'])->whereNumber('staff')->name('staf.destroy');
 });
 
-// Modul Kesiswaan & Kedisiplinan (Pure React Redux State)
+// Modul Kesiswaan & Kedisiplinan
 Route::prefix('kesiswaan')->name('kesiswaan.')->group(function () {
-    Route::inertia('/', 'Kesiswaan/Perizinan')->name('index');
-    Route::inertia('/perizinan', 'Kesiswaan/Perizinan')->name('perizinan');
-    Route::inertia('/perizinan/jenis', 'Kesiswaan/PerizinanJenis')->name('perizinan.jenis');
+    Route::get('/', [AttendancePermissionController::class, 'index'])->name('index');
+    Route::get('/perizinan', [AttendancePermissionController::class, 'index'])->name('perizinan');
+    Route::get('/perizinan/records', [AttendancePermissionController::class, 'records'])->name('perizinan.records');
+    Route::post('/perizinan', [AttendancePermissionController::class, 'store'])->name('perizinan.store');
+    Route::get('/perizinan/{permission}', [AttendancePermissionController::class, 'show'])->whereNumber('permission')->name('perizinan.show');
+    Route::patch('/perizinan/{permission}/decide', [AttendancePermissionController::class, 'decide'])->whereNumber('permission')->name('perizinan.decide');
+
+    Route::get('/perizinan/jenis', [PermissionTypeController::class, 'index'])->name('perizinan.jenis');
+    Route::get('/perizinan/jenis/records', [PermissionTypeController::class, 'records'])->name('perizinan.jenis.records');
+    Route::get('/perizinan/jenis/{permissionType}', [PermissionTypeController::class, 'show'])->whereNumber('permissionType')->name('perizinan.jenis.show');
+    Route::post('/perizinan/jenis', [PermissionTypeController::class, 'store'])->name('perizinan.jenis.store');
+    Route::patch('/perizinan/jenis/{permissionType}/toggle', [PermissionTypeController::class, 'toggleActive'])->whereNumber('permissionType')->name('perizinan.jenis.toggle');
+    Route::delete('/perizinan/jenis/{permissionType}', [PermissionTypeController::class, 'destroy'])->whereNumber('permissionType')->name('perizinan.jenis.destroy');
     Route::inertia('/prestasi', 'Kesiswaan/Prestasi')->name('prestasi');
     Route::inertia('/prestasi/kategori', 'Kesiswaan/PrestasiKategori')->name('prestasi.kategori');
     Route::inertia('/prestasi/peringkat', 'Kesiswaan/PrestasiPeringkat')->name('prestasi.peringkat');
