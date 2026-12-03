@@ -13,6 +13,8 @@ class AcademicYearFactory extends Factory
 {
     protected $model = AcademicYear::class;
 
+    private static int $yearSequence = 2030;
+
     /**
      * Define the model's default state.
      *
@@ -20,7 +22,7 @@ class AcademicYearFactory extends Factory
      */
     public function definition(): array
     {
-        $startYear = fake()->unique()->numberBetween(2010, 2099);
+        $startYear = self::$yearSequence++;
         $endYear = $startYear + 1;
 
         return [

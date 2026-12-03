@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AcademicYearController;
+use App\Http\Controllers\MajorController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -31,7 +32,12 @@ Route::prefix('akademik')->name('akademik.')->group(function () {
     Route::put('/tahun-ajaran/{academicYear}', [AcademicYearController::class, 'update'])->whereNumber('academicYear')->name('tahun-ajaran.update');
     Route::patch('/tahun-ajaran/{academicYear}/activate', [AcademicYearController::class, 'activate'])->whereNumber('academicYear')->name('tahun-ajaran.activate');
     Route::delete('/tahun-ajaran/{academicYear}', [AcademicYearController::class, 'destroy'])->whereNumber('academicYear')->name('tahun-ajaran.destroy');
-    Route::inertia('/jurusan', 'Akademik/Jurusan')->name('jurusan');
+    Route::get('/jurusan', [MajorController::class, 'index'])->name('jurusan');
+    Route::get('/jurusan/records', [MajorController::class, 'records'])->name('jurusan.records');
+    Route::get('/jurusan/{major}', [MajorController::class, 'show'])->whereNumber('major')->name('jurusan.show');
+    Route::post('/jurusan', [MajorController::class, 'store'])->name('jurusan.store');
+    Route::put('/jurusan/{major}', [MajorController::class, 'update'])->whereNumber('major')->name('jurusan.update');
+    Route::delete('/jurusan/{major}', [MajorController::class, 'destroy'])->whereNumber('major')->name('jurusan.destroy');
     Route::inertia('/rombel', 'Akademik/Rombel')->name('rombel');
     Route::inertia('/mapel', 'Akademik/Mapel')->name('mapel');
     Route::inertia('/kalender', 'Akademik/Kalender')->name('kalender');
@@ -111,7 +117,7 @@ Route::prefix('admin/akademik')->group(function () {
     Route::inertia('/', 'Akademik/Jadwal');
     Route::inertia('/jadwal', 'Akademik/Jadwal');
     Route::get('/tahun-ajaran', [AcademicYearController::class, 'index']);
-    Route::inertia('/jurusan', 'Akademik/Jurusan');
+    Route::get('/jurusan', [MajorController::class, 'index']);
     Route::inertia('/rombel', 'Akademik/Rombel');
     Route::inertia('/mapel', 'Akademik/Mapel');
     Route::inertia('/kalender', 'Akademik/Kalender');
