@@ -55,6 +55,11 @@ const initialState = {
         academicYearOptions: [],
         teacherOptions: [],
     },
+    staffCache: {
+        pages: {},
+        details: {},
+        summary: null,
+    },
     stats: {
         total_siswa: 542,
         siswa_putra: 312,
@@ -934,6 +939,25 @@ const civitasSlice = createSlice({
             }
             state.waliBkCache.pages = {};
         },
+        setStaffPageCache(state, action) {
+            const { cacheKey, items, meta, summary } = action.payload;
+            state.staffCache.pages[cacheKey] = { items, meta, cachedAt: Date.now() };
+            if (summary) state.staffCache.summary = summary;
+        },
+        setStaffDetailCache(state, action) {
+            const { id, detail } = action.payload;
+            state.staffCache.details[String(id)] = detail;
+        },
+        patchStaffAfterMutation(state, action) {
+            const { summary, detail, deletedId } = action.payload;
+            if (summary) state.staffCache.summary = summary;
+            if (deletedId) {
+                delete state.staffCache.details[String(deletedId)];
+            } else if (detail?.id) {
+                state.staffCache.details[String(detail.id)] = detail;
+            }
+            state.staffCache.pages = {};
+        },
     },
 });
 
@@ -974,6 +998,9 @@ export const {
     setWaliBkPageCache,
     setWaliBkDetailCache,
     patchWaliBkAfterMutation,
+    setStaffPageCache,
+    setStaffDetailCache,
+    patchStaffAfterMutation,
 } = civitasSlice.actions;
 
 export default civitasSlice.reducer;
