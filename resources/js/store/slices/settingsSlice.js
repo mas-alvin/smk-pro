@@ -1,6 +1,10 @@
 import { createSlice } from '@reduxjs/toolkit';
 
 const initialState = {
+    institutionCache: { loaded: false, campuses: [], units: [] },
+    satelliteCache: { pages: {} },
+    rbacCache: { loaded: false, roles: [], assignments: [], userOptions: [], summary: {}, roleDetails: {} },
+    systemSettingCache: { loaded: false, items: [] },
     campuses: [
         {
             code: 'UNIT-SMK-PA',
@@ -99,8 +103,58 @@ const settingsSlice = createSlice({
         updateSystemSettings(state, action) {
             state.systemSettings = { ...state.systemSettings, ...action.payload };
         },
+        setInstitutionCache(state, action) {
+            state.institutionCache = {
+                loaded: true,
+                campuses: action.payload.campuses || [],
+                units: action.payload.units || [],
+            };
+        },
+        invalidateInstitutionCache(state) {
+            state.institutionCache.loaded = false;
+        },
+        setSatellitePageCache(state, action) {
+            const { cacheKey, items, meta } = action.payload;
+            state.satelliteCache.pages[cacheKey] = { items, meta };
+        },
+        invalidateSatelliteCache(state) {
+            state.satelliteCache.pages = {};
+        },
+        setRbacCache(state, action) {
+            state.rbacCache = {
+                ...state.rbacCache,
+                loaded: true,
+                roles: action.payload.roles || [],
+                assignments: action.payload.assignments || [],
+                userOptions: action.payload.user_options || [],
+                summary: action.payload.summary || {},
+            };
+        },
+        setRbacRoleDetailCache(state, action) {
+            const { id, detail } = action.payload;
+            state.rbacCache.roleDetails[id] = detail;
+        },
+        invalidateRbacCache(state) {
+            state.rbacCache.loaded = false;
+        },
+        setSystemSettingCache(state, action) {
+            state.systemSettingCache = {
+                loaded: true,
+                items: action.payload || [],
+            };
+        },
     },
 });
 
-export const { updateSystemSettings } = settingsSlice.actions;
+export const {
+    updateSystemSettings,
+    setInstitutionCache,
+    invalidateInstitutionCache,
+    setSatellitePageCache,
+    invalidateSatelliteCache,
+    setRbacCache,
+    setRbacRoleDetailCache,
+    invalidateRbacCache,
+    setSystemSettingCache,
+} = settingsSlice.actions;
 export default settingsSlice.reducer;

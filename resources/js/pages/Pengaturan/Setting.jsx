@@ -1,75 +1,129 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
 import AppLayout from '../../layouts/AppLayout';
 import PageHeader from '../../components/common/PageHeader';
-import { Button, Input } from '../../components/ui';
-import { updateSystemSettings } from '../../store/slices/settingsSlice';
-import { clampNumber, sanitizeText, useActionLock } from '../../utils/security';
+import { setSystemSettingCache } from '../../store/slices/settingsSlice';
 
 export default function PengaturanSetting() {
     const dispatch = useDispatch();
-    const settings = useSelector((state) => state.settings.systemSettings);
-    const { isLocked, runLocked } = useActionLock();
+    const { loaded, items } = useSelector((state) => state.settings.systemSettingCache);
 
-    const [form, setForm] = useState({
-        app_name: settings.app_name || '',
-        academic_year: `${settings.academic_year || ''} (${settings.semester || ''})`,
-        gate_open_time: settings.gate_open_time || '05:30',
-        tap_debounce_seconds: settings.tap_debounce_seconds ?? 10,
-    });
+    const [draft, setDraft] = useState([]);
+    const [isLoading, setIsLoading] = useState(false);
+    const [saving, setSaving] = useState(false);
 
-    const handleSave = (e) => {
+    const fetchSettings = useCallback(async (force = false) => {
+        if (!force && loaded) {
+            setDraft(items);
+            return;
+        }
+        setIsLoading(true);
+        try {
+            const res = await fetch('/pengaturan/setting/records', { headers: { Accept: 'application/json' } });
+            if (!res.ok) throw new Error('Gagal memuat pengaturan sistem.');
+            const json = await res.json();
+            dispatch(setSystemSettingCache(json.data || []));
+            setDraft(json.data || []);
+        } catch (err) {
+            toast.error(err.message || 'Gagal memuat data.');
+        } finally {
+            setIsLoading(false);
+        }
+    }, [loaded, items, dispatch]);
+
+    useEffect(() => {
+        fetchSettings(false);
+    }, [fetchSettings]);
+
+    const handleChange = (key, value) => {
+        setDraft((prev) => prev.map((row) => (row.setting_key === key ? { ...row, setting_value: value } : row)));
+    };
+
+    const handleSave = async (e) => {
         e.preventDefault();
-        runLocked(() => {
-            dispatch(
-                updateSystemSettings({
-                    app_name: sanitizeText(form.app_name, 120) || settings.app_name,
-                    gate_open_time: sanitizeText(form.gate_open_time, 10) || '05:30',
-                    tap_debounce_seconds: clampNumber(form.tap_debounce_seconds, 1, 120, 10),
+        setSaving(true);
+        try {
+            const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+            const res = await fetch('/pengaturan/setting', {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': csrf,
+                },
+                body: JSON.stringify({
+                    settings: draft.map((d) => ({
+                        setting_key: d.setting_key,
+                        setting_value: d.setting_value,
+                    })),
                 }),
-            );
-            toast.success('Pengaturan sistem berhasil disimpan ke state aplikasi.');
-        });
+            });
+            const json = await res.json();
+            if (!res.ok) {
+                toast.error(json.message || 'Gagal menyimpan pengaturan.');
+                return;
+            }
+            dispatch(setSystemSettingCache(json.data || draft));
+            setDraft(json.data || draft);
+            toast.success(json.message || 'Pengaturan disimpan.');
+        } finally {
+            setSaving(false);
+        }
     };
 
     return (
-        <AppLayout title="Pengaturan Sistem" breadcrumb={[{ label: 'Akses & Sistem', href: '/pengaturan/setting' }, { label: 'Pengaturan Sistem' }]}>
-            <PageHeader variant="list" title="Pengaturan Sistem" description="Konfigurasi tahun ajaran aktif, jam buka gerbang pagi, debounce tap, dan retensi log." />
+        <AppLayout title="Pengaturan Sistem" breadcrumb={[{ label: 'Pengaturan', href: '/pengaturan' }, { label: 'Pengaturan Sistem' }]}>
+            <PageHeader
+                variant="list"
+                title="Pengaturan Sistem Terpadu"
+                description="Konfigurasi parameter global aplikasi, presensi otomatis, dan gateway notifikasi."
+            />
 
-            <form onSubmit={handleSave} className="bg-white rounded-sm border border-slate-200/90 p-5 shadow-2xs space-y-4 text-xs">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <Input
-                        label="Nama Aplikasi"
-                        value={form.app_name}
-                        onChange={(e) => setForm((p) => ({ ...p, app_name: e.target.value }))}
-                    />
-                    <Input
-                        label="Tahun Ajaran & Semester"
-                        value={form.academic_year}
-                        onChange={(e) => setForm((p) => ({ ...p, academic_year: e.target.value }))}
-                    />
-                    <Input
-                        label="Jam Buka Gerbang Pagi"
-                        type="time"
-                        value={form.gate_open_time}
-                        onChange={(e) => setForm((p) => ({ ...p, gate_open_time: e.target.value }))}
-                    />
-                    <Input
-                        label="Debounce Tap RFID (Detik)"
-                        type="number"
-                        min="1"
-                        max="120"
-                        value={form.tap_debounce_seconds}
-                        onChange={(e) => setForm((p) => ({ ...p, tap_debounce_seconds: e.target.value }))}
-                    />
-                </div>
-                <div className="flex justify-end pt-3 border-t border-slate-100">
-                    <Button type="submit" variant="primary" size="sm" disabled={isLocked}>
-                        Simpan Pengaturan
-                    </Button>
-                </div>
-            </form>
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                {isLoading && !loaded ? (
+                    <div className="space-y-4">
+                        {Array.from({ length: 4 }).map((_, idx) => (
+                            <div key={idx} className="h-14 animate-pulse rounded-xl bg-slate-100" />
+                        ))}
+                    </div>
+                ) : (
+                    <form onSubmit={handleSave} className="space-y-4">
+                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                            {draft.map((row) => (
+                                <div key={row.setting_key} className="rounded-xl border border-slate-200 p-4">
+                                    <div className="flex items-center justify-between">
+                                        <label className="text-xs font-bold text-slate-700">{row.label}</label>
+                                        <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[10px] text-slate-500">{row.setting_group}</span>
+                                    </div>
+                                    {row.value_type === 'boolean' ? (
+                                        <select
+                                            value={row.setting_value || 'false'}
+                                            onChange={(e) => handleChange(row.setting_key, e.target.value)}
+                                            className="mt-2 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                                        >
+                                            <option value="true">Aktif</option>
+                                            <option value="false">Nonaktif</option>
+                                        </select>
+                                    ) : (
+                                        <input
+                                            type="text"
+                                            value={row.setting_value || ''}
+                                            onChange={(e) => handleChange(row.setting_key, e.target.value)}
+                                            className="mt-2 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                                        />
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+                        <div className="flex justify-end pt-2">
+                            <button type="submit" disabled={saving} className="rounded-xl bg-teal-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50">
+                                {saving ? 'Menyimpan...' : 'Simpan Pengaturan'}
+                            </button>
+                        </div>
+                    </form>
+                )}
+            </div>
         </AppLayout>
     );
 }
