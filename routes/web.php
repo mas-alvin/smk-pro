@@ -8,6 +8,7 @@ use App\Http\Controllers\AttendancePermissionController;
 use App\Http\Controllers\AttendanceRuleController;
 use App\Http\Controllers\AutomaticAttendanceController;
 use App\Http\Controllers\BkFollowUpController;
+use App\Http\Controllers\CardTemplateController;
 use App\Http\Controllers\DormitoryController;
 use App\Http\Controllers\GateAttendanceController;
 use App\Http\Controllers\HomeroomAssignmentController;
@@ -209,7 +210,9 @@ Route::prefix('presensi')->name('presensi.')->group(function () {
     Route::get('/mapel/records', [LessonJournalController::class, 'schedules'])->name('mapel.records');
     Route::post('/mapel/pertemuan', [LessonJournalController::class, 'storeMeeting'])->name('mapel.meeting.store');
     Route::post('/mapel/pertemuan/{meeting}/absensi', [LessonJournalController::class, 'saveMeetingAttendance'])->whereNumber('meeting')->name('mapel.meeting.attendance');
+    Route::post('/mapel/{code}/pertemuan/{meeting}/simpan', [LessonJournalController::class, 'saveOrCreateByCode'])->whereNumber('meeting')->name('mapel.meeting.save');
     Route::get('/mapel/{code}/records', [LessonJournalController::class, 'subjectMeetings'])->name('mapel.subject.records');
+    Route::get('/mapel/{code}/matrix', [LessonJournalController::class, 'subjectMatrix'])->name('mapel.subject.matrix');
     Route::get('/mapel/{code}/pertemuan/{meeting}/detail', [LessonJournalController::class, 'meetingDetail'])->whereNumber('meeting')->name('mapel.meeting.detail');
     Route::get('/mapel/{code}', [LessonJournalController::class, 'showSubject'])->name('mapel.show');
     Route::get('/mapel/{code}/pertemuan/{meeting}', [LessonJournalController::class, 'showMeeting'])->whereNumber('meeting')->name('mapel.meeting');
@@ -263,6 +266,14 @@ Route::prefix('pengaturan')->name('pengaturan.')->group(function () {
     Route::get('/setting', [SystemSettingController::class, 'setting'])->name('setting');
     Route::get('/setting/records', [SystemSettingController::class, 'settingRecords'])->name('setting.records');
     Route::put('/setting', [SystemSettingController::class, 'updateSettings'])->name('setting.update');
+
+    Route::get('/kartu', [CardTemplateController::class, 'index'])->name('kartu');
+    Route::get('/kartu/records', [CardTemplateController::class, 'records'])->name('kartu.records');
+    Route::get('/kartu/{template}', [CardTemplateController::class, 'show'])->whereNumber('template')->name('kartu.show');
+    Route::post('/kartu', [CardTemplateController::class, 'store'])->name('kartu.store');
+    Route::post('/kartu/{template}', [CardTemplateController::class, 'update'])->whereNumber('template')->name('kartu.update');
+    Route::patch('/kartu/{template}/activate', [CardTemplateController::class, 'activate'])->whereNumber('template')->name('kartu.activate');
+    Route::delete('/kartu/{template}', [CardTemplateController::class, 'destroy'])->whereNumber('template')->name('kartu.destroy');
 });
 
 // Direct alias routes for quick navigation

@@ -1,20 +1,22 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from '@inertiajs/react';
 import { useDispatch, useSelector } from 'react-redux';
+import { ArrowRight, BarChart3, BookOpen, CheckCircle2, Clock, Radio, Users } from 'lucide-react';
 import { toast } from 'react-toastify';
 import AppLayout from '../../layouts/AppLayout';
 import PageHeader from '../../components/common/PageHeader';
+import StatCard from '../../components/common/StatCard';
 import DataTable from '../../components/tables/DataTable';
+import { Badge, Button, Select } from '../../components/ui';
 import { setLessonSchedulePageCache } from '../../store/slices/attendanceSlice';
 
-export default function Mapel() {
+export default function PresensiMapel() {
     const dispatch = useDispatch();
     const cachedPages = useSelector((state) => state.attendance?.lessonScheduleCache?.pages || {});
     const summary = useSelector((state) => state.attendance?.lessonScheduleCache?.summary || {});
 
-    const [search, setSearch] = useState('');
-    const [debouncedSearch, setDebouncedSearch] = useState('');
     const [campusFilter, setCampusFilter] = useState('all');
+    const [majorFilter, setMajorFilter] = useState('all');
     const [page, setPage] = useState(1);
     const [perPage] = useState(10);
     const [isLoading, setIsLoading] = useState(false);
@@ -22,15 +24,7 @@ export default function Mapel() {
     const abortRef = useRef(null);
     const seqRef = useRef(0);
 
-    useEffect(() => {
-        const t = setTimeout(() => {
-            setDebouncedSearch(search.trim());
-            setPage(1);
-        }, 300);
-        return () => clearTimeout(t);
-    }, [search]);
-
-    const cacheKey = useMemo(() => `MAPEL|${campusFilter}|${page}|${perPage}|${debouncedSearch}`, [campusFilter, page, perPage, debouncedSearch]);
+    const cacheKey = useMemo(() => `MAPEL|${campusFilter}|${page}|${perPage}|`, [campusFilter, page, perPage]);
     const activePageData = cachedPages[cacheKey];
     const items = activePageData?.items || [];
     const meta = activePageData?.meta || { current_page: 1, last_page: 1, per_page: perPage, total: 0 };
@@ -49,7 +43,6 @@ export default function Mapel() {
                 page: String(page),
                 per_page: String(perPage),
             });
-            if (debouncedSearch) params.set('search', debouncedSearch);
             const res = await fetch(`/presensi/mapel/records?${params.toString()}`, {
                 headers: { Accept: 'application/json' },
                 signal: controller.signal,
@@ -70,7 +63,7 @@ export default function Mapel() {
         } finally {
             if (seq === seqRef.current) setIsLoading(false);
         }
-    }, [cacheKey, cachedPages, campusFilter, page, perPage, debouncedSearch, dispatch]);
+    }, [cacheKey, cachedPages, campusFilter, page, perPage, dispatch]);
 
     useEffect(() => {
         fetchSchedules();
@@ -79,90 +72,219 @@ export default function Mapel() {
         };
     }, [fetchSchedules]);
 
-    const columns = [
-        {
-            key: 'subject_name',
-            label: 'Mata Pelajaran',
-            render: (row) => (
-                <div>
-                    <div className="font-semibold text-slate-800">{row.subject_name}</div>
-                    <div className="font-mono text-xs text-slate-500">{row.subject_code}</div>
-                </div>
-            ),
-        },
-        { key: 'class_name', label: 'Rombel', render: (row) => <span className="text-sm font-medium text-slate-700">{row.class_name || '-'}</span> },
-        { key: 'teacher_name', label: 'Pengampu', render: (row) => <span className="text-sm text-slate-600">{row.teacher_name || '-'}</span> },
-        { key: 'schedule', label: 'Jadwal', render: (row) => <span className="text-xs text-slate-600">{row.day_name} • {row.time_range}</span> },
-        { key: 'meetings_count', label: 'Pertemuan', render: (row) => <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">{row.meetings_count} pertemuan</span> },
-        {
-            key: 'actions',
-            label: 'Aksi',
-            render: (row) => (
-                <Link href={`/presensi/mapel/${row.subject_code}`} className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700">
-                    Buka Jurnal
-                </Link>
-            ),
-        },
-    ];
+    const filteredData = useMemo(
+        () =>
+            items.filter((s) => {
+                if (majorFilter !== 'all' && s.major_code !== majorFilter) return false;
+                return true;
+            }),
+        [items, majorFilter],
+    );
+
+    const columns = useMemo(
+        () => [
+            {
+                header: 'Mata Pelajaran',
+                accessorKey: 'subject_name',
+                cell: ({ row }) => (
+                    <div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-sm bg-slate-100 text-slate-700 border border-slate-200">
+                                {row.original.subject_code}
+                            </span>
+                            <Link
+                                href={`/presensi/mapel/${row.original.subject_code}`}
+                                className="font-bold text-slate-900 hover:text-emerald-700 transition-colors"
+                            >
+                                {row.original.subject_name}
+                            </Link>
+                        </div>
+                        <p className="text-[11px] text-slate-500 mt-0.5">{row.original.category}</p>
+                    </div>
+                ),
+            },
+            {
+                header: 'Kelas / Rombel',
+                accessorKey: 'class_name',
+                cell: ({ row }) => (
+                    <div>
+                        <Badge tone="emerald" className="rounded-sm">{row.original.class_name || '-'}</Badge>
+                        <p className="text-[10px] text-slate-400 mt-1">Unit SMK {row.original.campus_unit || '-'}</p>
+                    </div>
+                ),
+            },
+            {
+                header: 'Guru & Jadwal',
+                accessorKey: 'teacher_name',
+                cell: ({ row }) => (
+                    <div>
+                        <p className="font-semibold text-slate-800">{row.original.teacher_name}</p>
+                        <p className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 mt-0.5">
+                            <Radio className="w-3 h-3" />
+                            <span>{row.original.day_name} • {row.original.time_range}</span>
+                        </p>
+                    </div>
+                ),
+            },
+            {
+                header: 'Realisasi Tatap Muka',
+                accessorKey: 'meetings_count',
+                cell: ({ row }) => {
+                    const realized = row.original.meetings_count ?? 0;
+                    const pct = Math.round((realized / 16) * 100);
+                    return (
+                        <div className="min-w-[140px]">
+                            <div className="flex justify-between text-[11px] font-semibold mb-1">
+                                <span className="text-slate-700">{realized} / 16 RTM</span>
+                                <span className="text-emerald-700">{pct}%</span>
+                            </div>
+                            <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                                <div className="h-full bg-emerald-600 rounded-full" style={{ width: `${Math.max(pct, 2)}%` }} />
+                            </div>
+                        </div>
+                    );
+                },
+            },
+            {
+                header: 'Peserta',
+                accessorKey: 'students_count',
+                cell: ({ getValue }) => <span className="font-semibold text-slate-700">{getValue() ?? 0} Siswa</span>,
+            },
+            {
+                id: 'actions',
+                header: 'Aksi',
+                meta: { align: 'right' },
+                enableSorting: false,
+                cell: ({ row }) => (
+                    <div className="flex items-center justify-end gap-1.5">
+                        <Button
+                            variant="outline"
+                            size="xs"
+                            href={`/presensi/mapel/${row.original.subject_code}`}
+                        >
+                            Matriks P1–P16
+                        </Button>
+                        <Button
+                            variant="primary"
+                            size="xs"
+                            rightIcon={ArrowRight}
+                            href={`/presensi/mapel/${row.original.subject_code}/pertemuan/${Math.max(1, row.original.meetings_count || 1)}`}
+                        >
+                            Jurnal
+                        </Button>
+                    </div>
+                ),
+            },
+        ],
+        [],
+    );
+
+    const avgPct = summary.total_schedules > 0 && summary.total_meetings > 0
+        ? `${Math.round((summary.total_meetings / (summary.total_schedules * 16)) * 100)}%`
+        : '0%';
 
     return (
-        <AppLayout>
-            <div className="space-y-6">
-                <PageHeader
-                    title="Presensi & Jurnal Mata Pelajaran"
-                    subtitle="Daftar jadwal mengajar dan pengelolaan jurnal pertemuan per mata pelajaran"
-                    breadcrumbs={[{ label: 'Presensi', href: '/presensi' }, { label: 'Jurnal Mapel' }]}
-                />
+        <AppLayout
+            title="Absensi & Jurnal Mapel"
+            breadcrumb={[
+                { label: 'Presensi Harian & Mapel', href: '/presensi/mapel' },
+                { label: 'Absensi & Jurnal Mapel' },
+            ]}
+        >
+            <PageHeader
+                variant="list"
+                icon={BookOpen}
+                title="Absensi & Jurnal Mata Pelajaran"
+                description="Alur presensi mapel 3 langkah: pilih mata pelajaran, buka matriks 16 rencana tatap muka (P1–P16), lalu sinkronkan data tap gerbang siswa."
+            />
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                        <div className="text-xs font-medium text-slate-500">Total Jadwal Mengajar</div>
-                        <div className="mt-1 text-2xl font-bold text-slate-800">{summary.total_schedules ?? 0}</div>
-                    </div>
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                        <div className="text-xs font-medium text-slate-500">Total Pertemuan Terbuka</div>
-                        <div className="mt-1 text-2xl font-bold text-indigo-600">{summary.total_meetings ?? 0}</div>
-                    </div>
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                        <div className="text-xs font-medium text-slate-500">Jurnal Difinalisasi</div>
-                        <div className="mt-1 text-2xl font-bold text-emerald-600">{summary.finalized_meetings ?? 0}</div>
+            {/* 3-Step Workflow Banner */}
+            <div className="bg-white rounded-sm border border-slate-200/90 p-3.5 shadow-2xs grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                <div className="flex items-center gap-3 p-2.5 rounded-sm bg-emerald-50/70 border border-emerald-200/70">
+                    <span className="w-6 h-6 rounded-sm bg-[#044735] text-white font-bold flex items-center justify-center shrink-0">1</span>
+                    <div>
+                        <p className="font-bold text-slate-900">Pilih Mata Pelajaran</p>
+                        <p className="text-[11px] text-slate-600">Pantau progress RTM &amp; status tap guru pengampu</p>
                     </div>
                 </div>
-
-                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                    <div className="mb-4 flex flex-wrap items-center gap-2">
-                        <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cari mapel atau guru..." className="w-64 rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-                        <select value={campusFilter} onChange={(e) => { setCampusFilter(e.target.value); setPage(1); }} className="rounded-xl border border-slate-200 px-3 py-2 text-sm">
-                            <option value="all">Semua Kampus</option>
-                            <option value="Putra">Putra</option>
-                            <option value="Putri">Putri</option>
-                        </select>
+                <div className="flex items-center gap-3 p-2.5 rounded-sm bg-slate-50 border border-slate-200/70">
+                    <span className="w-6 h-6 rounded-sm bg-slate-700 text-white font-bold flex items-center justify-center shrink-0">2</span>
+                    <div>
+                        <p className="font-bold text-slate-900">Buka Matriks Pertemuan (P1–P16)</p>
+                        <p className="text-[11px] text-slate-600">Lihat rekap hadir per pertemuan &amp; histori sesi</p>
                     </div>
-
-                    {isLoading && !activePageData ? (
-                        <div className="space-y-3 py-4">
-                            {Array.from({ length: 5 }).map((_, idx) => (
-                                <div key={idx} className="h-12 animate-pulse rounded-xl bg-slate-100" />
-                            ))}
-                        </div>
-                    ) : (
-                        <DataTable columns={columns} data={items} preferenceKey="presensi_mapel_columns" persistColumns emptyMessage="Belum ada jadwal mata pelajaran." />
-                    )}
-
-                    <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
-                        <span>Menampilkan {items.length} dari {meta.total} jadwal</span>
-                        <div className="flex items-center gap-2">
-                            <button type="button" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="rounded-lg border border-slate-200 px-3 py-1.5 font-medium text-slate-600 disabled:opacity-50">
-                                Sebelumnya
-                            </button>
-                            <span className="font-semibold text-slate-700">{meta.current_page} / {meta.last_page}</span>
-                            <button type="button" disabled={page >= meta.last_page} onClick={() => setPage((p) => Math.min(meta.last_page, p + 1))} className="rounded-lg border border-slate-200 px-3 py-1.5 font-medium text-slate-600 disabled:opacity-50">
-                                Berikutnya
-                            </button>
-                        </div>
+                </div>
+                <div className="flex items-center gap-3 p-2.5 rounded-sm bg-slate-50 border border-slate-200/70">
+                    <span className="w-6 h-6 rounded-sm bg-slate-700 text-white font-bold flex items-center justify-center shrink-0">3</span>
+                    <div>
+                        <p className="font-bold text-slate-900">Tarik Tap Gerbang &amp; Isi Jurnal</p>
+                        <p className="text-[11px] text-slate-600">Otomatis validasi hadir, terlambat, izin, &amp; alpa</p>
                     </div>
                 </div>
             </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <StatCard title="MATA PELAJARAN AKTIF" value={summary.total_schedules ?? 0} unit="Jadwal" subtitle="Tahun Ajaran Aktif" color="blue" icon={BookOpen} />
+                <StatCard title="RATA-RATA REALISASI TM" value={avgPct} subtitle="Target 16 Tatap Muka / Semester" color="emerald" icon={BarChart3} />
+                <StatCard title="PERTEMUAN TERBUKA" value={summary.total_meetings ?? 0} unit="Sesi" subtitle="Tercatat dalam jurnal" color="purple" icon={Clock} />
+                <StatCard title="JURNAL DIFINALISASI" value={summary.finalized_meetings ?? 0} unit="Sesi" subtitle="Terverifikasi pengampu" color="orange" icon={CheckCircle2} />
+            </div>
+
+            <DataTable
+                title="Daftar Mata Pelajaran & Realisasi Pertemuan"
+                subtitle="Klik Matriks P1–P16 atau langsung masuk ke Jurnal Pertemuan terakhir."
+                countLabel="Jadwal"
+                searchPlaceholder="Cari kode, mapel, guru, kelas..."
+                data={filteredData}
+                columns={columns}
+                loading={isLoading && !activePageData}
+                serverSide
+                serverMeta={{
+                    currentPage: meta.current_page,
+                    lastPage: meta.last_page,
+                    perPage: meta.per_page,
+                    total: meta.total,
+                    onPageChange: (next) => setPage(next),
+                }}
+                preferenceKey="presensi_mapel_columns"
+                persistColumns
+                exportFilename="absensi-jurnal-mapel.csv"
+                filters={(
+                    <>
+                        <Select
+                            inlinePrefix="Unit SMK:"
+                            size="sm"
+                            value={campusFilter}
+                            onChange={(e) => {
+                                setCampusFilter(e.target.value);
+                                setPage(1);
+                            }}
+                            options={[
+                                { value: 'all', label: 'Semua Unit' },
+                                { value: 'Putra', label: 'Putra' },
+                                { value: 'Putri', label: 'Putri' },
+                            ]}
+                        />
+                        <Select
+                            inlinePrefix="Jurusan:"
+                            size="sm"
+                            value={majorFilter}
+                            onChange={(e) => setMajorFilter(e.target.value)}
+                            options={[
+                                { value: 'all', label: 'Semua Jurusan' },
+                                { value: 'PPLG', label: 'PPLG' },
+                                { value: 'TBS', label: 'Tata Busana (TBS)' },
+                                { value: 'Umum', label: 'Muatan Nasional' },
+                            ]}
+                        />
+                    </>
+                )}
+                onResetFilters={() => {
+                    setCampusFilter('all');
+                    setMajorFilter('all');
+                    setPage(1);
+                }}
+            />
         </AppLayout>
     );
 }

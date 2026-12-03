@@ -1,21 +1,25 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
+import { CheckCircle2, Clock, Edit3, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import AppLayout from '../../layouts/AppLayout';
 import PageHeader from '../../components/common/PageHeader';
+import StatCard from '../../components/common/StatCard';
 import DataTable from '../../components/tables/DataTable';
+import Modal from '../../components/common/Modal';
+import { Badge, Button, Input, Select } from '../../components/ui';
 import { invalidateRuleCache, setRulePageCache } from '../../store/slices/attendanceSlice';
+import { useActionLock } from '../../utils/security';
 
-export default function Jadwal() {
+export default function PresensiJadwal() {
     const dispatch = useDispatch();
+    const { runLocked } = useActionLock();
     const cachedPages = useSelector((state) => state.attendance?.ruleCache?.pages || {});
     const summary = useSelector((state) => state.attendance?.ruleCache?.summary || {});
 
-    const [search, setSearch] = useState('');
-    const [debouncedSearch, setDebouncedSearch] = useState('');
     const [personTypeFilter, setPersonTypeFilter] = useState('all');
     const [page, setPage] = useState(1);
-    const [perPage, setPerPage] = useState(10);
+    const [perPage] = useState(10);
     const [isLoading, setIsLoading] = useState(false);
 
     const [modalOpen, setModalOpen] = useState(false);
@@ -35,45 +39,17 @@ export default function Jadwal() {
         status: 'ACTIVE',
     });
 
-    const lockRef = useRef({});
     const abortRef = useRef(null);
     const seqRef = useRef(0);
 
-    const isLocked = (key) => Boolean(lockRef.current[key]);
-    const withLock = async (key, fn) => {
-        if (lockRef.current[key]) return;
-        lockRef.current[key] = true;
-        try {
-            return await fn();
-        } finally {
-            lockRef.current[key] = false;
-        }
-    };
-
-    useEffect(() => {
-        const t = setTimeout(() => {
-            setDebouncedSearch(search.trim());
-            setPage(1);
-        }, 300);
-        return () => clearTimeout(t);
-    }, [search]);
-
-    const cacheKey = useMemo(
-        () => `${personTypeFilter}|${page}|${perPage}|${debouncedSearch}`,
-        [personTypeFilter, page, perPage, debouncedSearch],
-    );
-
+    const cacheKey = useMemo(() => `${personTypeFilter}|${page}|${perPage}|`, [personTypeFilter, page, perPage]);
     const activePageData = cachedPages[cacheKey];
     const items = activePageData?.items || [];
     const meta = activePageData?.meta || { current_page: 1, last_page: 1, per_page: perPage, total: 0 };
 
     const fetchRules = useCallback(async (force = false) => {
-        if (!force && cachedPages[cacheKey]) {
-            return;
-        }
-        if (abortRef.current) {
-            abortRef.current.abort();
-        }
+        if (!force && cachedPages[cacheKey]) return;
+        if (abortRef.current) abortRef.current.abort();
         const controller = new AbortController();
         abortRef.current = controller;
         const seq = ++seqRef.current;
@@ -85,20 +61,13 @@ export default function Jadwal() {
                 page: String(page),
                 per_page: String(perPage),
             });
-            if (debouncedSearch) {
-                params.set('search', debouncedSearch);
-            }
             const res = await fetch(`/presensi/jadwal/records?${params.toString()}`, {
                 headers: { Accept: 'application/json' },
                 signal: controller.signal,
             });
-            if (!res.ok) {
-                throw new Error('Gagal memuat aturan jam presensi.');
-            }
+            if (!res.ok) throw new Error('Gagal memuat aturan jam presensi.');
             const json = await res.json();
-            if (seq !== seqRef.current) {
-                return;
-            }
+            if (seq !== seqRef.current) return;
             dispatch(
                 setRulePageCache({
                     cacheKey,
@@ -108,22 +77,16 @@ export default function Jadwal() {
                 }),
             );
         } catch (err) {
-            if (err.name !== 'AbortError') {
-                toast.error(err.message || 'Gagal memuat aturan jam presensi.');
-            }
+            if (err.name !== 'AbortError') toast.error(err.message || 'Gagal memuat aturan jam presensi.');
         } finally {
-            if (seq === seqRef.current) {
-                setIsLoading(false);
-            }
+            if (seq === seqRef.current) setIsLoading(false);
         }
-    }, [cacheKey, cachedPages, personTypeFilter, page, perPage, debouncedSearch, dispatch]);
+    }, [cacheKey, cachedPages, personTypeFilter, page, perPage, dispatch]);
 
     useEffect(() => {
         fetchRules(false);
         return () => {
-            if (abortRef.current) {
-                abortRef.current.abort();
-            }
+            if (abortRef.current) abortRef.current.abort();
         };
     }, [fetchRules]);
 
@@ -138,14 +101,14 @@ export default function Jadwal() {
     const simResult = useMemo(() => {
         const t = `${simTime}:00`;
         if (simType === 'CHECK_IN') {
-            if (t < activeRule.min_check_in) return { label: 'DITOLAK (Terlalu Pagi)', tone: 'bg-rose-100 text-rose-700' };
-            if (t <= activeRule.on_time_end) return { label: 'VALID (Tepat Waktu)', tone: 'bg-emerald-100 text-emerald-700' };
-            if (t <= activeRule.max_check_in) return { label: 'VALID (Terlambat)', tone: 'bg-amber-100 text-amber-700' };
-            return { label: 'DITOLAK (Melewati Batas Check-In)', tone: 'bg-rose-100 text-rose-700' };
+            if (t < activeRule.min_check_in) return { label: 'DITOLAK (Terlalu Pagi)', tone: 'rose' };
+            if (t <= activeRule.on_time_end) return { label: 'VALID (Tepat Waktu)', tone: 'emerald' };
+            if (t <= activeRule.max_check_in) return { label: 'VALID (Terlambat)', tone: 'amber' };
+            return { label: 'DITOLAK (Melewati Batas Check-In)', tone: 'rose' };
         }
-        if (t < activeRule.min_check_out) return { label: 'DITOLAK (Belum Jam Pulang)', tone: 'bg-rose-100 text-rose-700' };
-        if (t <= activeRule.max_check_out) return { label: 'VALID (Check-Out Normal)', tone: 'bg-emerald-100 text-emerald-700' };
-        return { label: 'VALID (Pulang Terlambat)', tone: 'bg-amber-100 text-amber-700' };
+        if (t < activeRule.min_check_out) return { label: 'DITOLAK (Belum Jam Pulang)', tone: 'rose' };
+        if (t <= activeRule.max_check_out) return { label: 'VALID (Check-Out Normal)', tone: 'emerald' };
+        return { label: 'VALID (Pulang Terlambat)', tone: 'amber' };
     }, [simTime, simType, activeRule]);
 
     const openCreate = () => {
@@ -182,9 +145,9 @@ export default function Jadwal() {
         setModalOpen(true);
     };
 
-    const handleSubmit = async (e) => {
+    const handleSubmit = (e) => {
         e.preventDefault();
-        await withLock('save-rule', async () => {
+        runLocked(async () => {
             const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
             const url = editingRule ? `/presensi/jadwal/${editingRule.id}` : '/presensi/jadwal';
             const method = editingRule ? 'PUT' : 'POST';
@@ -213,9 +176,8 @@ export default function Jadwal() {
         });
     };
 
-    const handleDelete = async (row) => {
-        if (!window.confirm(`Hapus aturan "${row.rule_code}"?`)) return;
-        await withLock(`delete-rule-${row.id}`, async () => {
+    const handleDelete = (row) => {
+        runLocked(async () => {
             const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
             const res = await fetch(`/presensi/jadwal/${row.id}`, {
                 method: 'DELETE',
@@ -227,244 +189,181 @@ export default function Jadwal() {
                 return;
             }
             dispatch(invalidateRuleCache({ summary: json.summary }));
-            toast.success(json.message || 'Aturan dihapus.');
+            toast.info(json.message || 'Aturan dihapus.');
             fetchRules(true);
         });
     };
 
-    const columns = [
-        {
-            key: 'rule_code',
-            label: 'Kode & Target',
-            render: (row) => (
-                <div>
-                    <div className="font-mono text-xs font-bold text-slate-800">{row.rule_code}</div>
-                    <div className="text-xs text-slate-500">{row.person_type}</div>
-                </div>
-            ),
-        },
-        {
-            key: 'check_in',
-            label: 'Jendela Check-In',
-            render: (row) => (
-                <div className="text-xs text-slate-700">
-                    <div>Buka: {row.min_check_in}</div>
-                    <div>Tepat: ≤ {row.on_time_end} • Tutup: {row.max_check_in}</div>
-                </div>
-            ),
-        },
-        {
-            key: 'check_out',
-            label: 'Jendela Check-Out',
-            render: (row) => (
-                <div className="text-xs text-slate-700">
-                    {row.min_check_out} – {row.max_check_out}
-                </div>
-            ),
-        },
-        {
-            key: 'debounce_seconds',
-            label: 'Debounce',
-            render: (row) => <span className="text-xs font-semibold text-slate-600">{row.debounce_seconds} detik</span>,
-        },
-        {
-            key: 'status',
-            label: 'Status',
-            render: (row) => (
-                <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${row.status === 'ACTIVE' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>
-                    {row.status}
-                </span>
-            ),
-        },
-        {
-            key: 'actions',
-            label: 'Aksi',
-            render: (row) => (
-                <div className="flex items-center gap-2">
-                    <button type="button" onClick={() => openEdit(row)} className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50">
-                        Ubah
-                    </button>
-                    <button
-                        type="button"
-                        disabled={isLocked(`delete-rule-${row.id}`)}
-                        onClick={() => handleDelete(row)}
-                        className="rounded-lg border border-rose-200 px-2.5 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50"
-                    >
-                        Hapus
-                    </button>
-                </div>
-            ),
-        },
-    ];
+    const columns = useMemo(
+        () => [
+            {
+                header: 'Kode & Target',
+                accessorKey: 'rule_code',
+                cell: ({ row }) => (
+                    <div>
+                        <div className="font-mono text-xs font-bold text-slate-900">{row.original.rule_code}</div>
+                        <div className="text-[11px] text-slate-500">{row.original.person_type}</div>
+                    </div>
+                ),
+            },
+            {
+                header: 'Jendela Check-In',
+                accessorKey: 'min_check_in',
+                cell: ({ row }) => (
+                    <div className="text-xs text-slate-700 font-mono">
+                        {row.original.min_check_in} &rarr; {row.original.on_time_end} (Max {row.original.max_check_in})
+                    </div>
+                ),
+            },
+            {
+                header: 'Jendela Check-Out',
+                accessorKey: 'min_check_out',
+                cell: ({ row }) => (
+                    <div className="text-xs text-slate-700 font-mono">
+                        {row.original.min_check_out} – {row.original.max_check_out}
+                    </div>
+                ),
+            },
+            {
+                header: 'Debounce',
+                accessorKey: 'debounce_seconds',
+                cell: ({ getValue }) => <span className="text-xs font-semibold text-slate-600">{getValue()} detik</span>,
+            },
+            {
+                header: 'Status',
+                accessorKey: 'status',
+                cell: ({ getValue }) => <Badge tone={getValue() === 'ACTIVE' ? 'emerald' : 'slate'}>{getValue()}</Badge>,
+            },
+            {
+                id: 'actions',
+                header: 'Aksi',
+                meta: { align: 'right' },
+                enableSorting: false,
+                cell: ({ row }) => (
+                    <div className="flex items-center justify-end gap-1">
+                        <Button variant="ghost" size="xs" leftIcon={Edit3} onClick={() => openEdit(row.original)}>
+                            Ubah
+                        </Button>
+                        <Button variant="ghost" size="xs" leftIcon={Trash2} className="text-rose-600 hover:bg-rose-50" onClick={() => handleDelete(row.original)}>
+                            Hapus
+                        </Button>
+                    </div>
+                ),
+            },
+        ],
+        [],
+    );
 
     return (
-        <AppLayout>
-            <div className="space-y-6">
-                <PageHeader
-                    title="Jadwal Presensi & Batas Jam Check-In / Check-Out"
-                    subtitle="Pengaturan jendela waktu tap gerbang, toleransi keterlambatan, dan anti-duplikasi tap"
-                    breadcrumbs={[
-                        { label: 'Presensi', href: '/presensi' },
-                        { label: 'Jadwal Presensi' },
-                    ]}
-                    actions={
-                        <button
-                            type="button"
-                            onClick={openCreate}
-                            className="inline-flex items-center gap-2 rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-teal-700"
-                        >
-                            + Tambah Aturan Jam
-                        </button>
-                    }
-                />
+        <AppLayout title="Jadwal Presensi & Jam" breadcrumb={[{ label: 'Gerbang RFID & Aturan', href: '/presensi/rfid' }, { label: 'Jadwal Presensi' }]}>
+            <PageHeader
+                variant="list"
+                icon={Clock}
+                title="Jadwal Presensi & Batas Jam Check-In / Check-Out"
+                description="Pengaturan jendela waktu tap gerbang, toleransi keterlambatan, dan anti-duplikasi tap RFID."
+            />
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">MINIMAL BUKA CHECK-IN</div>
-                        <div className="mt-1 text-2xl font-bold text-teal-600">{(activeRule.min_check_in || '06:30:00').slice(0, 5)} WIB</div>
-                    </div>
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">BATAS TEPAT WAKTU</div>
-                        <div className="mt-1 text-2xl font-bold text-emerald-600">{(activeRule.on_time_end || '07:00:00').slice(0, 5)} WIB</div>
-                    </div>
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">BATAS MAKSIMAL CHECK-OUT</div>
-                        <div className="mt-1 text-2xl font-bold text-slate-800">{(activeRule.max_check_out || '17:30:00').slice(0, 5)} WIB</div>
-                    </div>
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">ATURAN AKTIF</div>
-                        <div className="mt-1 text-2xl font-bold text-indigo-600">
-                            {summary.active_rules ?? 0} / {summary.total_rules ?? 0}
-                        </div>
-                    </div>
-                </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <StatCard title="MINIMAL BUKA CHECK-IN" value={(activeRule.min_check_in || '06:30:00').slice(0, 5)} unit="WIB" subtitle="Pintu gerbang mulai menerima tap" color="blue" icon={Clock} />
+                <StatCard title="BATAS TEPAT WAKTU" value={(activeRule.on_time_end || '07:00:00').slice(0, 5)} unit="WIB" subtitle="Lewat jam ini tercatat Terlambat" color="emerald" icon={CheckCircle2} />
+                <StatCard title="BATAS MAKSIMAL CHECK-OUT" value={(activeRule.max_check_out || '17:30:00').slice(0, 5)} unit="WIB" subtitle="Batas akhir tap pulang" color="orange" icon={Clock} />
+                <StatCard title="ATURAN AKTIF" value={`${summary.active_rules ?? 0}/${summary.total_rules ?? 0}`} unit="Aturan" subtitle="Sinkron ke terminal gerbang" color="purple" icon={ShieldCheck} />
+            </div>
 
-                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                    <h3 className="text-sm font-bold text-slate-800">Simulasi Uji Aturan Jam Presensi</h3>
-                    <div className="mt-3 flex flex-wrap items-center gap-3">
-                        <select value={simType} onChange={(e) => setSimType(e.target.value)} className="rounded-xl border border-slate-200 px-3 py-2 text-sm">
-                            <option value="CHECK_IN">Simulasi Check-In</option>
-                            <option value="CHECK_OUT">Simulasi Check-Out</option>
-                        </select>
-                        <input type="time" value={simTime} onChange={(e) => setSimTime(e.target.value)} className="rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-                        <span className={`inline-flex rounded-full px-3 py-1.5 text-xs font-semibold ${simResult.tone}`}>{simResult.label}</span>
-                    </div>
-                </div>
-
-                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex flex-wrap items-center gap-2">
-                            <input
-                                type="text"
-                                value={search}
-                                onChange={(e) => setSearch(e.target.value)}
-                                placeholder="Cari kode aturan..."
-                                className="w-64 rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                            />
-                            <select
-                                value={personTypeFilter}
-                                onChange={(e) => {
-                                    setPersonTypeFilter(e.target.value);
-                                    setPage(1);
-                                }}
-                                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                            >
-                                <option value="all">Semua Target</option>
-                                <option value="STUDENT">Siswa</option>
-                                <option value="TEACHER">Guru</option>
-                                <option value="STAFF">Staf</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    {isLoading && !activePageData ? (
-                        <div className="space-y-3 py-4">
-                            {Array.from({ length: 4 }).map((_, idx) => (
-                                <div key={idx} className="h-12 animate-pulse rounded-xl bg-slate-100" />
-                            ))}
-                        </div>
-                    ) : (
-                        <DataTable columns={columns} data={items} preferenceKey="presensi_jadwal_columns" persistColumns emptyMessage="Belum ada aturan jam presensi." />
-                    )}
-
-                    <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
-                        <span>
-                            Menampilkan {items.length} dari {meta.total} aturan
-                        </span>
-                        <div className="flex items-center gap-2">
-                            <button type="button" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="rounded-lg border border-slate-200 px-3 py-1.5 font-medium text-slate-600 disabled:opacity-50">
-                                Sebelumnya
-                            </button>
-                            <span className="font-semibold text-slate-700">
-                                {meta.current_page} / {meta.last_page}
-                            </span>
-                            <button type="button" disabled={page >= meta.last_page} onClick={() => setPage((p) => Math.min(meta.last_page, p + 1))} className="rounded-lg border border-slate-200 px-3 py-1.5 font-medium text-slate-600 disabled:opacity-50">
-                                Berikutnya
-                            </button>
-                        </div>
-                    </div>
+            <div className="bg-white rounded-sm border border-slate-200/90 p-5 shadow-2xs space-y-3">
+                <h3 className="text-sm font-bold text-slate-900">Simulasi Uji Aturan Jam Presensi</h3>
+                <div className="flex flex-wrap items-center gap-3">
+                    <Select
+                        value={simType}
+                        onChange={(e) => setSimType(e.target.value)}
+                        options={[
+                            { value: 'CHECK_IN', label: 'Simulasi Check-In' },
+                            { value: 'CHECK_OUT', label: 'Simulasi Check-Out' },
+                        ]}
+                        className="w-48"
+                    />
+                    <Input type="time" value={simTime} onChange={(e) => setSimTime(e.target.value)} className="w-36" />
+                    <Badge tone={simResult.tone} dot>{simResult.label}</Badge>
                 </div>
             </div>
 
-            {modalOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-                    <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
-                        <h3 className="text-lg font-bold text-slate-800">{editingRule ? 'Ubah Aturan Jam Presensi' : 'Tambah Aturan Jam Presensi'}</h3>
-                        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-                            <div className="grid grid-cols-2 gap-3">
-                                <div>
-                                    <label className="block text-xs font-semibold text-slate-600">Kode Aturan</label>
-                                    <input type="text" required value={form.rule_code} onChange={(e) => setForm((f) => ({ ...f, rule_code: e.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-                                </div>
-                                <div>
-                                    <label className="block text-xs font-semibold text-slate-600">Target</label>
-                                    <select value={form.person_type} onChange={(e) => setForm((f) => ({ ...f, person_type: e.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm">
-                                        <option value="STUDENT">STUDENT</option>
-                                        <option value="TEACHER">TEACHER</option>
-                                        <option value="STAFF">STAFF</option>
-                                    </select>
-                                </div>
-                            </div>
-                            <div className="grid grid-cols-3 gap-3">
-                                <div>
-                                    <label className="block text-xs font-semibold text-slate-600">Min Check-In</label>
-                                    <input type="time" required value={form.min_check_in} onChange={(e) => setForm((f) => ({ ...f, min_check_in: e.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-                                </div>
-                                <div>
-                                    <label className="block text-xs font-semibold text-slate-600">Batas Tepat Waktu</label>
-                                    <input type="time" required value={form.on_time_end} onChange={(e) => setForm((f) => ({ ...f, on_time_end: e.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-                                </div>
-                                <div>
-                                    <label className="block text-xs font-semibold text-slate-600">Max Check-In</label>
-                                    <input type="time" required value={form.max_check_in} onChange={(e) => setForm((f) => ({ ...f, max_check_in: e.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-                                </div>
-                            </div>
-                            <div className="grid grid-cols-3 gap-3">
-                                <div>
-                                    <label className="block text-xs font-semibold text-slate-600">Min Check-Out</label>
-                                    <input type="time" required value={form.min_check_out} onChange={(e) => setForm((f) => ({ ...f, min_check_out: e.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-                                </div>
-                                <div>
-                                    <label className="block text-xs font-semibold text-slate-600">Max Check-Out</label>
-                                    <input type="time" required value={form.max_check_out} onChange={(e) => setForm((f) => ({ ...f, max_check_out: e.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-                                </div>
-                                <div>
-                                    <label className="block text-xs font-semibold text-slate-600">Debounce (detik)</label>
-                                    <input type="number" min="1" required value={form.debounce_seconds} onChange={(e) => setForm((f) => ({ ...f, debounce_seconds: e.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-                                </div>
-                            </div>
-                            <div className="flex justify-end gap-2 pt-2">
-                                <button type="button" onClick={() => setModalOpen(false)} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600">
-                                    Batal
-                                </button>
-                                <button type="submit" disabled={isLocked('save-rule')} className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50">
-                                    Simpan Aturan
-                                </button>
-                            </div>
-                        </form>
+            <DataTable
+                title="Daftar Aturan Jam Presensi"
+                subtitle="Aturan validasi tap masuk dan pulang berdasarkan kategori civitas."
+                searchPlaceholder="Cari kode aturan..."
+                data={items}
+                columns={columns}
+                loading={isLoading && !activePageData}
+                serverSide
+                serverMeta={{
+                    currentPage: meta.current_page,
+                    lastPage: meta.last_page,
+                    perPage: meta.per_page,
+                    total: meta.total,
+                    onPageChange: (next) => setPage(next),
+                }}
+                preferenceKey="presensi_jadwal_columns"
+                persistColumns
+                exportFilename="aturan-jam-presensi.csv"
+                filters={(
+                    <Select
+                        inlinePrefix="Target:"
+                        size="sm"
+                        value={personTypeFilter}
+                        onChange={(e) => {
+                            setPersonTypeFilter(e.target.value);
+                            setPage(1);
+                        }}
+                        options={[
+                            { value: 'all', label: 'Semua' },
+                            { value: 'STUDENT', label: 'Siswa' },
+                            { value: 'TEACHER', label: 'Guru' },
+                            { value: 'STAFF', label: 'Staf' },
+                        ]}
+                    />
+                )}
+                actions={(
+                    <Button variant="primary" size="sm" leftIcon={Plus} onClick={openCreate}>
+                        Tambah Aturan Jam
+                    </Button>
+                )}
+                onResetFilters={() => {
+                    setPersonTypeFilter('all');
+                    setPage(1);
+                }}
+            />
+
+            <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editingRule ? 'Ubah Aturan Jam Presensi' : 'Tambah Aturan Jam Presensi'} maxWidth="max-w-lg">
+                <form onSubmit={handleSubmit} className="space-y-3.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <Input label="Kode Aturan" required value={form.rule_code} onChange={(e) => setForm((f) => ({ ...f, rule_code: e.target.value }))} />
+                        <Select
+                            label="Target Civitas"
+                            value={form.person_type}
+                            onChange={(e) => setForm((f) => ({ ...f, person_type: e.target.value }))}
+                            options={[
+                                { value: 'STUDENT', label: 'STUDENT' },
+                                { value: 'TEACHER', label: 'TEACHER' },
+                                { value: 'STAFF', label: 'STAFF' },
+                            ]}
+                        />
                     </div>
-                </div>
-            )}
+                    <div className="grid grid-cols-3 gap-3">
+                        <Input label="Min Check-In" type="time" required value={form.min_check_in} onChange={(e) => setForm((f) => ({ ...f, min_check_in: e.target.value }))} />
+                        <Input label="Tepat Waktu" type="time" required value={form.on_time_end} onChange={(e) => setForm((f) => ({ ...f, on_time_end: e.target.value }))} />
+                        <Input label="Max Check-In" type="time" required value={form.max_check_in} onChange={(e) => setForm((f) => ({ ...f, max_check_in: e.target.value }))} />
+                    </div>
+                    <div className="grid grid-cols-3 gap-3">
+                        <Input label="Min Check-Out" type="time" required value={form.min_check_out} onChange={(e) => setForm((f) => ({ ...f, min_check_out: e.target.value }))} />
+                        <Input label="Max Check-Out" type="time" required value={form.max_check_out} onChange={(e) => setForm((f) => ({ ...f, max_check_out: e.target.value }))} />
+                        <Input label="Debounce (dtk)" type="number" min="1" required value={form.debounce_seconds} onChange={(e) => setForm((f) => ({ ...f, debounce_seconds: e.target.value }))} />
+                    </div>
+                    <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">
+                        <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>Batal</Button>
+                        <Button type="submit">Simpan Aturan</Button>
+                    </div>
+                </form>
+            </Modal>
         </AppLayout>
     );
 }

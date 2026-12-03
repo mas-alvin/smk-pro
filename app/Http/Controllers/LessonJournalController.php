@@ -43,7 +43,10 @@ class LessonJournalController extends Controller
             'id' => $s->id,
             'subject_code' => $s->subject?->subject_code,
             'subject_name' => $s->subject?->subject_name,
+            'major_code' => $s->schoolClass?->major?->code ?? 'Umum',
+            'category' => ($s->subject?->subject_type ?? 'MAPEL').' • '.($s->subject?->weekly_hours ?? $s->jp_count ?? 2).' JP',
             'class_name' => $s->schoolClass?->class_name,
+            'students_count' => (int) ($s->schoolClass?->students_count ?? 0),
             'teacher_name' => $s->teacher_name,
             'campus_unit' => $s->campus_unit,
             'day_name' => $s->day_name,
@@ -127,12 +130,28 @@ class LessonJournalController extends Controller
         return response()->json($detail);
     }
 
+    public function subjectMatrix(string $code): JsonResponse
+    {
+        return response()->json($this->service->getSubjectMatrix($code));
+    }
+
     public function saveMeetingAttendance(StoreJournalAttendanceRequest $request, LessonMeeting $meeting): JsonResponse
     {
         $result = $this->service->saveMeetingAttendance($meeting, $request->validated());
 
         return response()->json([
             'message' => 'Presensi jurnal pertemuan berhasil disimpan.',
+            'status' => $result['status'],
+        ]);
+    }
+
+    public function saveOrCreateByCode(StoreJournalAttendanceRequest $request, string $code, int $meeting): JsonResponse
+    {
+        $result = $this->service->saveOrCreateMeetingAttendance($code, $meeting, $request->validated());
+
+        return response()->json([
+            'message' => 'Presensi jurnal pertemuan berhasil disimpan.',
+            'meeting_id' => $result['meeting_id'],
             'status' => $result['status'],
         ]);
     }

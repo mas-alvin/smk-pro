@@ -1,47 +1,30 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
+import { CheckCircle2, Cpu, ScanLine, ShieldAlert } from 'lucide-react';
 import { toast } from 'react-toastify';
 import AppLayout from '../../layouts/AppLayout';
 import PageHeader from '../../components/common/PageHeader';
+import StatCard from '../../components/common/StatCard';
 import DataTable from '../../components/tables/DataTable';
+import { Badge } from '../../components/ui';
 import { invalidateGateEventCache, setGateEventPageCache } from '../../store/slices/attendanceSlice';
+import { useActionLock } from '../../utils/security';
 
-export default function TerminalGate() {
+export default function PresensiTerminalGate() {
     const dispatch = useDispatch();
+    const { runLocked } = useActionLock();
     const cachedPages = useSelector((state) => state.attendance?.gateEventCache?.pages || {});
     const devices = useSelector((state) => state.attendance?.gateEventCache?.devices || []);
     const summary = useSelector((state) => state.attendance?.gateEventCache?.summary || {});
 
-    const [search, setSearch] = useState('');
-    const [debouncedSearch, setDebouncedSearch] = useState('');
     const [page, setPage] = useState(1);
     const [perPage] = useState(10);
     const [isLoading, setIsLoading] = useState(false);
 
-    const lockRef = useRef({});
     const abortRef = useRef(null);
     const seqRef = useRef(0);
 
-    const isLocked = (key) => Boolean(lockRef.current[key]);
-    const withLock = async (key, fn) => {
-        if (lockRef.current[key]) return;
-        lockRef.current[key] = true;
-        try {
-            return await fn();
-        } finally {
-            lockRef.current[key] = false;
-        }
-    };
-
-    useEffect(() => {
-        const t = setTimeout(() => {
-            setDebouncedSearch(search.trim());
-            setPage(1);
-        }, 300);
-        return () => clearTimeout(t);
-    }, [search]);
-
-    const cacheKey = useMemo(() => `TERM|${page}|${perPage}|${debouncedSearch}`, [page, perPage, debouncedSearch]);
+    const cacheKey = useMemo(() => `TERM|${page}|${perPage}|`, [page, perPage]);
     const activePageData = cachedPages[cacheKey];
     const items = activePageData?.items || [];
     const meta = activePageData?.meta || { current_page: 1, last_page: 1, per_page: perPage, total: 0 };
@@ -56,7 +39,6 @@ export default function TerminalGate() {
         setIsLoading(true);
         try {
             const params = new URLSearchParams({ page: String(page), per_page: String(perPage) });
-            if (debouncedSearch) params.set('search', debouncedSearch);
             const res = await fetch(`/presensi/gate/records?${params.toString()}`, {
                 headers: { Accept: 'application/json' },
                 signal: controller.signal,
@@ -78,7 +60,7 @@ export default function TerminalGate() {
         } finally {
             if (seq === seqRef.current) setIsLoading(false);
         }
-    }, [cacheKey, cachedPages, page, perPage, debouncedSearch, dispatch]);
+    }, [cacheKey, cachedPages, page, perPage, dispatch]);
 
     useEffect(() => {
         fetchGate(false);
@@ -87,8 +69,8 @@ export default function TerminalGate() {
         };
     }, [fetchGate]);
 
-    const handleToggleDevice = async (device) => {
-        await withLock(`toggle-dev-${device.id}`, async () => {
+    const handleToggleDevice = (device) => {
+        runLocked(async () => {
             const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
             const res = await fetch(`/presensi/gate/devices/${device.id}/toggle`, {
                 method: 'PATCH',
@@ -100,109 +82,73 @@ export default function TerminalGate() {
                 return;
             }
             dispatch(invalidateGateEventCache());
-            toast.success(json.message || 'Status terminal diperbarui.');
+            toast.info(json.message || 'Status terminal diperbarui.');
             fetchGate(true);
         });
     };
 
-    const columns = [
-        { key: 'event_time', label: 'Waktu', render: (row) => <span className="font-mono text-xs text-slate-600">{row.event_time}</span> },
-        { key: 'full_name', label: 'Nama', render: (row) => <span className="font-semibold text-slate-800">{row.full_name}</span> },
-        { key: 'device_name', label: 'Terminal', render: (row) => <span className="text-xs text-slate-600">{row.device_name}</span> },
-        { key: 'event_type', label: 'Tipe', render: (row) => <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">{row.event_type}</span> },
-        {
-            key: 'validation_status',
-            label: 'Validasi',
-            render: (row) => (
-                <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${row.validation_status === 'VALID' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>
-                    {row.validation_status}
-                </span>
-            ),
-        },
-    ];
+    const columns = useMemo(
+        () => [
+            { header: 'Waktu', accessorKey: 'event_time', cell: ({ getValue }) => <span className="font-mono text-xs text-slate-600">{getValue()}</span> },
+            { header: 'Nama', accessorKey: 'full_name', cell: ({ getValue }) => <span className="font-semibold text-slate-900">{getValue()}</span> },
+            { header: 'Terminal', accessorKey: 'device_name' },
+            { header: 'Tipe', accessorKey: 'event_type', cell: ({ getValue }) => <Badge tone="blue">{getValue()}</Badge> },
+            {
+                header: 'Validasi',
+                accessorKey: 'validation_status',
+                cell: ({ getValue }) => <Badge tone={getValue() === 'VALID' ? 'emerald' : 'rose'} dot>{getValue()}</Badge>,
+            },
+        ],
+        [],
+    );
 
     return (
-        <AppLayout>
-            <div className="space-y-6">
-                <PageHeader
-                    title="Terminal Gerbang & Perangkat RFID"
-                    subtitle="Status operasional pembaca RFID gerbang dan log transaksi perangkat"
-                    breadcrumbs={[
-                        { label: 'Presensi', href: '/presensi' },
-                        { label: 'Terminal Gerbang' },
-                    ]}
-                />
+        <AppLayout title="Terminal Gerbang" breadcrumb={[{ label: 'Gerbang RFID & Aturan', href: '/presensi/rfid' }, { label: 'Terminal Gerbang' }]}>
+            <PageHeader variant="list" icon={Cpu} title="Terminal Gerbang & Perangkat RFID" description="Status operasional pembaca RFID gerbang dan log transaksi perangkat." />
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                        <div className="text-xs font-medium text-slate-500">Terminal Aktif</div>
-                        <div className="mt-1 text-2xl font-bold text-teal-600">{summary.active_devices ?? 0}</div>
-                    </div>
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                        <div className="text-xs font-medium text-slate-500">Total Tap Tercatat</div>
-                        <div className="mt-1 text-2xl font-bold text-slate-800">{summary.total_events ?? 0}</div>
-                    </div>
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                        <div className="text-xs font-medium text-slate-500">Tap Valid</div>
-                        <div className="mt-1 text-2xl font-bold text-emerald-600">{summary.valid_events ?? 0}</div>
-                    </div>
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                        <div className="text-xs font-medium text-slate-500">Tap Ditolak</div>
-                        <div className="mt-1 text-2xl font-bold text-rose-600">{summary.rejected_events ?? 0}</div>
-                    </div>
-                </div>
-
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    {devices.map((dev) => (
-                        <div key={dev.id} className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                            <div>
-                                <div className="font-mono text-xs font-bold text-slate-500">{dev.device_code}</div>
-                                <div className="font-semibold text-slate-800">{dev.location_name}</div>
-                                <div className="text-xs text-slate-500">{dev.campus_scope}</div>
-                            </div>
-                            <button
-                                type="button"
-                                disabled={isLocked(`toggle-dev-${dev.id}`)}
-                                onClick={() => handleToggleDevice(dev)}
-                                className={`rounded-full px-3 py-1 text-xs font-semibold ${dev.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}
-                            >
-                                {dev.is_active ? 'Online' : 'Nonaktif'}
-                            </button>
-                        </div>
-                    ))}
-                </div>
-
-                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                    <div className="mb-4 flex items-center justify-between">
-                        <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cari nama..." className="w-64 rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-                    </div>
-                    {isLoading && !activePageData ? (
-                        <div className="space-y-3 py-4">
-                            {Array.from({ length: 4 }).map((_, idx) => (
-                                <div key={idx} className="h-12 animate-pulse rounded-xl bg-slate-100" />
-                            ))}
-                        </div>
-                    ) : (
-                        <DataTable columns={columns} data={items} preferenceKey="presensi_terminal_columns" persistColumns emptyMessage="Belum ada log aktivitas terminal." />
-                    )}
-                    <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
-                        <span>
-                            Menampilkan {items.length} dari {meta.total} log
-                        </span>
-                        <div className="flex items-center gap-2">
-                            <button type="button" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="rounded-lg border border-slate-200 px-3 py-1.5 font-medium text-slate-600 disabled:opacity-50">
-                                Sebelumnya
-                            </button>
-                            <span className="font-semibold text-slate-700">
-                                {meta.current_page} / {meta.last_page}
-                            </span>
-                            <button type="button" disabled={page >= meta.last_page} onClick={() => setPage((p) => Math.min(meta.last_page, p + 1))} className="rounded-lg border border-slate-200 px-3 py-1.5 font-medium text-slate-600 disabled:opacity-50">
-                                Berikutnya
-                            </button>
-                        </div>
-                    </div>
-                </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <StatCard title="TERMINAL AKTIF" value={summary.active_devices ?? 0} unit="Unit" subtitle="Online & siap scan" color="blue" icon={Cpu} />
+                <StatCard title="TOTAL TAP TERCATAT" value={summary.total_events ?? 0} unit="Tap" subtitle="Seluruh perangkat" color="purple" icon={ScanLine} />
+                <StatCard title="TAP VALID" value={summary.valid_events ?? 0} unit="Tap" subtitle="Berhasil terverifikasi" color="emerald" icon={CheckCircle2} />
+                <StatCard title="TAP DITOLAK" value={summary.rejected_events ?? 0} unit="Tap" subtitle="Kartu nonaktif / diblokir" color="orange" icon={ShieldAlert} />
             </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {devices.map((dev) => (
+                    <div key={dev.id} className="bg-white rounded-sm border border-slate-200/90 p-4 shadow-2xs flex items-center justify-between">
+                        <div>
+                            <div className="font-mono text-[10px] font-bold text-slate-400">{dev.device_code}</div>
+                            <div className="font-semibold text-slate-900 text-sm">{dev.location_name}</div>
+                            <div className="text-xs text-slate-500">{dev.campus_scope}</div>
+                        </div>
+                        <button type="button" onClick={() => handleToggleDevice(dev)} className="cursor-pointer">
+                            <Badge tone={dev.is_active ? 'emerald' : 'slate'} dot>
+                                {dev.is_active ? 'Online' : 'Nonaktif'}
+                            </Badge>
+                        </button>
+                    </div>
+                ))}
+            </div>
+
+            <DataTable
+                title="Log Aktivitas Terminal Gerbang"
+                subtitle="Transaksi tap kartu yang masuk melalui terminal gerbang."
+                searchPlaceholder="Cari nama atau terminal..."
+                data={items}
+                columns={columns}
+                loading={isLoading && !activePageData}
+                serverSide
+                serverMeta={{
+                    currentPage: meta.current_page,
+                    lastPage: meta.last_page,
+                    perPage: meta.per_page,
+                    total: meta.total,
+                    onPageChange: (next) => setPage(next),
+                }}
+                preferenceKey="presensi_terminal_columns"
+                persistColumns
+                exportFilename="log-terminal-gate.csv"
+            />
         </AppLayout>
     );
 }
