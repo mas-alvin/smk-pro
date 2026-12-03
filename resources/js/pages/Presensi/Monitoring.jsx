@@ -26,8 +26,9 @@ export default function PresensiMonitoring() {
     const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
     const [campusFilter, setCampusFilter] = useState('all');
     const [statusFilter, setStatusFilter] = useState('all');
+    const [searchQuery, setSearchQuery] = useState('');
     const [page, setPage] = useState(1);
-    const [perPage] = useState(10);
+    const [perPage, setPerPage] = useState(10);
     const [isLoading, setIsLoading] = useState(false);
 
     const [showInputModal, setShowInputModal] = useState(false);
@@ -47,8 +48,8 @@ export default function PresensiMonitoring() {
     const seqRef = useRef(0);
 
     const cacheKey = useMemo(
-        () => `MON|${date}|${campusFilter}|${statusFilter}|${page}|${perPage}|`,
-        [date, campusFilter, statusFilter, page, perPage],
+        () => `MON|${date}|${campusFilter}|${statusFilter}|${page}|${perPage}|${searchQuery}`,
+        [date, campusFilter, statusFilter, page, perPage, searchQuery],
     );
     const activePageData = cachedPages[cacheKey];
     const items = activePageData?.items || [];
@@ -71,6 +72,7 @@ export default function PresensiMonitoring() {
                 page: String(page),
                 per_page: String(perPage),
             });
+            if (searchQuery.trim()) params.set('search', searchQuery.trim());
             const res = await fetch(`/presensi/harian/records?${params.toString()}`, {
                 headers: { Accept: 'application/json' },
                 signal: controller.signal,
@@ -93,7 +95,7 @@ export default function PresensiMonitoring() {
         } finally {
             if (seq === seqRef.current) setIsLoading(false);
         }
-    }, [cacheKey, cachedPages, date, campusFilter, statusFilter, page, perPage, dispatch]);
+    }, [cacheKey, cachedPages, date, campusFilter, statusFilter, page, perPage, searchQuery, dispatch]);
 
     useEffect(() => {
         fetchDaily(false);
@@ -256,7 +258,16 @@ export default function PresensiMonitoring() {
                     lastPage: meta.last_page,
                     perPage: meta.per_page,
                     total: meta.total,
+                    searchValue: searchQuery,
+                    onSearchChange: (val) => {
+                        setSearchQuery(val);
+                        setPage(1);
+                    },
                     onPageChange: (next) => setPage(next),
+                    onPerPageChange: (nextSize) => {
+                        setPerPage(nextSize);
+                        setPage(1);
+                    },
                 }}
                 preferenceKey="presensi_monitoring_columns"
                 persistColumns
@@ -327,6 +338,7 @@ export default function PresensiMonitoring() {
                 onResetFilters={() => {
                     setCampusFilter('all');
                     setStatusFilter('all');
+                    setSearchQuery('');
                     setPage(1);
                 }}
             />

@@ -23,8 +23,9 @@ export default function KesiswaanAsrama() {
     const summaryCache = useSelector((state) => state.kesiswaan?.dormitoryCache?.summary || {});
 
     const [campusFilter, setCampusFilter] = useState('all');
+    const [searchQuery, setSearchQuery] = useState('');
     const [page, setPage] = useState(1);
-    const [perPage] = useState(10);
+    const [perPage, setPerPage] = useState(10);
     const [isLoading, setIsLoading] = useState(false);
 
     const [showModal, setShowModal] = useState(false);
@@ -47,7 +48,7 @@ export default function KesiswaanAsrama() {
     const abortRef = useRef(null);
     const seqRef = useRef(0);
 
-    const cacheKey = useMemo(() => `${campusFilter}|${page}|${perPage}|`, [campusFilter, page, perPage]);
+    const cacheKey = useMemo(() => `${campusFilter}|${page}|${perPage}|${searchQuery}`, [campusFilter, page, perPage, searchQuery]);
     const activePageData = cachedPages[cacheKey];
     const items = activePageData?.items || [];
     const meta = activePageData?.meta || { current_page: 1, last_page: 1, per_page: perPage, total: 0 };
@@ -66,6 +67,7 @@ export default function KesiswaanAsrama() {
                 page: String(page),
                 per_page: String(perPage),
             });
+            if (searchQuery.trim()) params.set('search', searchQuery.trim());
             const res = await fetch(`/kesiswaan/asrama/records?${params.toString()}`, {
                 headers: { Accept: 'application/json' },
                 signal: controller.signal,
@@ -86,7 +88,7 @@ export default function KesiswaanAsrama() {
         } finally {
             if (seq === seqRef.current) setIsLoading(false);
         }
-    }, [cacheKey, cachedPages, campusFilter, page, perPage, dispatch]);
+    }, [cacheKey, cachedPages, campusFilter, page, perPage, searchQuery, dispatch]);
 
     useEffect(() => {
         fetchDorms(false);
@@ -229,7 +231,16 @@ export default function KesiswaanAsrama() {
                     lastPage: meta.last_page,
                     perPage: meta.per_page,
                     total: meta.total,
+                    searchValue: searchQuery,
+                    onSearchChange: (val) => {
+                        setSearchQuery(val);
+                        setPage(1);
+                    },
                     onPageChange: (next) => setPage(next),
+                    onPerPageChange: (nextSize) => {
+                        setPerPage(nextSize);
+                        setPage(1);
+                    },
                 }}
                 preferenceKey="kesiswaan_asrama_columns"
                 persistColumns
@@ -257,6 +268,7 @@ export default function KesiswaanAsrama() {
                 )}
                 onResetFilters={() => {
                     setCampusFilter('all');
+                    setSearchQuery('');
                     setPage(1);
                 }}
             />

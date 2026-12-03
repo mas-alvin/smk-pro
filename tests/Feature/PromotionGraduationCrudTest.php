@@ -76,14 +76,14 @@ class PromotionGraduationCrudTest extends TestCase
         $response = $this->getJson(route('akademik.kenaikan.candidates', [
             'tab' => 'promotion',
             'page' => 1,
-            'per_page' => 5,
+            'per_page' => 10,
         ]));
 
         $response->assertOk()
             ->assertJsonPath('meta.current_page', 1)
-            ->assertJsonPath('meta.per_page', 5)
+            ->assertJsonPath('meta.per_page', 10)
             ->assertJsonPath('meta.total', 8)
-            ->assertJsonCount(5, 'data')
+            ->assertJsonCount(8, 'data')
             ->assertJsonPath('meta.selected_columns', Person::PROMOTION_LIST_COLUMNS);
 
         $firstRow = $response->json('data.0');

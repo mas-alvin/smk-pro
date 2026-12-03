@@ -74,7 +74,7 @@ export default function AkademikTahunAjaran() {
     const { isLocked, runLocked } = useActionLock();
 
     const [page, setPage] = useState(1);
-    const [perPage, setPerPage] = useState(5);
+    const [perPage, setPerPage] = useState(10);
     const [statusFilter, setStatusFilter] = useState('ALL');
     const [searchInput, setSearchInput] = useState('');
     const [debouncedSearch, setDebouncedSearch] = useState('');

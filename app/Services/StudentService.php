@@ -31,7 +31,7 @@ class StudentService
      */
     public function getPaginatedRecords(int $perPage, string $campus, string $status, string $search): array
     {
-        $clampedPerPage = max(5, min(50, $perPage));
+        $clampedPerPage = max(10, min(200, $perPage));
         $trimmedCampus = trim($campus);
         $trimmedStatus = trim($status);
         $trimmedSearch = trim($search);
@@ -52,7 +52,9 @@ class StudentService
             $query->where('unit_placement', $trimmedCampus);
         }
 
-        if (in_array($trimmedStatus, ['ACTIVE', 'INACTIVE', 'MUTATED', 'GRADUATED'], true)) {
+        if ($trimmedStatus === 'GRADUATED') {
+            $query->whereIn('status', ['GRADUATED', 'ALUMNI']);
+        } elseif (in_array($trimmedStatus, ['ACTIVE', 'INACTIVE', 'MUTATED', 'ALUMNI'], true)) {
             $query->where('status', $trimmedStatus);
         }
 

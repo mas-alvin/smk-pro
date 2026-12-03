@@ -44,7 +44,7 @@ class StudentPointController extends Controller
     public function records(Request $request): JsonResponse
     {
         $kind = $request->string('kind', 'PRESTASI')->toString();
-        $perPage = $request->integer('per_page', 5);
+        $perPage = $request->integer('per_page', 10);
         $campus = $request->string('campus', 'all')->toString();
         $status = $request->string('status', 'all')->toString();
         $search = $request->string('search', '')->toString();

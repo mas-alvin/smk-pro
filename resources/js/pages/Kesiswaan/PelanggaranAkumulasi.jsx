@@ -15,14 +15,15 @@ export default function KesiswaanPelanggaranAkumulasi() {
     const cachedPages = useSelector((state) => state.kesiswaan?.pointLeaderboardCache?.pages || {});
     const summaryCache = useSelector((state) => state.kesiswaan?.pointLeaderboardCache?.summaryByKind?.PELANGGARAN || {});
 
+    const [searchQuery, setSearchQuery] = useState('');
     const [page, setPage] = useState(1);
-    const [perPage] = useState(10);
+    const [perPage, setPerPage] = useState(10);
     const [isLoading, setIsLoading] = useState(false);
 
     const abortRef = useRef(null);
     const seqRef = useRef(0);
 
-    const cacheKey = useMemo(() => `PELANGGARAN|${page}|${perPage}|`, [page, perPage]);
+    const cacheKey = useMemo(() => `PELANGGARAN|${page}|${perPage}|${searchQuery}`, [page, perPage, searchQuery]);
     const activePageData = cachedPages[cacheKey];
     const items = activePageData?.items || [];
     const meta = activePageData?.meta || { current_page: 1, last_page: 1, per_page: perPage, total: 0 };
@@ -41,6 +42,7 @@ export default function KesiswaanPelanggaranAkumulasi() {
                 page: String(page),
                 per_page: String(perPage),
             });
+            if (searchQuery.trim()) params.set('search', searchQuery.trim());
             const res = await fetch(`/kesiswaan/poin/leaderboard?${params.toString()}`, {
                 headers: { Accept: 'application/json' },
                 signal: controller.signal,
@@ -62,7 +64,7 @@ export default function KesiswaanPelanggaranAkumulasi() {
         } finally {
             if (seq === seqRef.current) setIsLoading(false);
         }
-    }, [cacheKey, cachedPages, page, perPage, dispatch]);
+    }, [cacheKey, cachedPages, page, perPage, searchQuery, dispatch]);
 
     useEffect(() => {
         fetchLeaderboard();
@@ -136,7 +138,20 @@ export default function KesiswaanPelanggaranAkumulasi() {
                     lastPage: meta.last_page,
                     perPage: meta.per_page,
                     total: meta.total,
+                    searchValue: searchQuery,
+                    onSearchChange: (val) => {
+                        setSearchQuery(val);
+                        setPage(1);
+                    },
                     onPageChange: (next) => setPage(next),
+                    onPerPageChange: (nextSize) => {
+                        setPerPage(nextSize);
+                        setPage(1);
+                    },
+                }}
+                onResetFilters={() => {
+                    setSearchQuery('');
+                    setPage(1);
                 }}
                 preferenceKey="kesiswaan_pelanggaran_akumulasi_columns"
                 persistColumns

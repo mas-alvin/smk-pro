@@ -22,7 +22,7 @@ class StudentMutationController extends Controller
 
     public function records(Request $request): JsonResponse
     {
-        $perPage = $request->integer('per_page', 5);
+        $perPage = $request->integer('per_page', 10);
         $type = $request->string('type', 'all')->toString();
         $search = $request->string('search', '')->toString();
 

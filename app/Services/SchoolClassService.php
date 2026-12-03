@@ -27,7 +27,7 @@ class SchoolClassService
      */
     public function getPaginatedRecords(int $perPage, string $campusUnit, string $gradeLevel, string $search): array
     {
-        $clampedPerPage = max(5, min(50, $perPage));
+        $clampedPerPage = max(10, min(200, $perPage));
         $trimmedCampus = trim($campusUnit);
         $trimmedGrade = strtoupper(trim($gradeLevel));
         $trimmedSearch = trim($search);

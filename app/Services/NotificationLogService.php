@@ -12,7 +12,7 @@ class NotificationLogService
      */
     public function getPaginated(array $filters): array
     {
-        $perPage = min(50, max(5, (int) ($filters['per_page'] ?? 10)));
+        $perPage = min(200, max(10, (int) ($filters['per_page'] ?? 10)));
         $search = trim((string) ($filters['search'] ?? ''));
         $status = (string) ($filters['status'] ?? 'all');
         $messageType = (string) ($filters['message_type'] ?? 'all');

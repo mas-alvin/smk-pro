@@ -20,7 +20,7 @@ class PermissionTypeService
      */
     public function getPaginatedRecords(int $perPage, string $statusFilter, string $search): array
     {
-        $clampedPerPage = max(5, min(50, $perPage));
+        $clampedPerPage = max(10, min(200, $perPage));
         $trimmedStatus = trim($statusFilter);
         $trimmedSearch = trim($search);
 

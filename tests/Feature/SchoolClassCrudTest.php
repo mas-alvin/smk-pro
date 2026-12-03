@@ -64,15 +64,15 @@ class SchoolClassCrudTest extends TestCase
 
         $response = $this->getJson(route('akademik.rombel.records', [
             'page' => 1,
-            'per_page' => 5,
+            'per_page' => 10,
         ]));
 
         $response->assertOk()
             ->assertJsonPath('meta.current_page', 1)
-            ->assertJsonPath('meta.per_page', 5)
+            ->assertJsonPath('meta.per_page', 10)
             ->assertJsonPath('meta.total', 9)
-            ->assertJsonPath('meta.last_page', 2)
-            ->assertJsonCount(5, 'data')
+            ->assertJsonPath('meta.last_page', 1)
+            ->assertJsonCount(9, 'data')
             ->assertJsonPath('meta.selected_columns', SchoolClass::LIST_COLUMNS);
 
         $firstRow = $response->json('data.0');

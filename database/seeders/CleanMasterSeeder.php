@@ -309,7 +309,7 @@ class CleanMasterSeeder extends Seeder
                             'gender' => $campus === 'Putra' ? 'L' : 'P',
                             'identity_number' => $nisn,
                             'guardian_phone' => '0812'.str_pad((string) ($cIdx * 100 + $s), 8, '0', STR_PAD_LEFT),
-                            'status' => $isCurr ? 'ACTIVE' : 'ALUMNI',
+                            'status' => $isCurr ? 'ACTIVE' : 'GRADUATED',
                         ]);
 
                         StudentProfile::query()->create([

@@ -18,8 +18,9 @@ export default function PresensiJadwal() {
     const summary = useSelector((state) => state.attendance?.ruleCache?.summary || {});
 
     const [personTypeFilter, setPersonTypeFilter] = useState('all');
+    const [searchQuery, setSearchQuery] = useState('');
     const [page, setPage] = useState(1);
-    const [perPage] = useState(10);
+    const [perPage, setPerPage] = useState(10);
     const [isLoading, setIsLoading] = useState(false);
 
     const [modalOpen, setModalOpen] = useState(false);
@@ -42,7 +43,7 @@ export default function PresensiJadwal() {
     const abortRef = useRef(null);
     const seqRef = useRef(0);
 
-    const cacheKey = useMemo(() => `${personTypeFilter}|${page}|${perPage}|`, [personTypeFilter, page, perPage]);
+    const cacheKey = useMemo(() => `${personTypeFilter}|${page}|${perPage}|${searchQuery}`, [personTypeFilter, page, perPage, searchQuery]);
     const activePageData = cachedPages[cacheKey];
     const items = activePageData?.items || [];
     const meta = activePageData?.meta || { current_page: 1, last_page: 1, per_page: perPage, total: 0 };
@@ -61,6 +62,7 @@ export default function PresensiJadwal() {
                 page: String(page),
                 per_page: String(perPage),
             });
+            if (searchQuery.trim()) params.set('search', searchQuery.trim());
             const res = await fetch(`/presensi/jadwal/records?${params.toString()}`, {
                 headers: { Accept: 'application/json' },
                 signal: controller.signal,
@@ -81,7 +83,7 @@ export default function PresensiJadwal() {
         } finally {
             if (seq === seqRef.current) setIsLoading(false);
         }
-    }, [cacheKey, cachedPages, personTypeFilter, page, perPage, dispatch]);
+    }, [cacheKey, cachedPages, personTypeFilter, page, perPage, searchQuery, dispatch]);
 
     useEffect(() => {
         fetchRules(false);
@@ -300,7 +302,16 @@ export default function PresensiJadwal() {
                     lastPage: meta.last_page,
                     perPage: meta.per_page,
                     total: meta.total,
+                    searchValue: searchQuery,
+                    onSearchChange: (val) => {
+                        setSearchQuery(val);
+                        setPage(1);
+                    },
                     onPageChange: (next) => setPage(next),
+                    onPerPageChange: (nextSize) => {
+                        setPerPage(nextSize);
+                        setPage(1);
+                    },
                 }}
                 preferenceKey="presensi_jadwal_columns"
                 persistColumns
@@ -329,6 +340,7 @@ export default function PresensiJadwal() {
                 )}
                 onResetFilters={() => {
                     setPersonTypeFilter('all');
+                    setSearchQuery('');
                     setPage(1);
                 }}
             />

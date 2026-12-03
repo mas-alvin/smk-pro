@@ -22,7 +22,7 @@ class PermissionTypeController extends Controller
 
     public function records(Request $request): JsonResponse
     {
-        $perPage = $request->integer('per_page', 5);
+        $perPage = $request->integer('per_page', 10);
         $status = $request->string('status', 'all')->toString();
         $search = $request->string('search', '')->toString();
 

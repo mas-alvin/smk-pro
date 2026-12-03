@@ -62,7 +62,7 @@ class AcademicCalendarEventService
      */
     public function getPaginatedRecords(int $perPage, string $eventType, string $scopeType, string $search): array
     {
-        $clampedPerPage = max(5, min(50, $perPage));
+        $clampedPerPage = max(10, min(200, $perPage));
         $paginator = $this->buildFilteredQuery($eventType, $scopeType, $search)->paginate($clampedPerPage);
 
         return [

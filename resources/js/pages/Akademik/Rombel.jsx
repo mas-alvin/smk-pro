@@ -72,7 +72,7 @@ export default function AkademikRombel() {
     const { isLocked, runLocked } = useActionLock();
 
     const [page, setPage] = useState(1);
-    const [perPage, setPerPage] = useState(5);
+    const [perPage, setPerPage] = useState(10);
     const [campusFilter, setCampusFilter] = useState('ALL');
     const [gradeFilter, setGradeFilter] = useState('ALL');
     const [searchInput, setSearchInput] = useState('');

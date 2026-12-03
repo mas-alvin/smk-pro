@@ -101,10 +101,10 @@ class StudentModuleCrudTest extends TestCase
             ]);
         }
 
-        $res = $this->getJson(route('civitas.siswa.records', ['page' => 1, 'per_page' => 5]));
+        $res = $this->getJson(route('civitas.siswa.records', ['page' => 1, 'per_page' => 10]));
         $res->assertOk()
             ->assertJsonPath('meta.total', 7)
-            ->assertJsonCount(5, 'data')
+            ->assertJsonCount(7, 'data')
             ->assertJsonPath('meta.selected_columns', Person::STUDENT_LIST_COLUMNS);
 
         $firstRow = $res->json('data.0');
@@ -171,7 +171,7 @@ class StudentModuleCrudTest extends TestCase
 
         $cardId = $createRes->json('data.id');
 
-        $listRes = $this->getJson(route('civitas.siswa.rfid.records', ['page' => 1, 'per_page' => 5]))
+        $listRes = $this->getJson(route('civitas.siswa.rfid.records', ['page' => 1, 'per_page' => 10]))
             ->assertOk()
             ->assertJsonCount(1, 'data');
         $this->assertArrayNotHasKey('block_reason', $listRes->json('data.0'));
@@ -225,7 +225,7 @@ class StudentModuleCrudTest extends TestCase
 
         $mutationId = $res->json('data.id');
 
-        $listRes = $this->getJson(route('civitas.siswa.mutasi.records', ['page' => 1, 'per_page' => 5]))
+        $listRes = $this->getJson(route('civitas.siswa.mutasi.records', ['page' => 1, 'per_page' => 10]))
             ->assertOk()
             ->assertJsonCount(1, 'data');
         $this->assertArrayNotHasKey('reason', $listRes->json('data.0'));
@@ -234,5 +234,42 @@ class StudentModuleCrudTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.reason', 'Kepindahan domisili orang tua.')
             ->assertJsonCount(1, 'data.statuses');
+    }
+
+    public function test_siswa_pagination_bounds_10_to_200_and_status_filter_work(): void
+    {
+        $this->resetStudentTables();
+
+        Person::factory()->count(8)->create(['person_type' => 'STUDENT', 'status' => 'ACTIVE', 'unit_placement' => 'Putra']);
+        Person::factory()->count(5)->create(['person_type' => 'STUDENT', 'status' => 'GRADUATED', 'unit_placement' => 'Putri']);
+
+        // Below minimum (5) clamps up to 10
+        $this->getJson(route('civitas.siswa.records', ['per_page' => 5]))
+            ->assertOk()
+            ->assertJsonPath('meta.per_page', 10)
+            ->assertJsonPath('meta.total', 13)
+            ->assertJsonCount(10, 'data');
+
+        // Exact 200 accepted
+        $this->getJson(route('civitas.siswa.records', ['per_page' => 200]))
+            ->assertOk()
+            ->assertJsonPath('meta.per_page', 200)
+            ->assertJsonCount(13, 'data');
+
+        // Above maximum (500) clamps down to 200
+        $this->getJson(route('civitas.siswa.records', ['per_page' => 500]))
+            ->assertOk()
+            ->assertJsonPath('meta.per_page', 200);
+
+        // Status filters
+        $this->getJson(route('civitas.siswa.records', ['status' => 'ACTIVE', 'per_page' => 10]))
+            ->assertOk()
+            ->assertJsonPath('meta.total', 8)
+            ->assertJsonCount(8, 'data');
+
+        $this->getJson(route('civitas.siswa.records', ['status' => 'GRADUATED', 'per_page' => 10]))
+            ->assertOk()
+            ->assertJsonPath('meta.total', 5)
+            ->assertJsonCount(5, 'data');
     }
 }

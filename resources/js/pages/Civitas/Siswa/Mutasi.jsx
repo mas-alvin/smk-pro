@@ -65,7 +65,7 @@ export default function CivitasSiswaMutasi() {
 
     const [typeFilter, setTypeFilter] = useState('all');
     const [page, setPage] = useState(1);
-    const [perPage, setPerPage] = useState(5);
+    const [perPage, setPerPage] = useState(10);
     const [searchInput, setSearchInput] = useState('');
     const [debouncedSearch, setDebouncedSearch] = useState('');
     const [isTableLoading, setIsTableLoading] = useState(true);
@@ -113,7 +113,7 @@ export default function CivitasSiswaMutasi() {
         const params = new URLSearchParams({
             type: typeFilter,
             page: String(page),
-            per_page: String(clampNumber(perPage, 5, 50, 5)),
+            per_page: String(clampNumber(perPage, 10, 200, 10)),
         });
         if (debouncedSearch) params.set('search', debouncedSearch);
 
@@ -381,7 +381,7 @@ export default function CivitasSiswaMutasi() {
                 pageSize={perPage}
                 onPageChange={(nextPage) => setPage(nextPage)}
                 onPageSizeChange={(nextSize) => {
-                    setPerPage(clampNumber(nextSize, 5, 50, 5));
+                    setPerPage(clampNumber(nextSize, 10, 200, 10));
                     setPage(1);
                 }}
                 searchValue={searchInput}

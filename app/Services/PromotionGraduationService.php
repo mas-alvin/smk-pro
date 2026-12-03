@@ -55,7 +55,7 @@ class PromotionGraduationService
         ?int $grade12ClassId,
         string $search,
     ): array {
-        $clampedPerPage = max(5, min(50, $perPage));
+        $clampedPerPage = max(10, min(200, $perPage));
         $normalizedTab = $tab === 'graduation' ? 'graduation' : 'promotion';
         $trimmedSearch = trim($search);
 
@@ -163,7 +163,7 @@ class PromotionGraduationService
      */
     public function getPaginatedHistory(string $historyType, int $perPage, string $search): array
     {
-        $clampedPerPage = max(5, min(50, $perPage));
+        $clampedPerPage = max(10, min(200, $perPage));
         $normalizedType = $historyType === 'graduation' ? 'graduation' : 'promotion';
         $trimmedSearch = trim($search);
 

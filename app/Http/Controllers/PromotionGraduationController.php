@@ -25,7 +25,7 @@ class PromotionGraduationController extends Controller
     public function candidates(Request $request): JsonResponse
     {
         $tab = $request->string('tab', 'promotion')->toString();
-        $perPage = $request->integer('per_page', 5);
+        $perPage = $request->integer('per_page', 10);
         $fromClassId = $request->integer('from_class_id') ?: null;
         $majorId = $request->integer('major_id') ?: null;
         $grade12ClassId = $request->integer('grade12_class_id') ?: null;
@@ -63,7 +63,7 @@ class PromotionGraduationController extends Controller
     public function history(Request $request): JsonResponse
     {
         $historyType = $request->string('type', 'promotion')->toString();
-        $perPage = $request->integer('per_page', 5);
+        $perPage = $request->integer('per_page', 10);
         $search = $request->string('search', '')->toString();
 
         $result = $this->service->getPaginatedHistory($historyType, $perPage, $search);

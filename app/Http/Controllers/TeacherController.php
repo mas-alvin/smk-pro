@@ -30,7 +30,7 @@ class TeacherController extends Controller
 
     public function records(Request $request): JsonResponse
     {
-        $perPage = $request->integer('per_page', 5);
+        $perPage = $request->integer('per_page', 10);
         $unit = $request->string('unit', 'all')->toString();
         $search = $request->string('search', '')->toString();
 

@@ -60,7 +60,7 @@ class AcademicYearController extends Controller
      */
     public function records(Request $request): JsonResponse
     {
-        $perPage = max(5, min(50, (int) $request->integer('per_page', 5)));
+        $perPage = max(10, min(200, (int) $request->integer('per_page', 10)));
         $status = strtoupper(trim((string) $request->query('status', 'ALL')));
         $search = trim((string) $request->query('search', ''));
 
@@ -74,7 +74,7 @@ class AcademicYearController extends Controller
         }
 
         if ($search !== '') {
-            $query->where('name', 'like', '%' . $search . '%');
+            $query->where('name', 'like', '%'.$search.'%');
         }
 
         $paginator = $query->paginate($perPage);

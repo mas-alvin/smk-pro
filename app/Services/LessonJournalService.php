@@ -18,9 +18,10 @@ class LessonJournalService
      */
     public function getSchedules(array $filters): array
     {
-        $perPage = min(50, max(5, (int) ($filters['per_page'] ?? 10)));
+        $perPage = min(200, max(10, (int) ($filters['per_page'] ?? 10)));
         $search = trim((string) ($filters['search'] ?? ''));
         $campus = (string) ($filters['campus'] ?? 'all');
+        $major = trim((string) ($filters['major'] ?? 'all'));
 
         $query = AcademicSchedule::query()
             ->select([
@@ -41,7 +42,11 @@ class LessonJournalService
             ])
             ->withCount('lessonMeetings')
             ->when($campus !== 'all', fn ($q) => $q->where('campus_unit', $campus))
-            ->when($search !== '', fn ($q) => $q->whereHas('subject', fn ($sq) => $sq->where('subject_name', 'like', "%{$search}%")->orWhere('subject_code', 'like', "%{$search}%"))->orWhere('teacher_name', 'like', "%{$search}%"))
+            ->when($major !== '' && $major !== 'all', fn ($q) => $q->whereHas('schoolClass.major', fn ($mq) => $mq->where('code', $major)))
+            ->when($search !== '', fn ($q) => $q->where(function ($sub) use ($search): void {
+                $sub->whereHas('subject', fn ($sq) => $sq->where('subject_name', 'like', "%{$search}%")->orWhere('subject_code', 'like', "%{$search}%"))
+                    ->orWhere('teacher_name', 'like', "%{$search}%");
+            }))
             ->orderBy('id');
 
         $paginator = $query->paginate($perPage);
@@ -61,7 +66,7 @@ class LessonJournalService
      */
     public function getSubjectMeetings(string $subjectCode, array $filters): array
     {
-        $perPage = min(50, max(5, (int) ($filters['per_page'] ?? 10)));
+        $perPage = min(200, max(10, (int) ($filters['per_page'] ?? 10)));
 
         $schedules = AcademicSchedule::query()
             ->select(['id', 'class_id', 'subject_id', 'teacher_name', 'campus_unit', 'day_name', 'time_range', 'room_name'])

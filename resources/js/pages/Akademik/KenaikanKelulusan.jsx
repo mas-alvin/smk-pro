@@ -69,14 +69,14 @@ export default function AkademikKenaikanKelulusan() {
     const [selectAllGrade12Mode, setSelectAllGrade12Mode] = useState(false);
 
     const [candidatePage, setCandidatePage] = useState(1);
-    const [candidatePerPage, setCandidatePerPage] = useState(5);
+    const [candidatePerPage, setCandidatePerPage] = useState(10);
     const [candidateSearchInput, setCandidateSearchInput] = useState('');
     const [debouncedCandidateSearch, setDebouncedCandidateSearch] = useState('');
     const [isCandidatesLoading, setIsCandidatesLoading] = useState(true);
 
     const [historyType, setHistoryType] = useState('promotion'); // promotion | graduation
     const [historyPage, setHistoryPage] = useState(1);
-    const [historyPerPage, setHistoryPerPage] = useState(5);
+    const [historyPerPage, setHistoryPerPage] = useState(10);
     const [historySearchInput, setHistorySearchInput] = useState('');
     const [debouncedHistorySearch, setDebouncedHistorySearch] = useState('');
     const [isHistoryLoading, setIsHistoryLoading] = useState(false);
@@ -159,7 +159,7 @@ export default function AkademikKenaikanKelulusan() {
         const params = new URLSearchParams({
             tab: activeTab === 'graduation' ? 'graduation' : 'promotion',
             page: String(candidatePage),
-            per_page: String(clampNumber(candidatePerPage, 5, 50, 5)),
+            per_page: String(clampNumber(candidatePerPage, 10, 200, 10)),
         });
 
         if (activeTab === 'promotion' && sourceClassId !== 'all') {
@@ -233,7 +233,7 @@ export default function AkademikKenaikanKelulusan() {
         const params = new URLSearchParams({
             type: historyType,
             page: String(historyPage),
-            per_page: String(clampNumber(historyPerPage, 5, 50, 5)),
+            per_page: String(clampNumber(historyPerPage, 10, 200, 10)),
         });
         if (debouncedHistorySearch) {
             params.set('search', debouncedHistorySearch);
@@ -751,7 +751,7 @@ export default function AkademikKenaikanKelulusan() {
                             pageSize={candidatePerPage}
                             onPageChange={(nextPage) => setCandidatePage(nextPage)}
                             onPageSizeChange={(nextSize) => {
-                                setCandidatePerPage(clampNumber(nextSize, 5, 50, 5));
+                                setCandidatePerPage(clampNumber(nextSize, 10, 200, 10));
                                 setCandidatePage(1);
                             }}
                             searchValue={candidateSearchInput}
@@ -864,7 +864,7 @@ export default function AkademikKenaikanKelulusan() {
                             pageSize={candidatePerPage}
                             onPageChange={(nextPage) => setCandidatePage(nextPage)}
                             onPageSizeChange={(nextSize) => {
-                                setCandidatePerPage(clampNumber(nextSize, 5, 50, 5));
+                                setCandidatePerPage(clampNumber(nextSize, 10, 200, 10));
                                 setCandidatePage(1);
                             }}
                             searchValue={candidateSearchInput}
@@ -924,7 +924,7 @@ export default function AkademikKenaikanKelulusan() {
                             pageSize={historyPerPage}
                             onPageChange={(nextPage) => setHistoryPage(nextPage)}
                             onPageSizeChange={(nextSize) => {
-                                setHistoryPerPage(clampNumber(nextSize, 5, 50, 5));
+                                setHistoryPerPage(clampNumber(nextSize, 10, 200, 10));
                                 setHistoryPage(1);
                             }}
                             searchValue={historySearchInput}

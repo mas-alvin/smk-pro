@@ -14,7 +14,7 @@ class CardTemplateService
      */
     public function getPaginated(array $filters): array
     {
-        $perPage = min(50, max(5, (int) ($filters['per_page'] ?? 10)));
+        $perPage = min(200, max(10, (int) ($filters['per_page'] ?? 10)));
         $search = trim((string) ($filters['search'] ?? ''));
         $orientation = (string) ($filters['orientation'] ?? 'all');
 

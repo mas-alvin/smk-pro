@@ -46,6 +46,12 @@ function loadSavedColumnVisibility(storageKey, allowedIds) {
     }
 }
 
+function clampPageSize(size) {
+    const parsed = Number(size);
+    if (!Number.isFinite(parsed)) return 10;
+    return Math.min(200, Math.max(10, Math.trunc(parsed)));
+}
+
 export default function DataTable({
     title = null,
     subtitle = null,
@@ -54,6 +60,12 @@ export default function DataTable({
     data = [],
     columns = [],
     initialPageSize = 10,
+    pageSize = null,
+    onPageChange = null,
+    onPageSizeChange = null,
+    searchValue = undefined,
+    onSearchChange = null,
+    searchDebounceMs = 300,
     selectable = true,
     exportable = true,
     exportFilename = 'export-data.csv',
@@ -61,7 +73,7 @@ export default function DataTable({
     actions = null,
     onResetFilters = null,
     loading = false,
-    skeletonRows = 5,
+    skeletonRows = 10,
     serverSide = false,
     serverMeta = null,
     toolbarBadge = null,
@@ -97,7 +109,21 @@ export default function DataTable({
         return `SMK_PRO_COLS_${sanitizeCode(rawKey, 64).replace(/[^A-Z0-9_]/g, '_')}`;
     }, [persistColumns, preferenceKey, exportFilename]);
 
+    const resolvedInitialPageSize = clampPageSize(pageSize ?? initialPageSize);
+    const resolvedCurrentPage = Math.max(1, Number(serverMeta?.currentPage ?? serverMeta?.current_page ?? 1));
+    const resolvedLastPage = Math.max(1, Number(serverMeta?.lastPage ?? serverMeta?.last_page ?? 1));
+    const resolvedPerPage = clampPageSize(
+        serverMeta?.perPage ?? serverMeta?.per_page ?? pageSize ?? initialPageSize,
+    );
+    const resolvedOnPageChange = serverMeta?.onPageChange ?? onPageChange;
+    const resolvedOnPerPageChange = serverMeta?.onPerPageChange ?? onPageSizeChange;
+    const resolvedSearchProp = serverMeta?.searchValue ?? searchValue;
+    const resolvedOnSearchChange = serverMeta?.onSearchChange ?? onSearchChange;
+
     const [globalFilter, setGlobalFilter] = useState('');
+    const [localSearch, setLocalSearch] = useState(() =>
+        typeof resolvedSearchProp === 'string' ? resolvedSearchProp : '',
+    );
     const [sorting, setSorting] = useState([]);
     const [columnVisibility, setColumnVisibility] = useState(() =>
         loadSavedColumnVisibility(colStorageKey, allowedColumnIds),
@@ -106,9 +132,26 @@ export default function DataTable({
     const [columnMenuOpen, setColumnMenuOpen] = useState(false);
     const [pagination, setPagination] = useState({
         pageIndex: 0,
-        pageSize: initialPageSize,
+        pageSize: resolvedInitialPageSize,
     });
     const colMenuRef = useRef(null);
+    const searchTimerRef = useRef(null);
+    const lastCommittedSearchRef = useRef(
+        typeof resolvedSearchProp === 'string' ? resolvedSearchProp : '',
+    );
+
+    useEffect(() => {
+        if (typeof resolvedSearchProp !== 'string') return;
+        if (resolvedSearchProp === lastCommittedSearchRef.current) return;
+        setLocalSearch(resolvedSearchProp);
+        lastCommittedSearchRef.current = resolvedSearchProp;
+    }, [resolvedSearchProp]);
+
+    useEffect(() => () => {
+        if (searchTimerRef.current) {
+            window.clearTimeout(searchTimerRef.current);
+        }
+    }, []);
 
     useEffect(() => {
         if (!colStorageKey || typeof window === 'undefined') return;
@@ -158,26 +201,28 @@ export default function DataTable({
         return [selectionColumn, ...normalizedColumns];
     }, [normalizedColumns, selectable]);
 
+    const hasServerSearchHandler = serverSide && typeof resolvedOnSearchChange === 'function';
+
     const table = useLegacyTable({
         data,
         columns: enhancedColumns,
         manualPagination: serverSide,
-        pageCount: serverSide ? Math.max(1, serverMeta?.lastPage || 1) : undefined,
+        pageCount: serverSide ? resolvedLastPage : undefined,
         state: {
-            globalFilter: serverSide ? '' : globalFilter,
+            globalFilter: hasServerSearchHandler ? '' : globalFilter,
             sorting,
             columnVisibility,
             rowSelection,
             pagination: serverSide
                 ? {
-                      pageIndex: Math.max(0, (serverMeta?.currentPage || 1) - 1),
-                      pageSize: serverMeta?.perPage || initialPageSize,
+                      pageIndex: Math.max(0, resolvedCurrentPage - 1),
+                      pageSize: resolvedPerPage,
                   }
                 : pagination,
         },
         enableRowSelection: selectable,
         onGlobalFilterChange: (updater) => {
-            if (serverSide) return;
+            if (hasServerSearchHandler) return;
             setGlobalFilter(updater);
             setPagination((prev) => ({ ...prev, pageIndex: 0 }));
         },
@@ -191,18 +236,48 @@ export default function DataTable({
         getPaginationRowModel: serverSide ? undefined : getPaginationRowModel(),
     });
 
+    const commitSearchValue = (nextValue) => {
+        lastCommittedSearchRef.current = nextValue;
+        if (hasServerSearchHandler) {
+            resolvedOnSearchChange(nextValue);
+        } else {
+            table.setGlobalFilter(nextValue);
+        }
+    };
+
+    const handleSearchInputChange = (nextValue) => {
+        setLocalSearch(nextValue);
+        if (searchTimerRef.current) {
+            window.clearTimeout(searchTimerRef.current);
+        }
+        searchTimerRef.current = window.setTimeout(() => {
+            searchTimerRef.current = null;
+            commitSearchValue(nextValue);
+        }, searchDebounceMs);
+    };
+
+    const handleSearchReset = () => {
+        if (searchTimerRef.current) {
+            window.clearTimeout(searchTimerRef.current);
+            searchTimerRef.current = null;
+        }
+        setLocalSearch('');
+        commitSearchValue('');
+    };
+
     const filteredRows = table.getFilteredRowModel().rows;
     const totalItems = serverSide ? Number(serverMeta?.total ?? data.length) : filteredRows.length;
     const selectedCount = table.getSelectedRowModel().rows.length;
-    const pageCount = serverSide ? Math.max(1, Number(serverMeta?.lastPage || 1)) : Math.max(1, table.getPageCount());
-    const currentPage = serverSide ? Math.max(1, Number(serverMeta?.currentPage || 1)) : pagination.pageIndex + 1;
-    const activePageSize = serverSide ? Number(serverMeta?.perPage || initialPageSize) : pagination.pageSize;
+    const pageCount = serverSide ? resolvedLastPage : Math.max(1, table.getPageCount());
+    const currentPage = serverSide ? resolvedCurrentPage : pagination.pageIndex + 1;
+    const activePageSize = serverSide ? resolvedPerPage : clampPageSize(pagination.pageSize);
     const showingFrom = serverSide
-        ? Number(serverMeta?.from ?? (data.length ? 1 : 0))
-        : (totalItems === 0 ? 0 : pagination.pageIndex * pagination.pageSize + 1);
+        ? Number(serverMeta?.from ?? (data.length ? (resolvedCurrentPage - 1) * resolvedPerPage + 1 : 0))
+        : (totalItems === 0 ? 0 : pagination.pageIndex * activePageSize + 1);
     const showingTo = serverSide
-        ? Number(serverMeta?.to ?? data.length)
-        : Math.min(totalItems, (pagination.pageIndex + 1) * pagination.pageSize);
+        ? Number(serverMeta?.to ?? (data.length ? Math.min(totalItems, (resolvedCurrentPage - 1) * resolvedPerPage + data.length) : 0))
+        : Math.min(totalItems, (pagination.pageIndex + 1) * activePageSize);
+    const renderedSkeletonRows = Math.min(10, Math.max(5, Number(skeletonRows) || 10));
 
     const pages = useMemo(() => {
         if (pageCount <= 5) {
@@ -333,11 +408,9 @@ export default function DataTable({
                         size="sm"
                         leftIcon={Search}
                         clearable
-                        value={serverSide ? (serverMeta?.searchValue ?? '') : (globalFilter ?? '')}
-                        onChange={(e) =>
-                            serverSide ? serverMeta?.onSearchChange?.(e.target.value) : table.setGlobalFilter(e.target.value)
-                        }
-                        onClear={() => (serverSide ? serverMeta?.onSearchChange?.('') : table.setGlobalFilter(''))}
+                        value={localSearch}
+                        onChange={(e) => handleSearchInputChange(e.target.value)}
+                        onClear={handleSearchReset}
                         placeholder={searchPlaceholder}
                         containerClassName="w-full sm:w-64"
                     />
@@ -489,7 +562,7 @@ export default function DataTable({
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                         {loading
-                            ? Array.from({ length: skeletonRows }).map((_, rowIdx) => (
+                            ? Array.from({ length: renderedSkeletonRows }).map((_, rowIdx) => (
                                   <tr key={`skeleton-${rowIdx}`} className="animate-pulse">
                                       {table.getVisibleLeafColumns().map((column, colIdx) => {
                                           const isSelectCol = column.id === '_select';
@@ -544,11 +617,7 @@ export default function DataTable({
                             size="sm"
                             className="mt-3"
                             onClick={() => {
-                                if (serverSide) {
-                                    serverMeta?.onSearchChange?.('');
-                                } else {
-                                    table.setGlobalFilter('');
-                                }
+                                handleSearchReset();
                                 onResetFilters?.();
                             }}
                         >
@@ -565,7 +634,7 @@ export default function DataTable({
                         <p>
                             Menampilkan <span className="font-semibold text-slate-800">{showingFrom} - {showingTo}</span> dari{' '}
                             <span className="font-semibold text-slate-800">{totalItems}</span> total entri
-                            {(serverSide ? serverMeta?.searchValue : globalFilter) ? <span className="text-slate-400 italic"> (terfilter)</span> : null}
+                            {(hasServerSearchHandler ? (localSearch || resolvedSearchProp) : globalFilter) ? <span className="text-slate-400 italic"> (terfilter)</span> : null}
                         </p>
                         <span className="text-slate-200 hidden sm:inline">|</span>
                         <Select
@@ -573,18 +642,19 @@ export default function DataTable({
                             size="sm"
                             value={activePageSize}
                             onChange={(e) => {
-                                const nextSize = Number(e.target.value);
+                                const nextSize = clampPageSize(e.target.value);
                                 if (serverSide) {
-                                    serverMeta?.onPerPageChange?.(nextSize);
+                                    resolvedOnPerPageChange?.(nextSize);
                                 } else {
                                     table.setPageSize(nextSize);
                                 }
                             }}
                             options={[
-                                { value: 5, label: '5' },
                                 { value: 10, label: '10' },
                                 { value: 25, label: '25' },
                                 { value: 50, label: '50' },
+                                { value: 100, label: '100' },
+                                { value: 200, label: '200' },
                             ]}
                         />
                     </div>
@@ -597,7 +667,7 @@ export default function DataTable({
 
                         <button
                             type="button"
-                            onClick={() => (serverSide ? serverMeta?.onPageChange?.(1) : table.setPageIndex(0))}
+                            onClick={() => (serverSide ? resolvedOnPageChange?.(1) : table.setPageIndex(0))}
                             disabled={serverSide ? currentPage <= 1 : !table.getCanPreviousPage()}
                             aria-label="Halaman Pertama"
                             title="Halaman Pertama"
@@ -608,7 +678,7 @@ export default function DataTable({
 
                         <button
                             type="button"
-                            onClick={() => (serverSide ? serverMeta?.onPageChange?.(Math.max(1, currentPage - 1)) : table.previousPage())}
+                            onClick={() => (serverSide ? resolvedOnPageChange?.(Math.max(1, currentPage - 1)) : table.previousPage())}
                             disabled={serverSide ? currentPage <= 1 : !table.getCanPreviousPage()}
                             aria-label="Sebelumnya"
                             title="Sebelumnya"
@@ -626,7 +696,7 @@ export default function DataTable({
                                 <button
                                     key={p}
                                     type="button"
-                                    onClick={() => (serverSide ? serverMeta?.onPageChange?.(p) : table.setPageIndex(p - 1))}
+                                    onClick={() => (serverSide ? resolvedOnPageChange?.(p) : table.setPageIndex(p - 1))}
                                     className={`min-w-[28px] h-7 px-2 inline-flex items-center justify-center rounded-sm text-xs font-medium transition-colors cursor-pointer ${
                                         currentPage === p
                                             ? 'bg-slate-900 text-white border border-slate-900 font-semibold shadow-2xs'
@@ -640,7 +710,7 @@ export default function DataTable({
 
                         <button
                             type="button"
-                            onClick={() => (serverSide ? serverMeta?.onPageChange?.(Math.min(pageCount, currentPage + 1)) : table.nextPage())}
+                            onClick={() => (serverSide ? resolvedOnPageChange?.(Math.min(pageCount, currentPage + 1)) : table.nextPage())}
                             disabled={serverSide ? currentPage >= pageCount : !table.getCanNextPage()}
                             aria-label="Selanjutnya"
                             title="Selanjutnya"
@@ -651,7 +721,7 @@ export default function DataTable({
 
                         <button
                             type="button"
-                            onClick={() => (serverSide ? serverMeta?.onPageChange?.(pageCount) : table.setPageIndex(pageCount - 1))}
+                            onClick={() => (serverSide ? resolvedOnPageChange?.(pageCount) : table.setPageIndex(pageCount - 1))}
                             disabled={serverSide ? currentPage >= pageCount : !table.getCanNextPage()}
                             aria-label="Halaman Terakhir"
                             title="Halaman Terakhir"

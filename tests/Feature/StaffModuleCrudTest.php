@@ -57,10 +57,10 @@ class StaffModuleCrudTest extends TestCase
             ]);
         }
 
-        $res = $this->getJson(route('civitas.staf.records', ['page' => 1, 'per_page' => 5]));
+        $res = $this->getJson(route('civitas.staf.records', ['page' => 1, 'per_page' => 10]));
         $res->assertOk()
             ->assertJsonPath('meta.total', 7)
-            ->assertJsonCount(5, 'data')
+            ->assertJsonCount(7, 'data')
             ->assertJsonPath('meta.selected_columns', Person::STAFF_LIST_COLUMNS);
 
         $firstRow = $res->json('data.0');
