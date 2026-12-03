@@ -1,6 +1,18 @@
 import { createSlice } from '@reduxjs/toolkit';
 
 const initialState = {
+    permissionTypeCache: {
+        pages: {},
+        details: {},
+        summary: null,
+    },
+    permissionCache: {
+        pages: {},
+        details: {},
+        summary: null,
+        typeOptions: [],
+        studentOptions: [],
+    },
     stats: {
         total_requests: 28,
         approved: 21,
@@ -367,6 +379,45 @@ const kesiswaanSlice = createSlice({
         removePermissionType(state, action) {
             state.permissionTypes = state.permissionTypes.filter((t) => t.id !== action.payload);
         },
+        setPermissionTypePageCache(state, action) {
+            const { cacheKey, items, meta, summary } = action.payload;
+            state.permissionTypeCache.pages[cacheKey] = { items, meta, cachedAt: Date.now() };
+            if (summary) state.permissionTypeCache.summary = summary;
+        },
+        setPermissionTypeDetailCache(state, action) {
+            const { id, detail } = action.payload;
+            state.permissionTypeCache.details[String(id)] = detail;
+        },
+        patchPermissionTypeAfterMutation(state, action) {
+            const { summary, detail, deletedId } = action.payload;
+            if (summary) state.permissionTypeCache.summary = summary;
+            if (deletedId) {
+                delete state.permissionTypeCache.details[String(deletedId)];
+            } else if (detail?.id) {
+                state.permissionTypeCache.details[String(detail.id)] = detail;
+            }
+            state.permissionTypeCache.pages = {};
+            state.permissionCache.pages = {};
+        },
+        setPermissionPageCache(state, action) {
+            const { cacheKey, items, meta, summary, typeOptions, studentOptions } = action.payload;
+            state.permissionCache.pages[cacheKey] = { items, meta, cachedAt: Date.now() };
+            if (summary) state.permissionCache.summary = summary;
+            if (Array.isArray(typeOptions)) state.permissionCache.typeOptions = typeOptions;
+            if (Array.isArray(studentOptions)) state.permissionCache.studentOptions = studentOptions;
+        },
+        setPermissionDetailCache(state, action) {
+            const { id, detail } = action.payload;
+            state.permissionCache.details[String(id)] = detail;
+        },
+        patchPermissionAfterMutation(state, action) {
+            const { summary, detail } = action.payload;
+            if (summary) state.permissionCache.summary = summary;
+            if (detail?.id) {
+                state.permissionCache.details[String(detail.id)] = detail;
+            }
+            state.permissionCache.pages = {};
+        },
     },
 });
 
@@ -378,5 +429,11 @@ export const {
     addPermissionType,
     togglePermissionTypeStatus,
     removePermissionType,
+    setPermissionTypePageCache,
+    setPermissionTypeDetailCache,
+    patchPermissionTypeAfterMutation,
+    setPermissionPageCache,
+    setPermissionDetailCache,
+    patchPermissionAfterMutation,
 } = kesiswaanSlice.actions;
 export default kesiswaanSlice.reducer;

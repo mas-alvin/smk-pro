@@ -1,0 +1,277 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\AttendancePermission;
+use App\Models\AttendancePermissionPerson;
+use App\Models\AttendancePermissionStatus;
+use App\Models\PermissionType;
+use App\Models\Person;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+class AttendancePermissionService
+{
+    /**
+     * Ambil daftar pengajuan perizinan siswa terpaginasi dengan proyeksi kolom minimal.
+     *
+     * @return array{
+     *     paginator: LengthAwarePaginator<int, AttendancePermission>,
+     *     summary: array<string, int>,
+     *     type_options: array<int, array<string, mixed>>,
+     *     student_options: array<int, array<string, mixed>>,
+     *     selected_columns: array<int, string>
+     * }
+     */
+    public function getPaginatedRecords(int $perPage, string $status, string $search): array
+    {
+        $clampedPerPage = max(5, min(50, $perPage));
+        $trimmedStatus = trim($status);
+        $trimmedSearch = trim($search);
+
+        $query = AttendancePermission::query()
+            ->select(AttendancePermission::LIST_COLUMNS)
+            ->with([
+                'permissionType:id,code,name,attendance_impact',
+                'persons:id,full_name,unit_placement',
+                'persons.activeClassEnrollment:id,person_id,class_id',
+                'persons.activeClassEnrollment.schoolClass:id,class_name',
+            ])
+            ->orderByDesc('start_at')
+            ->orderByDesc('id');
+
+        if (in_array($trimmedStatus, ['DRAFT', 'SUBMITTED', 'APPROVED', 'REJECTED'], true)) {
+            $query->where('status', $trimmedStatus);
+        }
+
+        if ($trimmedSearch !== '') {
+            $query->where(function ($sub) use ($trimmedSearch): void {
+                $sub->where('permission_code', 'like', '%'.$trimmedSearch.'%')
+                    ->orWhere('title', 'like', '%'.$trimmedSearch.'%')
+                    ->orWhereHas('persons', fn ($q) => $q->where('full_name', 'like', '%'.$trimmedSearch.'%'))
+                    ->orWhereHas('permissionType', fn ($q) => $q->where('name', 'like', '%'.$trimmedSearch.'%'));
+            });
+        }
+
+        $typeOptions = PermissionType::query()
+            ->select(['id', 'code', 'name', 'free_gate', 'attendance_impact'])
+            ->where('is_active', true)
+            ->orderBy('id')
+            ->get()
+            ->map(fn (PermissionType $t): array => [
+                'id' => $t->id,
+                'code' => $t->code,
+                'name' => $t->name,
+                'free_gate' => (bool) $t->free_gate,
+                'attendance_impact' => $t->attendance_impact,
+            ])
+            ->all();
+
+        $studentOptions = Person::query()
+            ->select(['id', 'full_name', 'identity_number', 'unit_placement'])
+            ->where('person_type', 'STUDENT')
+            ->where('status', 'ACTIVE')
+            ->with([
+                'activeClassEnrollment:id,person_id,class_id',
+                'activeClassEnrollment.schoolClass:id,class_name',
+            ])
+            ->orderBy('full_name')
+            ->get()
+            ->map(fn (Person $p): array => [
+                'id' => $p->id,
+                'full_name' => $p->full_name,
+                'identity_number' => $p->identity_number,
+                'unit_placement' => $p->unit_placement,
+                'class_name' => $p->activeClassEnrollment?->schoolClass?->class_name ?? '-',
+            ])
+            ->all();
+
+        return [
+            'paginator' => $query->paginate($clampedPerPage),
+            'summary' => $this->getSummary(),
+            'type_options' => $typeOptions,
+            'student_options' => $studentOptions,
+            'selected_columns' => AttendancePermission::LIST_COLUMNS,
+        ];
+    }
+
+    /**
+     * Ambil detail alasan, peserta terdaftar, dan riwayat status persetujuan secara lazy.
+     *
+     * @return array<string, mixed>
+     */
+    public function getLazyDetail(AttendancePermission $permission): array
+    {
+        $loaded = AttendancePermission::query()
+            ->select(AttendancePermission::LAZY_DETAIL_COLUMNS)
+            ->with([
+                'persons:id,full_name,identity_number,unit_placement',
+                'persons.activeClassEnrollment:id,person_id,class_id',
+                'persons.activeClassEnrollment.schoolClass:id,class_name',
+                'statuses:id,permission_id,status,notes,changed_by_name,changed_at',
+            ])
+            ->findOrFail($permission->id);
+
+        return [
+            'id' => $loaded->id,
+            'reason' => $loaded->reason,
+            'persons' => $loaded->persons->map(fn (Person $p): array => [
+                'id' => $p->id,
+                'full_name' => $p->full_name,
+                'identity_number' => $p->identity_number,
+                'unit_placement' => $p->unit_placement,
+                'class_name' => $p->activeClassEnrollment?->schoolClass?->class_name ?? '-',
+            ])->all(),
+            'statuses' => $loaded->statuses->map(fn (AttendancePermissionStatus $s): array => [
+                'id' => $s->id,
+                'status' => $s->status,
+                'notes' => $s->notes,
+                'changed_by_name' => $s->changed_by_name,
+                'changed_at' => $s->changed_at?->toIso8601String(),
+            ])->all(),
+            'selected_columns' => AttendancePermission::LAZY_DETAIL_COLUMNS,
+        ];
+    }
+
+    /**
+     * Buat pengajuan perizinan baru (personal maupun rombongan) dan catat timeline status.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{record: AttendancePermission, detail: array<string, mixed>, summary: array<string, int>}
+     */
+    public function create(array $data, ?string $actorName = null): array
+    {
+        $created = DB::transaction(function () use ($data, $actorName): AttendancePermission {
+            $personIds = array_values(array_unique(array_map('intval', (array) $data['person_ids'])));
+            $validStudentsCount = Person::query()
+                ->whereIn('id', $personIds)
+                ->where('person_type', 'STUDENT')
+                ->where('status', 'ACTIVE')
+                ->count();
+
+            if ($validStudentsCount !== count($personIds)) {
+                throw ValidationException::withMessages([
+                    'person_ids' => 'Sebagian siswa yang dipilih tidak ditemukan atau tidak berstatus aktif.',
+                ]);
+            }
+
+            $type = PermissionType::query()->findOrFail((int) $data['permission_type_id']);
+            $nextNumber = ((int) AttendancePermission::query()->max('id')) + 1;
+            $code = 'PRZ-'.now()->format('Y').'-'.str_pad((string) $nextNumber, 3, '0', STR_PAD_LEFT);
+            $title = trim((string) ($data['title'] ?? ''));
+            if ($title === '') {
+                $title = $type->name;
+            }
+
+            $permission = AttendancePermission::query()->create([
+                'permission_uuid' => (string) Str::uuid(),
+                'permission_code' => $code,
+                'permission_type_id' => $type->id,
+                'title' => $title,
+                'reason' => trim((string) $data['reason']),
+                'start_at' => $data['start_at'],
+                'end_at' => $data['end_at'],
+                'scope_type' => $data['scope_type'] ?? 'FULL_DAY',
+                'free_gate' => (bool) $data['free_gate'],
+                'status' => 'SUBMITTED',
+                'requested_by_person_id' => $personIds[0],
+            ]);
+
+            foreach ($personIds as $personId) {
+                AttendancePermissionPerson::query()->create([
+                    'permission_id' => $permission->id,
+                    'person_id' => $personId,
+                    'created_at' => now(),
+                ]);
+            }
+
+            AttendancePermissionStatus::query()->create([
+                'permission_id' => $permission->id,
+                'status' => 'SUBMITTED',
+                'notes' => 'Pengajuan perizinan dicatat untuk '.$validStudentsCount.' siswa.',
+                'changed_by_name' => $actorName ?: 'Operator Kesiswaan',
+                'changed_at' => now(),
+                'created_at' => now(),
+            ]);
+
+            return $permission;
+        });
+
+        return [
+            'record' => $this->loadProjected($created->id),
+            'detail' => $this->getLazyDetail($created),
+            'summary' => $this->getSummary(),
+        ];
+    }
+
+    /**
+     * Setujui atau tolak pengajuan perizinan secara atomik dan catat riwayat status.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{record: AttendancePermission, detail: array<string, mixed>, summary: array<string, int>}
+     */
+    public function decide(AttendancePermission $permission, array $data, ?string $actorName = null): array
+    {
+        DB::transaction(function () use ($permission, $data, $actorName): void {
+            $status = $data['status'];
+            $approverName = $actorName ?: 'Waka Kesiswaan / Guru BK';
+            $freeGate = array_key_exists('free_gate', $data)
+                ? ($status === 'APPROVED' && (bool) $data['free_gate'])
+                : ($status === 'APPROVED' && (bool) $permission->free_gate);
+
+            $permission->update([
+                'status' => $status,
+                'free_gate' => $freeGate,
+                'approver_name' => $approverName,
+                'approved_at' => now(),
+            ]);
+
+            AttendancePermissionStatus::query()->create([
+                'permission_id' => $permission->id,
+                'status' => $status,
+                'notes' => trim((string) ($data['notes'] ?? '')) ?: ($status === 'APPROVED'
+                    ? 'Izin disetujui dan disinkronkan ke presensi gerbang & mapel.'
+                    : 'Pengajuan izin ditolak oleh verifikator.'),
+                'changed_by_name' => $approverName,
+                'changed_at' => now(),
+                'created_at' => now(),
+            ]);
+        });
+
+        return [
+            'record' => $this->loadProjected($permission->id),
+            'detail' => $this->getLazyDetail($permission),
+            'summary' => $this->getSummary(),
+        ];
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    public function getSummary(): array
+    {
+        return [
+            'total_requests' => AttendancePermission::query()->count(),
+            'approved_count' => AttendancePermission::query()->where('status', 'APPROVED')->count(),
+            'pending_count' => AttendancePermission::query()->where('status', 'SUBMITTED')->count(),
+            'duty_count' => AttendancePermission::query()
+                ->whereHas('permissionType', fn ($q) => $q->whereIn('code', ['TUGAS_LUAR', 'DISPENSASI']))
+                ->count(),
+        ];
+    }
+
+    private function loadProjected(int $id): AttendancePermission
+    {
+        return AttendancePermission::query()
+            ->select(AttendancePermission::LIST_COLUMNS)
+            ->with([
+                'permissionType:id,code,name,attendance_impact',
+                'persons:id,full_name,unit_placement',
+                'persons.activeClassEnrollment:id,person_id,class_id',
+                'persons.activeClassEnrollment.schoolClass:id,class_name',
+            ])
+            ->findOrFail($id);
+    }
+}
