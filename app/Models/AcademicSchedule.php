@@ -6,6 +6,7 @@ use Database\Factories\AcademicScheduleFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
 class AcademicSchedule extends Model
@@ -132,5 +133,13 @@ class AcademicSchedule extends Model
     public function subject(): BelongsTo
     {
         return $this->belongsTo(Subject::class);
+    }
+
+    /**
+     * @return HasMany<LessonMeeting, $this>
+     */
+    public function lessonMeetings(): HasMany
+    {
+        return $this->hasMany(LessonMeeting::class, 'schedule_id');
     }
 }
