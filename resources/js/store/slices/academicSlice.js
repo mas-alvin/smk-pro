@@ -30,6 +30,14 @@ const initialState = {
         academicYearOptions: [],
         majorOptions: [],
     },
+    calendarCache: {
+        pages: {},
+        months: {},
+        details: {},
+        summary: null,
+        majorOptions: [],
+        classOptions: [],
+    },
     academicYears: [
         {
             id: 'TA-2026-1',
@@ -682,6 +690,74 @@ const academicSlice = createSlice({
             }
             state.classCache.pages = {};
         },
+        setCalendarPageCache(state, action) {
+            const { cacheKey, items, meta, summary, majorOptions, classOptions } = action.payload;
+            const merged = items.map((row) => {
+                const key = String(row.id);
+                return Object.hasOwn(state.calendarCache.details, key)
+                    ? { ...row, description: state.calendarCache.details[key] }
+                    : row;
+            });
+            state.calendarCache.pages[cacheKey] = { items: merged, meta, cachedAt: Date.now() };
+            if (summary) state.calendarCache.summary = summary;
+            if (Array.isArray(majorOptions)) state.calendarCache.majorOptions = majorOptions;
+            if (Array.isArray(classOptions)) state.calendarCache.classOptions = classOptions;
+        },
+        setCalendarMonthCache(state, action) {
+            const { monthKey, items, summary, majorOptions, classOptions } = action.payload;
+            const merged = items.map((row) => {
+                const key = String(row.id);
+                return Object.hasOwn(state.calendarCache.details, key)
+                    ? { ...row, description: state.calendarCache.details[key] }
+                    : row;
+            });
+            state.calendarCache.months[monthKey] = { items: merged, cachedAt: Date.now() };
+            if (summary) state.calendarCache.summary = summary;
+            if (Array.isArray(majorOptions)) state.calendarCache.majorOptions = majorOptions;
+            if (Array.isArray(classOptions)) state.calendarCache.classOptions = classOptions;
+        },
+        setCalendarDetailCache(state, action) {
+            const { id, description } = action.payload;
+            const key = String(id);
+            const normalized = description ?? '';
+            state.calendarCache.details[key] = normalized;
+            Object.values(state.calendarCache.pages).forEach((entry) => {
+                entry.items = entry.items.map((row) => (String(row.id) === key ? { ...row, description: normalized } : row));
+            });
+            Object.values(state.calendarCache.months).forEach((entry) => {
+                entry.items = entry.items.map((row) => (String(row.id) === key ? { ...row, description: normalized } : row));
+            });
+        },
+        patchCalendarAfterUpdate(state, action) {
+            const { item, summary } = action.payload;
+            const key = String(item.id);
+            const normalized = item.description ?? '';
+            state.calendarCache.details[key] = normalized;
+            if (summary) state.calendarCache.summary = summary;
+            Object.keys(state.calendarCache.pages).forEach((pageKey) => {
+                if (!pageKey.startsWith('ALL|ALL|')) {
+                    delete state.calendarCache.pages[pageKey];
+                    return;
+                }
+                const entry = state.calendarCache.pages[pageKey];
+                entry.items = entry.items.map((row) => (String(row.id) === key ? { ...row, ...item, description: normalized } : row));
+            });
+            state.calendarCache.months = {};
+        },
+        patchCalendarAfterCreate(state, action) {
+            const { item, summary } = action.payload;
+            state.calendarCache.details[String(item.id)] = item.description ?? '';
+            if (summary) state.calendarCache.summary = summary;
+            state.calendarCache.pages = {};
+            state.calendarCache.months = {};
+        },
+        patchCalendarAfterDelete(state, action) {
+            const { deletedId, summary } = action.payload;
+            delete state.calendarCache.details[String(deletedId)];
+            if (summary) state.calendarCache.summary = summary;
+            state.calendarCache.pages = {};
+            state.calendarCache.months = {};
+        },
         addMajor(state, action) {
             state.majors.unshift(action.payload);
         },
@@ -736,6 +812,12 @@ export const {
     patchClassAfterUpdate,
     patchClassAfterCreate,
     patchClassAfterDelete,
+    setCalendarPageCache,
+    setCalendarMonthCache,
+    setCalendarDetailCache,
+    patchCalendarAfterUpdate,
+    patchCalendarAfterCreate,
+    patchCalendarAfterDelete,
     addMajor,
     updateMajor,
     removeMajor,
