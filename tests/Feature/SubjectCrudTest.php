@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AcademicSchedule;
 use App\Models\Major;
 use App\Models\Subject;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -35,6 +36,7 @@ class SubjectCrudTest extends TestCase
 
     public function test_records_endpoint_paginates_and_projects_only_required_columns(): void
     {
+        AcademicSchedule::query()->delete();
         Subject::query()->delete();
 
         $major = Major::query()->where('code', 'PPLG')->first() ?? Major::factory()->create(['code' => 'PPLG']);
@@ -70,6 +72,7 @@ class SubjectCrudTest extends TestCase
 
     public function test_can_create_lazy_show_update_and_delete_subject(): void
     {
+        AcademicSchedule::query()->delete();
         Subject::query()->delete();
 
         $major = Major::query()->where('code', 'TBS')->first() ?? Major::factory()->create(['code' => 'TBS']);

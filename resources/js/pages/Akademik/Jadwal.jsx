@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { useSelector } from 'react-redux';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
 import {
     BookOpen,
     Calendar,
@@ -20,7 +20,14 @@ import AppLayout from '../../layouts/AppLayout';
 import PageHeader from '../../components/common/PageHeader';
 import Modal from '../../components/common/Modal';
 import DataTable from '../../components/tables/DataTable';
-import { Badge, Button, Combobox, Input, Select, Tabs } from '../../components/ui';
+import { Badge, Button, Combobox, Input, Select, Tabs, Textarea } from '../../components/ui';
+import {
+    patchScheduleAfterMutation,
+    setScheduleDetailCache,
+    setScheduleMatrixCache,
+    setSchedulePageCache,
+} from '../../store/slices/academicSlice';
+import { clampNumber, sanitizeText, useActionLock } from '../../utils/security';
 
 const DAYS = ['SABTU', 'AHAD', 'SENIN', 'SELASA', 'RABU', 'KAMIS'];
 
@@ -31,38 +38,6 @@ const JP_ROWS = [
     { key: 'JP3', label: 'JP 3', time: '10:10 - 11:15', type: 'lesson' },
 ];
 
-const INITIAL_MATRIX = [
-    // SABTU
-    { id: 'S-1', rombel: 'X RPL 1', day: 'SABTU', jpKey: 'JP1', category: 'PRODUKTIF', code: 'RPL-WEB', subject: 'Pemrograman Web & Mobile', teacher: 'Ust. Ahmad Fauzi, M.Kom.', room: 'Ruang Teori X RPL', jp: 2 },
-    { id: 'S-2', rombel: 'X RPL 1', day: 'SABTU', jpKey: 'JP2', category: 'PRODUKTIF', code: 'RPL-BASDAT', subject: 'Basis Data & SQL Modern', teacher: 'Usth. Siti Khadijah, S.Kom.', room: 'Ruang Teori X RPL', jp: 2 },
-    { id: 'S-3', rombel: 'X RPL 1', day: 'SABTU', jpKey: 'JP3', category: 'ADAPTIF', code: 'MAT-SMK', subject: 'Matematika Terapan & Logika Komputasi', teacher: 'Usth. Fitriani Dewi, S.Pd.', room: 'Ruang Teori X RPL', jp: 2 },
-    // AHAD
-    { id: 'A-1', rombel: 'X RPL 1', day: 'AHAD', jpKey: 'JP1', category: 'NORMATIF', code: 'PAI-SMK', subject: 'Pendidikan Agama Islam & Budi Pekerti', teacher: 'Ust. Zainal Arifin, M.Pd.', room: 'Ruang Teori X RPL', jp: 2 },
-    { id: 'A-2', rombel: 'X RPL 1', day: 'AHAD', jpKey: 'JP2', category: 'PRODUKTIF', code: 'RPL-WEB', subject: 'Pemrograman Web & Mobile', teacher: 'Ust. Ahmad Fauzi, M.Kom.', room: 'Lab Komputer RPL 1', jp: 2 },
-    { id: 'A-3', rombel: 'X RPL 1', day: 'AHAD', jpKey: 'JP3', category: 'PRODUKTIF', code: 'RPL-BASDAT', subject: 'Basis Data & SQL Modern', teacher: 'Usth. Siti Khadijah, S.Kom.', room: 'Ruang Teori X RPL', jp: 2 },
-    // SENIN
-    { id: 'N-1', rombel: 'X RPL 1', day: 'SENIN', jpKey: 'JP1', category: 'PRODUKTIF', code: 'RPL-BASDAT', subject: 'Basis Data & SQL Modern', teacher: 'Usth. Siti Khadijah, S.Kom.', room: 'Lab Komputer RPL 1', jp: 2 },
-    { id: 'N-2', rombel: 'X RPL 1', day: 'SENIN', jpKey: 'JP2', category: 'ADAPTIF', code: 'MAT-SMK', subject: 'Matematika Terapan & Logika Komputasi', teacher: 'Ust. Hasan Basri, S.Si.', room: 'Ruang Teori X RPL', jp: 2 },
-    { id: 'N-3', rombel: 'X RPL 1', day: 'SENIN', jpKey: 'JP3', category: 'PRODUKTIF', code: 'RPL-WEB', subject: 'Pemrograman Web & Mobile', teacher: 'Ust. Ahmad Fauzi, M.Kom.', room: 'Lab Komputer RPL 1', jp: 2 },
-    // SELASA
-    { id: 'L-1', rombel: 'X RPL 1', day: 'SELASA', jpKey: 'JP1', category: 'PRODUKTIF', code: 'RPL-WEB', subject: 'Pemrograman Web & Mobile', teacher: 'Ust. Ahmad Fauzi, M.Kom.', room: 'Ruang Teori X RPL', jp: 2 },
-    { id: 'L-2', rombel: 'X RPL 1', day: 'SELASA', jpKey: 'JP2', category: 'NORMATIF', code: 'PAI-SMK', subject: 'Pendidikan Agama Islam & Budi Pekerti', teacher: 'Ust. Zainal Arifin, M.Pd.', room: 'Ruang Teori X RPL', jp: 2 },
-    { id: 'L-3', rombel: 'X RPL 1', day: 'SELASA', jpKey: 'JP3', category: 'PRODUKTIF', code: 'RPL-BASDAT', subject: 'Basis Data & SQL Modern', teacher: 'Usth. Siti Khadijah, S.Kom.', room: 'Ruang Teori X RPL', jp: 2 },
-    // RABU
-    { id: 'R-1', rombel: 'X RPL 1', day: 'RABU', jpKey: 'JP1', category: 'ADAPTIF', code: 'MAT-SMK', subject: 'Matematika Terapan & Logika Komputasi', teacher: 'Usth. Fitriani Dewi, S.Pd.', room: 'Ruang Teori X RPL', jp: 2 },
-    { id: 'R-2', rombel: 'X RPL 1', day: 'RABU', jpKey: 'JP2', category: 'PRODUKTIF', code: 'RPL-BASDAT', subject: 'Basis Data & SQL Modern', teacher: 'Usth. Siti Khadijah, S.Kom.', room: 'Ruang Teori X RPL', jp: 2 },
-    { id: 'R-3', rombel: 'X RPL 1', day: 'RABU', jpKey: 'JP3', category: 'PRODUKTIF', code: 'RPL-WEB', subject: 'Pemrograman Web & Mobile', teacher: 'Ust. Ahmad Fauzi, M.Kom.', room: 'Lab Komputer RPL 1', jp: 2 },
-    // KAMIS
-    { id: 'K-1', rombel: 'X RPL 1', day: 'KAMIS', jpKey: 'JP1', category: 'PRODUKTIF', code: 'RPL-WEB', subject: 'Pemrograman Web & Mobile', teacher: 'Ust. Ahmad Fauzi, M.Kom.', room: 'Ruang Teori X RPL', jp: 2 },
-    { id: 'K-2', rombel: 'X RPL 1', day: 'KAMIS', jpKey: 'JP2', category: 'ADAPTIF', code: 'ENG-SMK', subject: 'Bahasa Inggris Komunikasi Industri', teacher: 'Ust. Zainal Arifin, M.Pd.', room: 'Ruang Teori X RPL', jp: 2 },
-    { id: 'K-3', rombel: 'X RPL 1', day: 'KAMIS', jpKey: 'JP3', category: 'MULOK', code: 'KITAB-01', subject: 'Kajian Kitab & Kepesantrenan', teacher: 'Ust. Abdurrahman, Lc.', room: 'Masjid / Aula', jp: 2 },
-    // Sample for other classes so switching rombel also renders real slots
-    { id: 'TKJ-1', rombel: 'X TKJ 1', day: 'SENIN', jpKey: 'JP1', category: 'PRODUKTIF', code: 'TKJ-SYS', subject: 'Administrasi Sistem Jaringan', teacher: 'Wahyu Hidayat, S.Kom.', room: 'Lab Jaringan TKJ', jp: 2 },
-    { id: 'TKJ-2', rombel: 'X TKJ 1', day: 'SELASA', jpKey: 'JP2', category: 'PRODUKTIF', code: 'TKJ-ROU', subject: 'Routing & Switching Cisco', teacher: 'Budi Santoso, S.T.', room: 'Lab Jaringan TKJ', jp: 2 },
-    { id: 'XI-1', rombel: 'XI RPL 1', day: 'SENIN', jpKey: 'JP1', category: 'PRODUKTIF', code: 'RPL-API', subject: 'Backend Laravel & REST API', teacher: 'Siti Aminah, M.Kom.', room: 'Lab Komputer RPL 2', jp: 2 },
-    { id: 'XII-1', rombel: 'XII RPL 1', day: 'SENIN', jpKey: 'JP1', category: 'PRODUKTIF', code: 'RPL-PRO', subject: 'Pemrograman Web & Proyek Industri', teacher: 'Ahmad Fauzi, S.Kom.', room: 'Lab Software Dev', jp: 2 },
-];
-
 const CATEGORY_COLORS = {
     PRODUKTIF: 'text-purple-700 bg-purple-50 border-purple-200',
     NORMATIF: 'text-blue-700 bg-blue-50 border-blue-200',
@@ -70,145 +45,463 @@ const CATEGORY_COLORS = {
     MULOK: 'text-amber-700 bg-amber-50 border-amber-200',
 };
 
-function inferMajor(rombelName) {
-    if (rombelName.includes('TKJ')) return 'Teknik Komputer & Jaringan (TKJ)';
-    if (rombelName.includes('Busana') || rombelName.includes('TB')) return 'Tata Busana (TB)';
-    return 'Rekayasa Perangkat Lunak (RPL)';
+function getCsrfToken() {
+    return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+}
+
+function mapSubjectTypeToCategory(subjectType) {
+    if (subjectType === 'Kejuruan Produktif' || subjectType === 'Kejuruan') return 'PRODUKTIF';
+    if (subjectType === 'Mulok') return 'MULOK';
+    return 'ADAPTIF';
 }
 
 export default function AkademikJadwal({ selectedClassFilter = 'all' }) {
-    const classes = useSelector((state) => state.academic.classes);
-    const defaultRombel = selectedClassFilter !== 'all' ? selectedClassFilter : classes[0]?.name || 'X RPL 1';
-    const [selectedRombel, setSelectedRombel] = useState(defaultRombel);
+    const dispatch = useDispatch();
+    const matricesCache = useSelector((state) => state.academic.scheduleCache?.matrices || {});
+    const pagesCache = useSelector((state) => state.academic.scheduleCache?.pages || {});
+    const detailsCache = useSelector((state) => state.academic.scheduleCache?.details || {});
+    const cachedOptions = useSelector((state) => state.academic.scheduleCache?.options || null);
+    const { isLocked, runLocked } = useActionLock();
+
+    const [selectedClassId, setSelectedClassId] = useState('');
+    const [selectedYearId, setSelectedYearId] = useState('');
     const [campusShift, setCampusShift] = useState('Putra');
-    const [academicYear, setAcademicYear] = useState('2026/2027');
-    const [viewMode, setViewMode] = useState('matrix'); // matrix | focus | table
+    const [viewMode, setViewMode] = useState('matrix');
     const [focusDay, setFocusDay] = useState('SENIN');
-    const [slots, setSlots] = useState(INITIAL_MATRIX);
+
+    const [page, setPage] = useState(1);
+    const [perPage, setPerPage] = useState(5);
+    const [searchInput, setSearchInput] = useState('');
+    const [debouncedSearch, setDebouncedSearch] = useState('');
+
+    const [isMatrixLoading, setIsMatrixLoading] = useState(true);
+    const [isTableLoading, setIsTableLoading] = useState(false);
+    const [isEditLoading, setIsEditLoading] = useState(false);
+
     const [showModal, setShowModal] = useState(false);
     const [editingId, setEditingId] = useState(null);
     const [form, setForm] = useState({
-        day: 'SENIN',
-        jpKey: 'JP1',
+        day_name: 'SENIN',
+        jp_slot: 'JP1',
         category: 'PRODUKTIF',
-        code: 'RPL-WEB',
-        subject: 'Pemrograman Web & Mobile',
-        teacher: 'Ust. Ahmad Fauzi, M.Kom.',
-        room: 'Ruang Teori X RPL',
-        jp: 2,
+        subject_id: '',
+        teacher_name: '',
+        room_name: '',
+        jp_count: 2,
+        notes: '',
     });
 
-    const rombelOptions = useMemo(
-        () =>
-            classes.map((c) => ({
-                value: c.name,
-                label: c.name,
-                description: `Unit SMK ${c.campus} • Wali: ${c.homeroom}`,
-            })),
-        [classes],
-    );
+    const matrixSeqRef = useRef(0);
+    const tableSeqRef = useRef(0);
+    const editSeqRef = useRef(0);
+    const editAbortRef = useRef(null);
+    const editInFlightRef = useRef(new Map());
+
+    useEffect(() => {
+        const cleanSearch = sanitizeText(searchInput, 40);
+        if (cleanSearch === debouncedSearch) return undefined;
+
+        const timer = window.setTimeout(() => {
+            setDebouncedSearch(cleanSearch);
+            setPage(1);
+        }, 300);
+
+        return () => window.clearTimeout(timer);
+    }, [searchInput, debouncedSearch]);
+
+    const yearOptions = cachedOptions?.academic_year_options || [];
+    const classOptions = cachedOptions?.class_options || [];
+    const subjectOptions = cachedOptions?.subject_options || [];
+
+    const effectiveYearId = selectedYearId || (cachedOptions?.default_academic_year_id ? String(cachedOptions.default_academic_year_id) : '');
+    const effectiveClassId = useMemo(() => {
+        if (selectedClassId) return selectedClassId;
+        if (selectedClassFilter && selectedClassFilter !== 'all' && classOptions.length > 0) {
+            const matched = classOptions.find(
+                (c) => c.class_name.toLowerCase() === selectedClassFilter.toLowerCase()
+                    || c.class_code.toLowerCase() === selectedClassFilter.toLowerCase(),
+            );
+            if (matched) return String(matched.id);
+        }
+        return cachedOptions?.default_class_id ? String(cachedOptions.default_class_id) : '';
+    }, [selectedClassId, selectedClassFilter, classOptions, cachedOptions]);
+
+    const matrixKey = `${effectiveYearId || 'default'}|${effectiveClassId || 'default'}`;
+    const currentMatrixEntry = matricesCache[matrixKey] || null;
+
+    const tableKey = `${effectiveYearId || 'default'}|${effectiveClassId || 'default'}|${debouncedSearch}|${perPage}|${page}`;
+    const currentTableEntry = pagesCache[tableKey] || null;
+
+    // Fetch matrix slots (cached per academic_year_id + class_id)
+    useEffect(() => {
+        if (currentMatrixEntry) {
+            setIsMatrixLoading(false);
+            return undefined;
+        }
+
+        const controller = new AbortController();
+        const seq = ++matrixSeqRef.current;
+        setIsMatrixLoading(true);
+
+        const params = new URLSearchParams();
+        if (effectiveYearId) params.set('academic_year_id', effectiveYearId);
+        if (effectiveClassId) params.set('class_id', effectiveClassId);
+
+        fetch(`/akademik/jadwal/matrix?${params.toString()}`, {
+            method: 'GET',
+            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            signal: controller.signal,
+        })
+            .then(async (response) => {
+                if (!response.ok) throw new Error('Gagal memuat matriks jadwal pelajaran.');
+                return response.json();
+            })
+            .then((payload) => {
+                if (matrixSeqRef.current !== seq) return;
+                const opts = payload.options || cachedOptions;
+                const resolvedYear = effectiveYearId || (opts?.default_academic_year_id ? String(opts.default_academic_year_id) : 'default');
+                const resolvedClass = effectiveClassId || (opts?.default_class_id ? String(opts.default_class_id) : 'default');
+                dispatch(
+                    setScheduleMatrixCache({
+                        matrixKey: `${resolvedYear}|${resolvedClass}`,
+                        items: Array.isArray(payload.data) ? payload.data : [],
+                        options: opts,
+                    }),
+                );
+            })
+            .catch((error) => {
+                if (error?.name === 'AbortError') return;
+                toast.error(error?.message || 'Gagal memuat jadwal pelajaran.');
+            })
+            .finally(() => {
+                if (matrixSeqRef.current === seq) setIsMatrixLoading(false);
+            });
+
+        return () => controller.abort();
+    }, [matrixKey, currentMatrixEntry, effectiveYearId, effectiveClassId, dispatch, cachedOptions]);
+
+    // Fetch paginated table slots (only when Tabel Rinci tab is active)
+    useEffect(() => {
+        if (viewMode !== 'table') return undefined;
+        if (currentTableEntry) {
+            setIsTableLoading(false);
+            return undefined;
+        }
+
+        const controller = new AbortController();
+        const seq = ++tableSeqRef.current;
+        setIsTableLoading(true);
+
+        const params = new URLSearchParams({
+            page: String(page),
+            per_page: String(perPage),
+            search: debouncedSearch,
+        });
+        if (effectiveYearId) params.set('academic_year_id', effectiveYearId);
+        if (effectiveClassId) params.set('class_id', effectiveClassId);
+
+        fetch(`/akademik/jadwal/records?${params.toString()}`, {
+            method: 'GET',
+            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            signal: controller.signal,
+        })
+            .then(async (response) => {
+                if (!response.ok) throw new Error('Gagal memuat daftar jadwal rinci.');
+                return response.json();
+            })
+            .then((payload) => {
+                if (tableSeqRef.current !== seq) return;
+                dispatch(
+                    setSchedulePageCache({
+                        cacheKey: tableKey,
+                        items: Array.isArray(payload.data) ? payload.data : [],
+                        meta: payload.meta || {
+                            current_page: page,
+                            last_page: 1,
+                            per_page: perPage,
+                            total: 0,
+                            from: 0,
+                            to: 0,
+                        },
+                    }),
+                );
+            })
+            .catch((error) => {
+                if (error?.name === 'AbortError') return;
+                toast.error(error?.message || 'Gagal memuat tabel jadwal rinci.');
+            })
+            .finally(() => {
+                if (tableSeqRef.current === seq) setIsTableLoading(false);
+            });
+
+        return () => controller.abort();
+    }, [viewMode, tableKey, currentTableEntry, effectiveYearId, effectiveClassId, debouncedSearch, page, perPage, dispatch]);
+
+    useEffect(() => () => editAbortRef.current?.abort(), []);
 
     const activeClassInfo = useMemo(
-        () => classes.find((c) => c.name === selectedRombel) || classes[0] || { name: selectedRombel, campus: 'Putra', homeroom: 'Ust. Ahmad Fauzi, M.Kom.' },
-        [classes, selectedRombel],
+        () => classOptions.find((c) => String(c.id) === effectiveClassId) || classOptions[0] || {
+            class_name: 'X PPLG 1',
+            campus_unit: 'Putra',
+            homeroom_teacher_name: '-',
+            major_name: '-',
+        },
+        [classOptions, effectiveClassId],
     );
 
-    const rombelSlots = useMemo(
-        () => slots.filter((s) => s.rombel === selectedRombel),
-        [slots, selectedRombel],
-    );
+    const rombelSlots = currentMatrixEntry?.items || [];
 
     const summaryStats = useMemo(() => {
-        const totalJp = rombelSlots.reduce((sum, s) => sum + Number(s.jp || 2), 0);
+        const totalJp = rombelSlots.reduce((sum, s) => sum + Number(s.jp_count || 2), 0);
         const maxJp = 36;
         const pct = Math.min(100, Math.round((totalJp / maxJp) * 100));
         const byCat = { PRODUKTIF: 0, NORMATIF: 0, ADAPTIF: 0, MULOK: 0 };
         rombelSlots.forEach((s) => {
-            byCat[s.category] = (byCat[s.category] || 0) + Number(s.jp || 2);
+            byCat[s.category] = (byCat[s.category] || 0) + Number(s.jp_count || 2);
         });
         return {
             totalJp,
             maxJp,
             emptyJp: Math.max(0, maxJp - totalJp),
             pct,
-            uniqueSubjects: new Set(rombelSlots.map((s) => s.subject)).size,
+            uniqueSubjects: new Set(rombelSlots.map((s) => s.subject_id)).size,
             byCat,
         };
     }, [rombelSlots]);
 
+    const closeModal = () => {
+        editAbortRef.current?.abort();
+        setShowModal(false);
+        setIsEditLoading(false);
+    };
+
     const openCreateModal = (presetDay = 'SENIN', presetJp = 'JP1') => {
+        editAbortRef.current?.abort();
         setEditingId(null);
+        setIsEditLoading(false);
+        const firstSubject = subjectOptions[0];
         setForm({
-            day: presetDay,
-            jpKey: presetJp,
-            category: 'PRODUKTIF',
-            code: 'RPL-WEB',
-            subject: 'Pemrograman Web & Mobile',
-            teacher: 'Ust. Ahmad Fauzi, M.Kom.',
-            room: `Ruang Teori ${selectedRombel}`,
-            jp: 2,
+            day_name: presetDay,
+            jp_slot: presetJp,
+            category: firstSubject ? mapSubjectTypeToCategory(firstSubject.subject_type) : 'PRODUKTIF',
+            subject_id: firstSubject ? String(firstSubject.id) : '',
+            teacher_name: firstSubject?.lead_teacher_name || '',
+            room_name: `Ruang Teori ${activeClassInfo.class_name}`,
+            jp_count: 2,
+            notes: '',
         });
         setShowModal(true);
     };
 
-    const openEditModal = (slot) => {
+    const openEditModal = async (slot) => {
+        const recordKey = String(slot.id);
         setEditingId(slot.id);
-        setForm({
-            day: slot.day,
-            jpKey: slot.jpKey,
-            category: slot.category,
-            code: slot.code,
-            subject: slot.subject,
-            teacher: slot.teacher,
-            room: slot.room,
-            jp: slot.jp,
-        });
         setShowModal(true);
+
+        const baseForm = {
+            day_name: slot.day_name || 'SENIN',
+            jp_slot: slot.jp_slot || 'JP1',
+            category: slot.category || 'PRODUKTIF',
+            subject_id: slot.subject_id ? String(slot.subject_id) : '',
+            teacher_name: slot.teacher_name || '',
+            room_name: slot.room_name || '',
+            jp_count: slot.jp_count ?? 2,
+        };
+
+        const hasCachedNotes = Object.hasOwn(detailsCache, recordKey) || Object.hasOwn(slot, 'notes');
+        if (hasCachedNotes) {
+            const storedNotes = Object.hasOwn(detailsCache, recordKey) ? detailsCache[recordKey] : slot.notes;
+            setForm({ ...baseForm, notes: storedNotes || '' });
+            setIsEditLoading(false);
+            return;
+        }
+
+        setForm({ ...baseForm, notes: '' });
+        setIsEditLoading(true);
+        const seq = ++editSeqRef.current;
+
+        try {
+            let promise = editInFlightRef.current.get(recordKey);
+            if (!promise) {
+                editAbortRef.current?.abort();
+                const controller = new AbortController();
+                editAbortRef.current = controller;
+
+                promise = fetch(`/akademik/jadwal/${slot.id}`, {
+                    method: 'GET',
+                    headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                    signal: controller.signal,
+                })
+                    .then(async (response) => {
+                        if (!response.ok) throw new Error('Gagal memuat catatan slot jadwal.');
+                        return response.json();
+                    })
+                    .then((payload) => {
+                        const fetchedNotes = payload?.data?.notes ?? '';
+                        dispatch(setScheduleDetailCache({ id: slot.id, notes: fetchedNotes }));
+                        return fetchedNotes;
+                    })
+                    .finally(() => {
+                        editInFlightRef.current.delete(recordKey);
+                    });
+
+                editInFlightRef.current.set(recordKey, promise);
+            }
+
+            const notesValue = await promise;
+            if (editSeqRef.current !== seq) return;
+            setForm({ ...baseForm, notes: notesValue || '' });
+        } catch (error) {
+            if (error?.name === 'AbortError') return;
+            toast.error(error?.message || 'Gagal memuat catatan slot jadwal.');
+        } finally {
+            if (editSeqRef.current === seq) setIsEditLoading(false);
+        }
     };
 
     const handleSaveSlot = (e) => {
         e.preventDefault();
-        if (editingId) {
-            setSlots((prev) =>
-                prev.map((item) => (item.id === editingId ? { ...item, ...form } : item)),
-            );
-            toast.success(`Slot ${form.day} ${form.jpKey} untuk ${selectedRombel} diperbarui.`);
-        } else {
-            setSlots((prev) => [
-                ...prev.filter((item) => !(item.rombel === selectedRombel && item.day === form.day && item.jpKey === form.jpKey)),
-                { id: `SLOT-${Date.now()}`, rombel: selectedRombel, ...form },
-            ]);
-            toast.success(`Jadwal ${form.subject} dialokasikan pada ${form.day} (${form.jpKey}).`);
-        }
-        setShowModal(false);
+        runLocked(async () => {
+            const payload = {
+                academic_year_id: Number(effectiveYearId),
+                class_id: Number(effectiveClassId),
+                subject_id: Number(form.subject_id),
+                teacher_name: sanitizeText(form.teacher_name, 140),
+                campus_unit: activeClassInfo.campus_unit === 'Putri' ? 'Putri' : 'Putra',
+                day_name: form.day_name,
+                jp_slot: form.jp_slot,
+                jp_count: clampNumber(form.jp_count, 1, 6, 2),
+                category: form.category,
+                room_name: sanitizeText(form.room_name, 80),
+                notes: sanitizeText(form.notes, 1000) || null,
+            };
+
+            if (!payload.academic_year_id || !payload.class_id || !payload.subject_id || !payload.teacher_name || !payload.room_name) {
+                toast.error('Rombel, mata pelajaran, guru pengampu, dan ruangan wajib diisi.');
+                return;
+            }
+
+            const isEditing = Boolean(editingId);
+            const url = isEditing ? `/akademik/jadwal/${editingId}` : '/akademik/jadwal';
+            const method = isEditing ? 'PUT' : 'POST';
+
+            const response = await fetch(url, {
+                method,
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': getCsrfToken(),
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                body: JSON.stringify(payload),
+            });
+
+            const json = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                const firstError = json?.errors ? Object.values(json.errors).flat()[0] : null;
+                toast.error(firstError || json?.message || 'Gagal menyimpan slot jadwal.');
+                return;
+            }
+
+            dispatch(patchScheduleAfterMutation({ item: json.data }));
+            toast.success(json.message || 'Slot jadwal berhasil disimpan.');
+            setShowModal(false);
+        });
     };
 
     const handleDeleteSlot = (slot) => {
-        setSlots((prev) => prev.filter((item) => item.id !== slot.id));
-        toast.info(`Slot ${slot.subject} (${slot.day} ${slot.jpKey}) dihapus dari ${selectedRombel}.`);
+        runLocked(async () => {
+            const response = await fetch(`/akademik/jadwal/${slot.id}`, {
+                method: 'DELETE',
+                headers: {
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': getCsrfToken(),
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+            });
+
+            const json = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                toast.error(json?.message || 'Gagal menghapus slot jadwal.');
+                return;
+            }
+
+            dispatch(patchScheduleAfterMutation({ deletedId: slot.id }));
+            toast.info(json.message || 'Slot jadwal dihapus.');
+        });
     };
+
+    const rombelComboOptions = useMemo(
+        () =>
+            classOptions.map((c) => ({
+                value: String(c.id),
+                label: c.class_name,
+                description: `Unit SMK ${c.campus_unit} • Wali: ${c.homeroom_teacher_name}`,
+            })),
+        [classOptions],
+    );
 
     const tableColumns = useMemo(
         () => [
-            { header: 'Hari', accessorKey: 'day', cell: ({ getValue }) => <Badge tone="emerald">{getValue()}</Badge> },
-            { header: 'Jam / JP', accessorKey: 'jpKey', cell: ({ getValue }) => <span className="font-mono font-bold text-slate-800">{getValue()}</span> },
+            { header: 'Hari', accessorKey: 'day_name', cell: ({ getValue }) => <Badge tone="emerald">{getValue()}</Badge> },
+            { header: 'Jam / JP', accessorKey: 'jp_slot', cell: ({ getValue }) => <span className="font-mono font-bold text-slate-800">{getValue()}</span> },
             {
                 header: 'Mata Pelajaran',
-                accessorKey: 'subject',
+                accessorKey: 'subject_name',
                 cell: ({ row }) => (
                     <div>
-                        <p className="font-semibold text-slate-900">{row.original.subject}</p>
-                        <p className="text-[11px] font-mono text-slate-400">{row.original.code}</p>
+                        <p className="font-semibold text-slate-900">{row.original.subject_name}</p>
+                        <p className="text-[11px] font-mono text-slate-400">{row.original.subject_code}</p>
                     </div>
                 ),
             },
             { header: 'Kategori', accessorKey: 'category', cell: ({ getValue }) => <span className={`px-2 py-0.5 rounded-sm border text-[10px] font-bold ${CATEGORY_COLORS[getValue()] || ''}`}>{getValue()}</span> },
-            { header: 'Guru Pengampu', accessorKey: 'teacher' },
-            { header: 'Ruangan', accessorKey: 'room' },
-            { header: 'Beban', accessorKey: 'jp', cell: ({ getValue }) => <span className="font-bold text-slate-800">{getValue()} JP</span> },
+            { header: 'Guru Pengampu', accessorKey: 'teacher_name' },
+            { header: 'Ruangan', accessorKey: 'room_name' },
+            { header: 'Beban', accessorKey: 'jp_count', cell: ({ getValue }) => <span className="font-bold text-slate-800">{getValue()} JP</span> },
+            {
+                id: 'actions',
+                header: 'Aksi',
+                meta: { align: 'right' },
+                enableSorting: false,
+                cell: ({ row }) => (
+                    <div className="inline-flex items-center gap-1">
+                        <button
+                            type="button"
+                            disabled={isLocked}
+                            onClick={() => openEditModal(row.original)}
+                            title="Edit Jadwal"
+                            className="p-1.5 rounded-sm text-slate-400 hover:text-emerald-700 hover:bg-emerald-50 cursor-pointer"
+                        >
+                            <Edit3 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                            type="button"
+                            disabled={isLocked}
+                            onClick={() => handleDeleteSlot(row.original)}
+                            title="Hapus Slot"
+                            className="p-1.5 rounded-sm text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                        >
+                            <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                    </div>
+                ),
+            },
         ],
-        [],
+        [isLocked, detailsCache],
     );
+
+    const tableRows = currentTableEntry?.items || [];
+    const tableMeta = currentTableEntry?.meta || {
+        current_page: page,
+        last_page: 1,
+        per_page: perPage,
+        total: 0,
+        from: 0,
+        to: 0,
+    };
+
+    const activeYearLabel = yearOptions.find((y) => String(y.id) === effectiveYearId)?.name || '2026/2027';
 
     return (
         <AppLayout
@@ -225,7 +518,6 @@ export default function AkademikJadwal({ selectedClassFilter = 'all' }) {
                 description="Penyusunan jadwal mingguan bebas bentrok guru, ruangan, dan jam kosong per rombel."
             />
 
-            {/* Top Control & Metadata Card */}
             <div className="bg-white rounded-sm border border-slate-200/90 shadow-2xs p-4 space-y-3">
                 <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-2.5">
@@ -235,9 +527,14 @@ export default function AkademikJadwal({ selectedClassFilter = 'all' }) {
                                 size="sm"
                                 className="w-48"
                                 clearable={false}
-                                options={rombelOptions}
-                                value={selectedRombel}
-                                onChange={(val) => val && setSelectedRombel(val)}
+                                options={rombelComboOptions}
+                                value={effectiveClassId}
+                                onChange={(val) => {
+                                    if (val) {
+                                        setSelectedClassId(val);
+                                        setPage(1);
+                                    }
+                                }}
                                 placeholder="Pilih rombel..."
                             />
                         </div>
@@ -266,12 +563,15 @@ export default function AkademikJadwal({ selectedClassFilter = 'all' }) {
                         <Select
                             inlinePrefix="T.A.:"
                             size="sm"
-                            value={academicYear}
-                            onChange={(e) => setAcademicYear(e.target.value)}
-                            options={[
-                                { value: '2026/2027', label: '2026/2027 Ganjil' },
-                                { value: '2025/2026', label: '2025/2026 Genap' },
-                            ]}
+                            value={effectiveYearId}
+                            onChange={(e) => {
+                                setSelectedYearId(e.target.value);
+                                setPage(1);
+                            }}
+                            options={yearOptions.map((y) => ({
+                                value: String(y.id),
+                                label: y.is_active ? `${y.name} (Aktif)` : y.name,
+                            }))}
                         />
                     </div>
 
@@ -288,31 +588,29 @@ export default function AkademikJadwal({ selectedClassFilter = 'all' }) {
                             Master Mapel
                         </Button>
                         <Button variant="primary" size="sm" leftIcon={Plus} onClick={() => openCreateModal()}>
-                            + Alokasikan Jadwal
+                            Alokasikan Jadwal
                         </Button>
                     </div>
                 </div>
 
-                {/* Metadata Strip */}
                 <div className="pt-2.5 border-t border-slate-100 flex flex-wrap items-center gap-x-6 gap-y-1.5 text-xs">
                     <div className="flex items-center gap-1.5">
                         <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">WALI KELAS:</span>
                         <User className="w-3.5 h-3.5 text-slate-400" />
-                        <span className="font-semibold text-slate-800">{activeClassInfo.homeroom}</span>
+                        <span className="font-semibold text-slate-800">{activeClassInfo.homeroom_teacher_name}</span>
                     </div>
                     <div className="flex items-center gap-1.5">
                         <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">BASECLASS:</span>
                         <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                        <span className="font-semibold text-slate-800">Ruang Teori {selectedRombel}</span>
+                        <span className="font-semibold text-slate-800">Ruang Teori {activeClassInfo.class_name}</span>
                     </div>
                     <div className="flex items-center gap-1.5">
                         <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">JURUSAN:</span>
-                        <span className="font-semibold text-slate-800">{inferMajor(selectedRombel)}</span>
+                        <span className="font-semibold text-slate-800">{activeClassInfo.major_name}</span>
                     </div>
                 </div>
             </div>
 
-            {/* 3 Summary KPI Row (Reference Layout) */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                 <div className="bg-white rounded-sm border border-slate-200/90 p-4 shadow-2xs flex flex-col justify-between gap-2.5">
                     <div className="flex items-center justify-between gap-2 text-xs">
@@ -346,7 +644,7 @@ export default function AkademikJadwal({ selectedClassFilter = 'all' }) {
                             <p className="text-[11px] text-emerald-700">Guru dan ruangan bebas tumpang tindih</p>
                         </div>
                     </div>
-                    <p className="text-[10px] text-slate-400">Otomatis dicek antar seluruh rombel dan jenjang ({academicYear})</p>
+                    <p className="text-[10px] text-slate-400">Otomatis dicek antar seluruh rombel dan jenjang ({activeYearLabel})</p>
                 </div>
 
                 <div className="bg-white rounded-sm border border-slate-200/90 p-4 shadow-2xs space-y-2.5">
@@ -374,7 +672,6 @@ export default function AkademikJadwal({ selectedClassFilter = 'all' }) {
                 </div>
             </div>
 
-            {/* Chrome-style Tabs Wrapper */}
             <Tabs
                 activeTab={viewMode}
                 onChange={setViewMode}
@@ -386,249 +683,313 @@ export default function AkademikJadwal({ selectedClassFilter = 'all' }) {
                 ]}
                 actions={(
                     <p className="text-[11px] font-medium text-slate-500">
-                        Master Matriks Jadwal Mingguan KBM — {selectedRombel}
+                        Master Matriks Jadwal Mingguan KBM — {activeClassInfo.class_name}
                     </p>
                 )}
             >
-            {/* Mode 1: Full Weekly Schedule Matrix Grid */}
-            {viewMode === 'matrix' ? (
-                <div className="bg-white rounded-sm border border-slate-200/90 overflow-x-auto">
-                    <table className="w-full min-w-[980px] text-xs border-collapse">
-                        <thead>
-                            <tr className="bg-[#044735] text-white">
-                                <th className="w-28 px-3 py-2.5 text-center font-bold uppercase tracking-wider border-r border-white/15">
-                                    JP / JAM
-                                </th>
-                                {DAYS.map((day) => {
-                                    const dayCount = rombelSlots.filter((s) => s.day === day).length;
-                                    return (
-                                        <th key={day} className="px-3 py-2.5 text-center border-r border-white/15 last:border-r-0">
-                                            <p className="font-bold tracking-wide">{day}</p>
-                                            <p className="text-[10px] font-normal text-emerald-200/85">
-                                                {dayCount} Sesi Belajar
-                                            </p>
-                                        </th>
-                                    );
-                                })}
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-200">
-                            {JP_ROWS.map((row) =>
-                                row.type === 'break' ? (
-                                    <tr key={row.key} className="bg-amber-50/90">
-                                        <td className="px-3 py-2.5 text-center border-r border-amber-200/80">
-                                            <p className="font-bold text-amber-800 text-[11px]">{row.label}</p>
-                                            <p className="text-[10px] font-mono text-amber-700">{row.time}</p>
-                                        </td>
-                                        <td colSpan={DAYS.length} className="px-4 py-2.5 text-center">
-                                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-800">
-                                                <Sparkles className="w-3.5 h-3.5 text-amber-600" />
-                                                {row.note}
-                                            </span>
-                                        </td>
-                                    </tr>
-                                ) : (
-                                    <tr key={row.key} className="align-top">
-                                        <td className="px-3 py-3 text-center bg-slate-50/80 border-r border-slate-200 align-middle">
-                                            <p className="font-bold text-slate-900">{row.label}</p>
-                                            <p className="text-[10px] font-mono text-slate-500 mt-0.5">{row.time}</p>
-                                        </td>
-                                        {DAYS.map((day) => {
-                                            const cellSlot = rombelSlots.find(
-                                                (s) => s.day === day && s.jpKey === row.key,
-                                            );
-                                            return (
-                                                <td key={`${day}-${row.key}`} className="p-2 border-r border-slate-100 last:border-r-0 w-[15%] bg-white">
-                                                    {cellSlot ? (
-                                                        <div className="h-full rounded-sm border border-slate-200/90 bg-white hover:border-emerald-500 p-2.5 flex flex-col justify-between gap-2 transition-colors shadow-2xs">
-                                                            <div>
-                                                                <div className="flex items-center justify-between gap-1 text-[9px] font-bold uppercase tracking-wider">
-                                                                    <span className={`px-1.5 py-0.5 rounded-sm border ${CATEGORY_COLORS[cellSlot.category] || ''}`}>
-                                                                        {cellSlot.category}
-                                                                    </span>
-                                                                    <span className="font-mono text-slate-400">{cellSlot.code}</span>
-                                                                </div>
-                                                                <h4 className="font-bold text-slate-900 text-xs mt-1.5 leading-snug">
-                                                                    {cellSlot.subject}
-                                                                </h4>
-                                                                <p className="text-[11px] text-slate-500 mt-1 flex items-center gap-1 truncate">
-                                                                    <User className="w-3 h-3 text-slate-400 shrink-0" />
-                                                                    <span className="truncate">{cellSlot.teacher}</span>
-                                                                </p>
-                                                            </div>
-
-                                                            <div className="pt-1.5 border-t border-slate-100 flex items-center justify-between gap-1">
-                                                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm bg-slate-50 border border-slate-200 text-[10px] text-slate-600 truncate max-w-[110px]">
-                                                                    <MapPin className="w-2.5 h-2.5 text-slate-400 shrink-0" />
-                                                                    <span className="truncate">{cellSlot.room}</span>
-                                                                </span>
-                                                                <div className="flex items-center gap-0.5 shrink-0">
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() => openEditModal(cellSlot)}
-                                                                        title="Edit Jadwal"
-                                                                        className="p-1 rounded-sm text-slate-400 hover:text-emerald-700 hover:bg-emerald-50 cursor-pointer"
-                                                                    >
-                                                                        <Edit3 className="w-3 h-3" />
-                                                                    </button>
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() => handleDeleteSlot(cellSlot)}
-                                                                        title="Hapus Slot"
-                                                                        className="p-1 rounded-sm text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
-                                                                    >
-                                                                        <Trash2 className="w-3 h-3" />
-                                                                    </button>
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                    ) : (
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => openCreateModal(day, row.key)}
-                                                            className="w-full min-h-[104px] rounded-sm border border-dashed border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40 text-slate-400 hover:text-emerald-700 flex flex-col items-center justify-center gap-1 text-[11px] font-medium cursor-pointer transition-colors"
-                                                        >
-                                                            <Plus className="w-3.5 h-3.5" />
-                                                            <span>Isi Slot</span>
-                                                        </button>
-                                                    )}
-                                                </td>
-                                            );
-                                        })}
-                                    </tr>
-                                ),
-                            )}
-                        </tbody>
-                    </table>
-                </div>
-            ) : null}
-
-            {/* Mode 2: Focus 1 Day */}
-            {viewMode === 'focus' ? (
-                <div className="bg-white rounded-sm border border-slate-200 p-4 space-y-4">
-                    <div className="flex flex-wrap gap-1.5 border-b border-slate-100 pb-3">
-                        {DAYS.map((d) => (
-                            <Button
-                                key={d}
-                                variant={focusDay === d ? 'primary' : 'secondary'}
-                                size="xs"
-                                onClick={() => setFocusDay(d)}
-                            >
-                                {d}
-                            </Button>
-                        ))}
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                        {JP_ROWS.filter((r) => r.type === 'lesson').map((row) => {
-                            const slot = rombelSlots.find((s) => s.day === focusDay && s.jpKey === row.key);
-                            return (
-                                <div key={row.key} className="rounded-sm border border-slate-200 p-3.5 bg-slate-50/50 space-y-2">
-                                    <div className="flex items-center justify-between text-xs">
-                                        <span className="font-bold text-slate-900">{row.label}</span>
-                                        <span className="font-mono text-[11px] text-slate-500">{row.time}</span>
-                                    </div>
-                                    {slot ? (
-                                        <>
-                                            <h4 className="font-bold text-slate-900 text-sm">{slot.subject}</h4>
-                                            <p className="text-xs text-slate-600">{slot.teacher}</p>
-                                            <p className="text-[11px] text-slate-500">{slot.room}</p>
-                                        </>
+                {viewMode === 'matrix' ? (
+                    <div className="bg-white rounded-sm border border-slate-200/90 overflow-x-auto">
+                        <table className="w-full min-w-[980px] text-xs border-collapse">
+                            <thead>
+                                <tr className="bg-[#044735] text-white">
+                                    <th className="w-28 px-3 py-2.5 text-center font-bold uppercase tracking-wider border-r border-white/15">
+                                        JP / JAM
+                                    </th>
+                                    {DAYS.map((day) => {
+                                        const dayCount = rombelSlots.filter((s) => s.day_name === day).length;
+                                        return (
+                                            <th key={day} className="px-3 py-2.5 text-center border-r border-white/15 last:border-r-0">
+                                                <p className="font-bold tracking-wide">{day}</p>
+                                                <p className="text-[10px] font-normal text-emerald-200/85">
+                                                    {dayCount} Sesi Belajar
+                                                </p>
+                                            </th>
+                                        );
+                                    })}
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-200">
+                                {JP_ROWS.map((row) =>
+                                    row.type === 'break' ? (
+                                        <tr key={row.key} className="bg-amber-50/90">
+                                            <td className="px-3 py-2.5 text-center border-r border-amber-200/80">
+                                                <p className="font-bold text-amber-800 text-[11px]">{row.label}</p>
+                                                <p className="text-[10px] font-mono text-amber-700">{row.time}</p>
+                                            </td>
+                                            <td colSpan={DAYS.length} className="px-4 py-2.5 text-center">
+                                                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-800">
+                                                    <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+                                                    {row.note}
+                                                </span>
+                                            </td>
+                                        </tr>
                                     ) : (
-                                        <Button variant="outline" size="xs" leftIcon={Plus} onClick={() => openCreateModal(focusDay, row.key)}>
-                                            Tambah Jadwal {focusDay}
-                                        </Button>
-                                    )}
-                                </div>
-                            );
-                        })}
-                    </div>
-                </div>
-            ) : null}
+                                        <tr key={row.key} className="align-top">
+                                            <td className="px-3 py-3 text-center bg-slate-50/80 border-r border-slate-200 align-middle">
+                                                <p className="font-bold text-slate-900">{row.label}</p>
+                                                <p className="text-[10px] font-mono text-slate-500 mt-0.5">{row.time}</p>
+                                            </td>
+                                            {DAYS.map((day) => {
+                                                if (isMatrixLoading) {
+                                                    return (
+                                                        <td key={`${day}-${row.key}`} className="p-2 border-r border-slate-100 last:border-r-0 w-[15%] bg-white">
+                                                            <div className="min-h-[104px] rounded-sm border border-slate-100 bg-slate-50/60 p-2.5 space-y-2 animate-pulse">
+                                                                <div className="h-3 w-16 bg-slate-200/80 rounded-sm" />
+                                                                <div className="h-4 w-full bg-slate-200/90 rounded-sm" />
+                                                                <div className="h-3 w-24 bg-slate-100 rounded-sm" />
+                                                            </div>
+                                                        </td>
+                                                    );
+                                                }
 
-            {/* Mode 3: Detailed TanStack Table */}
-            {viewMode === 'table' ? (
-                <DataTable
-                    title={`Daftar Jadwal Rinci — ${selectedRombel}`}
-                    subtitle="Tabel terstruktur jadwal mingguan KBM dengan pencarian & ekspor CSV."
-                    countLabel="Slot"
-                    data={rombelSlots}
-                    columns={tableColumns}
-                    exportFilename={`jadwal-${selectedRombel.toLowerCase().replace(/\s+/g, '-')}.csv`}
-                />
-            ) : null}
+                                                const cellSlot = rombelSlots.find(
+                                                    (s) => s.day_name === day && s.jp_slot === row.key,
+                                                );
+                                                return (
+                                                    <td key={`${day}-${row.key}`} className="p-2 border-r border-slate-100 last:border-r-0 w-[15%] bg-white">
+                                                        {cellSlot ? (
+                                                            <div className="h-full rounded-sm border border-slate-200/90 bg-white hover:border-emerald-500 p-2.5 flex flex-col justify-between gap-2 transition-colors shadow-2xs">
+                                                                <div>
+                                                                    <div className="flex items-center justify-between gap-1 text-[9px] font-bold uppercase tracking-wider">
+                                                                        <span className={`px-1.5 py-0.5 rounded-sm border ${CATEGORY_COLORS[cellSlot.category] || ''}`}>
+                                                                            {cellSlot.category}
+                                                                        </span>
+                                                                        <span className="font-mono text-slate-400">{cellSlot.subject_code}</span>
+                                                                    </div>
+                                                                    <h4 className="font-bold text-slate-900 text-xs mt-1.5 leading-snug">
+                                                                        {cellSlot.subject_name}
+                                                                    </h4>
+                                                                    <p className="text-[11px] text-slate-500 mt-1 flex items-center gap-1 truncate">
+                                                                        <User className="w-3 h-3 text-slate-400 shrink-0" />
+                                                                        <span className="truncate">{cellSlot.teacher_name}</span>
+                                                                    </p>
+                                                                </div>
+
+                                                                <div className="pt-1.5 border-t border-slate-100 flex items-center justify-between gap-1">
+                                                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm bg-slate-50 border border-slate-200 text-[10px] text-slate-600 truncate max-w-[110px]">
+                                                                        <MapPin className="w-2.5 h-2.5 text-slate-400 shrink-0" />
+                                                                        <span className="truncate">{cellSlot.room_name}</span>
+                                                                    </span>
+                                                                    <div className="flex items-center gap-0.5 shrink-0">
+                                                                        <button
+                                                                            type="button"
+                                                                            disabled={isLocked}
+                                                                            onClick={() => openEditModal(cellSlot)}
+                                                                            title="Edit Jadwal"
+                                                                            className="p-1 rounded-sm text-slate-400 hover:text-emerald-700 hover:bg-emerald-50 cursor-pointer"
+                                                                        >
+                                                                            <Edit3 className="w-3 h-3" />
+                                                                        </button>
+                                                                        <button
+                                                                            type="button"
+                                                                            disabled={isLocked}
+                                                                            onClick={() => handleDeleteSlot(cellSlot)}
+                                                                            title="Hapus Slot"
+                                                                            className="p-1 rounded-sm text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                                                        >
+                                                                            <Trash2 className="w-3 h-3" />
+                                                                        </button>
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                        ) : (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => openCreateModal(day, row.key)}
+                                                                className="w-full min-h-[104px] rounded-sm border border-dashed border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40 text-slate-400 hover:text-emerald-700 flex flex-col items-center justify-center gap-1 text-[11px] font-medium cursor-pointer transition-colors"
+                                                            >
+                                                                <Plus className="w-3.5 h-3.5" />
+                                                                <span>Isi Slot</span>
+                                                            </button>
+                                                        )}
+                                                    </td>
+                                                );
+                                            })}
+                                        </tr>
+                                    ),
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+                ) : null}
+
+                {viewMode === 'focus' ? (
+                    <div className="bg-white rounded-sm border border-slate-200 p-4 space-y-4">
+                        <div className="flex flex-wrap gap-1.5 border-b border-slate-100 pb-3">
+                            {DAYS.map((d) => (
+                                <Button
+                                    key={d}
+                                    variant={focusDay === d ? 'primary' : 'secondary'}
+                                    size="xs"
+                                    onClick={() => setFocusDay(d)}
+                                >
+                                    {d}
+                                </Button>
+                            ))}
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                            {JP_ROWS.filter((r) => r.type === 'lesson').map((row) => {
+                                const slot = rombelSlots.find((s) => s.day_name === focusDay && s.jp_slot === row.key);
+                                return (
+                                    <div key={row.key} className="rounded-sm border border-slate-200 p-3.5 bg-slate-50/50 space-y-2">
+                                        <div className="flex items-center justify-between text-xs">
+                                            <span className="font-bold text-slate-900">{row.label}</span>
+                                            <span className="font-mono text-[11px] text-slate-500">{row.time}</span>
+                                        </div>
+                                        {isMatrixLoading ? (
+                                            <div className="space-y-2 animate-pulse">
+                                                <div className="h-4 w-3/4 bg-slate-200/80 rounded-sm" />
+                                                <div className="h-3 w-1/2 bg-slate-100 rounded-sm" />
+                                            </div>
+                                        ) : slot ? (
+                                            <>
+                                                <h4 className="font-bold text-slate-900 text-sm">{slot.subject_name}</h4>
+                                                <p className="text-xs text-slate-600">{slot.teacher_name}</p>
+                                                <p className="text-[11px] text-slate-500">{slot.room_name}</p>
+                                            </>
+                                        ) : (
+                                            <Button variant="outline" size="xs" leftIcon={Plus} onClick={() => openCreateModal(focusDay, row.key)}>
+                                                Tambah Jadwal {focusDay}
+                                            </Button>
+                                        )}
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </div>
+                ) : null}
+
+                {viewMode === 'table' ? (
+                    <DataTable
+                        title={`Daftar Jadwal Rinci — ${activeClassInfo.class_name}`}
+                        subtitle="Tabel terstruktur jadwal mingguan KBM dengan pencarian & ekspor CSV."
+                        countLabel="Slot"
+                        searchPlaceholder="Cari mapel, guru, ruangan..."
+                        data={tableRows}
+                        columns={tableColumns}
+                        exportFilename={`jadwal-${activeClassInfo.class_name.toLowerCase().replace(/\s+/g, '-')}.csv`}
+                        preferenceKey="akademik_jadwal"
+                        loading={isTableLoading}
+                        skeletonRows={perPage}
+                        serverSide
+                        serverMeta={{
+                            currentPage: tableMeta.current_page,
+                            lastPage: tableMeta.last_page,
+                            perPage: tableMeta.per_page,
+                            total: tableMeta.total,
+                            from: tableMeta.from,
+                            to: tableMeta.to,
+                            searchValue: searchInput,
+                            onSearchChange: (val) => setSearchInput(val),
+                            onPageChange: (nextPage) => setPage(nextPage),
+                            onPerPageChange: (nextSize) => {
+                                setPerPage(nextSize);
+                                setPage(1);
+                            },
+                        }}
+                        onResetFilters={() => {
+                            setSearchInput('');
+                            setDebouncedSearch('');
+                            setPage(1);
+                        }}
+                    />
+                ) : null}
             </Tabs>
 
             <Modal
                 open={showModal}
-                onClose={() => setShowModal(false)}
-                title={editingId ? `Edit Slot Jadwal (${selectedRombel})` : `Alokasikan Jadwal — ${selectedRombel}`}
+                onClose={closeModal}
+                title={editingId ? `Edit Slot Jadwal (${activeClassInfo.class_name})` : `Alokasikan Jadwal — ${activeClassInfo.class_name}`}
                 subtitle="Validasi anti-bentrok guru dan ruang otomatis diperiksa saat penyimpanan."
                 maxWidth="max-w-lg"
             >
-                <form onSubmit={handleSaveSlot} className="space-y-3">
-                    <div className="grid grid-cols-2 gap-3">
-                        <Select
-                            label="Hari KBM"
-                            value={form.day}
-                            onChange={(e) => setForm((p) => ({ ...p, day: e.target.value }))}
-                            options={DAYS.map((d) => ({ value: d, label: d }))}
-                        />
-                        <Select
-                            label="Slot Jam (JP)"
-                            value={form.jpKey}
-                            onChange={(e) => setForm((p) => ({ ...p, jpKey: e.target.value }))}
-                            options={JP_ROWS.filter((r) => r.type === 'lesson').map((r) => ({ value: r.key, label: `${r.label} (${r.time})` }))}
-                        />
+                {isEditLoading ? (
+                    <div className="space-y-3 animate-pulse py-2">
+                        <div className="grid grid-cols-2 gap-3">
+                            <div className="h-9 bg-slate-100 rounded-sm" />
+                            <div className="h-9 bg-slate-100 rounded-sm" />
+                        </div>
+                        <div className="h-20 bg-slate-200/80 rounded-sm" />
                     </div>
-                    <div className="grid grid-cols-2 gap-3">
-                        <Select
-                            label="Kategori Mapel"
-                            value={form.category}
-                            onChange={(e) => setForm((p) => ({ ...p, category: e.target.value }))}
-                            options={[
-                                { value: 'PRODUKTIF', label: 'Produktif' },
-                                { value: 'NORMATIF', label: 'Normatif' },
-                                { value: 'ADAPTIF', label: 'Adaptif' },
-                                { value: 'MULOK', label: 'Mulok Pesantren' },
-                            ]}
+                ) : (
+                    <form onSubmit={handleSaveSlot} className="space-y-3">
+                        <div className="grid grid-cols-2 gap-3">
+                            <Select
+                                label="Hari KBM"
+                                value={form.day_name}
+                                onChange={(e) => setForm((p) => ({ ...p, day_name: e.target.value }))}
+                                options={DAYS.map((d) => ({ value: d, label: d }))}
+                            />
+                            <Select
+                                label="Slot Jam (JP)"
+                                value={form.jp_slot}
+                                onChange={(e) => setForm((p) => ({ ...p, jp_slot: e.target.value }))}
+                                options={JP_ROWS.filter((r) => r.type === 'lesson').map((r) => ({ value: r.key, label: `${r.label} (${r.time})` }))}
+                            />
+                        </div>
+                        <div className="grid grid-cols-2 gap-3">
+                            <Select
+                                label="Mata Pelajaran"
+                                value={form.subject_id}
+                                onChange={(e) => {
+                                    const nextId = e.target.value;
+                                    const matched = subjectOptions.find((s) => String(s.id) === nextId);
+                                    setForm((p) => ({
+                                        ...p,
+                                        subject_id: nextId,
+                                        teacher_name: matched?.lead_teacher_name || p.teacher_name,
+                                        category: matched ? mapSubjectTypeToCategory(matched.subject_type) : p.category,
+                                    }));
+                                }}
+                                options={subjectOptions.map((s) => ({
+                                    value: String(s.id),
+                                    label: `${s.subject_code} — ${s.subject_name}`,
+                                }))}
+                            />
+                            <Select
+                                label="Kategori Mapel"
+                                value={form.category}
+                                onChange={(e) => setForm((p) => ({ ...p, category: e.target.value }))}
+                                options={[
+                                    { value: 'PRODUKTIF', label: 'Produktif' },
+                                    { value: 'NORMATIF', label: 'Normatif' },
+                                    { value: 'ADAPTIF', label: 'Adaptif' },
+                                    { value: 'MULOK', label: 'Mulok Pesantren' },
+                                ]}
+                            />
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <Input
+                                label="Guru Pengampu"
+                                required
+                                value={form.teacher_name}
+                                onChange={(e) => setForm((p) => ({ ...p, teacher_name: e.target.value }))}
+                            />
+                            <Input
+                                label="Ruangan / Lab"
+                                required
+                                value={form.room_name}
+                                onChange={(e) => setForm((p) => ({ ...p, room_name: e.target.value }))}
+                            />
+                        </div>
+                        <Textarea
+                            label="Catatan Slot Jadwal (Opsional)"
+                            rows={2}
+                            value={form.notes}
+                            onChange={(e) => setForm((p) => ({ ...p, notes: e.target.value }))}
+                            placeholder="Catatan praktikum, alat lab, atau pembagian sesi..."
                         />
-                        <Input
-                            label="Kode Mapel"
-                            value={form.code}
-                            onChange={(e) => setForm((p) => ({ ...p, code: e.target.value }))}
-                            placeholder="RPL-WEB"
-                        />
-                    </div>
-                    <Input
-                        label="Mata Pelajaran"
-                        required
-                        value={form.subject}
-                        onChange={(e) => setForm((p) => ({ ...p, subject: e.target.value }))}
-                    />
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <Input
-                            label="Guru Pengampu"
-                            required
-                            value={form.teacher}
-                            onChange={(e) => setForm((p) => ({ ...p, teacher: e.target.value }))}
-                        />
-                        <Input
-                            label="Ruangan / Lab"
-                            required
-                            value={form.room}
-                            onChange={(e) => setForm((p) => ({ ...p, room: e.target.value }))}
-                        />
-                    </div>
-                    <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">
-                        <Button variant="secondary" size="sm" onClick={() => setShowModal(false)}>
-                            Batal
-                        </Button>
-                        <Button type="submit" variant="primary" size="sm">
-                            {editingId ? 'Simpan Perubahan' : 'Alokasikan Slot'}
-                        </Button>
-                    </div>
-                </form>
+                        <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">
+                            <Button variant="secondary" size="sm" onClick={closeModal}>
+                                Batal
+                            </Button>
+                            <Button type="submit" variant="primary" size="sm" loading={isLocked}>
+                                {editingId ? 'Simpan Perubahan' : 'Alokasikan Slot'}
+                            </Button>
+                        </div>
+                    </form>
+                )}
             </Modal>
         </AppLayout>
     );

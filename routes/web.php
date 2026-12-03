@@ -1,11 +1,11 @@
 <?php
 
 use App\Http\Controllers\AcademicCalendarEventController;
+use App\Http\Controllers\AcademicScheduleController;
 use App\Http\Controllers\AcademicYearController;
 use App\Http\Controllers\MajorController;
 use App\Http\Controllers\SchoolClassController;
 use App\Http\Controllers\SubjectController;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -16,17 +16,14 @@ Route::inertia('/admin/dashboard', 'Dashboard/Index')->name('admin.dashboard');
 
 // Modul SMK Akademik & Kurikulum (Pure React Redux State)
 Route::prefix('akademik')->name('akademik.')->group(function () {
-    Route::get('/', function (Request $request): Response {
-        return Inertia::render('Akademik/Jadwal', [
-            'selectedClassFilter' => $request->query('kelas', 'all'),
-        ]);
-    })->name('index');
-
-    Route::get('/jadwal', function (Request $request): Response {
-        return Inertia::render('Akademik/Jadwal', [
-            'selectedClassFilter' => $request->query('kelas', 'all'),
-        ]);
-    })->name('jadwal');
+    Route::get('/', [AcademicScheduleController::class, 'index'])->name('index');
+    Route::get('/jadwal', [AcademicScheduleController::class, 'index'])->name('jadwal');
+    Route::get('/jadwal/matrix', [AcademicScheduleController::class, 'matrix'])->name('jadwal.matrix');
+    Route::get('/jadwal/records', [AcademicScheduleController::class, 'records'])->name('jadwal.records');
+    Route::get('/jadwal/{schedule}', [AcademicScheduleController::class, 'show'])->whereNumber('schedule')->name('jadwal.show');
+    Route::post('/jadwal', [AcademicScheduleController::class, 'store'])->name('jadwal.store');
+    Route::put('/jadwal/{schedule}', [AcademicScheduleController::class, 'update'])->whereNumber('schedule')->name('jadwal.update');
+    Route::delete('/jadwal/{schedule}', [AcademicScheduleController::class, 'destroy'])->whereNumber('schedule')->name('jadwal.destroy');
 
     Route::get('/tahun-ajaran', [AcademicYearController::class, 'index'])->name('tahun-ajaran');
     Route::get('/tahun-ajaran/records', [AcademicYearController::class, 'records'])->name('tahun-ajaran.records');
@@ -133,8 +130,8 @@ Route::inertia('/setting', 'Pengaturan/Setting');
 
 // Admin Alias Routes
 Route::prefix('admin/akademik')->group(function () {
-    Route::inertia('/', 'Akademik/Jadwal');
-    Route::inertia('/jadwal', 'Akademik/Jadwal');
+    Route::get('/', [AcademicScheduleController::class, 'index']);
+    Route::get('/jadwal', [AcademicScheduleController::class, 'index']);
     Route::get('/tahun-ajaran', [AcademicYearController::class, 'index']);
     Route::get('/jurusan', [MajorController::class, 'index']);
     Route::get('/rombel', [SchoolClassController::class, 'index']);
