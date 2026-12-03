@@ -17,14 +17,15 @@ export default function PresensiMapel() {
 
     const [campusFilter, setCampusFilter] = useState('all');
     const [majorFilter, setMajorFilter] = useState('all');
+    const [searchQuery, setSearchQuery] = useState('');
     const [page, setPage] = useState(1);
-    const [perPage] = useState(10);
+    const [perPage, setPerPage] = useState(10);
     const [isLoading, setIsLoading] = useState(false);
 
     const abortRef = useRef(null);
     const seqRef = useRef(0);
 
-    const cacheKey = useMemo(() => `MAPEL|${campusFilter}|${page}|${perPage}|`, [campusFilter, page, perPage]);
+    const cacheKey = useMemo(() => `MAPEL|${campusFilter}|${majorFilter}|${page}|${perPage}|${searchQuery}`, [campusFilter, majorFilter, page, perPage, searchQuery]);
     const activePageData = cachedPages[cacheKey];
     const items = activePageData?.items || [];
     const meta = activePageData?.meta || { current_page: 1, last_page: 1, per_page: perPage, total: 0 };
@@ -40,9 +41,11 @@ export default function PresensiMapel() {
         try {
             const params = new URLSearchParams({
                 campus: campusFilter,
+                major: majorFilter,
                 page: String(page),
                 per_page: String(perPage),
             });
+            if (searchQuery.trim()) params.set('search', searchQuery.trim());
             const res = await fetch(`/presensi/mapel/records?${params.toString()}`, {
                 headers: { Accept: 'application/json' },
                 signal: controller.signal,
@@ -63,7 +66,7 @@ export default function PresensiMapel() {
         } finally {
             if (seq === seqRef.current) setIsLoading(false);
         }
-    }, [cacheKey, cachedPages, campusFilter, page, perPage, dispatch]);
+    }, [cacheKey, cachedPages, campusFilter, majorFilter, page, perPage, searchQuery, dispatch]);
 
     useEffect(() => {
         fetchSchedules();
@@ -244,7 +247,16 @@ export default function PresensiMapel() {
                     lastPage: meta.last_page,
                     perPage: meta.per_page,
                     total: meta.total,
+                    searchValue: searchQuery,
+                    onSearchChange: (val) => {
+                        setSearchQuery(val);
+                        setPage(1);
+                    },
                     onPageChange: (next) => setPage(next),
+                    onPerPageChange: (nextSize) => {
+                        setPerPage(nextSize);
+                        setPage(1);
+                    },
                 }}
                 preferenceKey="presensi_mapel_columns"
                 persistColumns
@@ -269,7 +281,10 @@ export default function PresensiMapel() {
                             inlinePrefix="Jurusan:"
                             size="sm"
                             value={majorFilter}
-                            onChange={(e) => setMajorFilter(e.target.value)}
+                            onChange={(e) => {
+                                setMajorFilter(e.target.value);
+                                setPage(1);
+                            }}
                             options={[
                                 { value: 'all', label: 'Semua Jurusan' },
                                 { value: 'PPLG', label: 'PPLG' },
@@ -282,6 +297,7 @@ export default function PresensiMapel() {
                 onResetFilters={() => {
                     setCampusFilter('all');
                     setMajorFilter('all');
+                    setSearchQuery('');
                     setPage(1);
                 }}
             />

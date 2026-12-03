@@ -23,8 +23,9 @@ export default function KesiswaanTakzir() {
     const summaryCache = useSelector((state) => state.kesiswaan?.pointTransactionCache?.summaryByKind?.PELANGGARAN || {});
 
     const [statusFilter, setStatusFilter] = useState('Dalam Pembinaan');
+    const [searchQuery, setSearchQuery] = useState('');
     const [page, setPage] = useState(1);
-    const [perPage] = useState(10);
+    const [perPage, setPerPage] = useState(10);
     const [isLoading, setIsLoading] = useState(false);
 
     const [detailModalOpen, setDetailModalOpen] = useState(false);
@@ -35,7 +36,7 @@ export default function KesiswaanTakzir() {
     const abortRef = useRef(null);
     const seqRef = useRef(0);
 
-    const cacheKey = useMemo(() => `TAKZIR|all|${statusFilter}|${page}|${perPage}|`, [statusFilter, page, perPage]);
+    const cacheKey = useMemo(() => `TAKZIR|all|${statusFilter}|${page}|${perPage}|${searchQuery}`, [statusFilter, page, perPage, searchQuery]);
     const activePageData = cachedPages[cacheKey];
     const items = activePageData?.items || [];
     const meta = activePageData?.meta || { current_page: 1, last_page: 1, per_page: perPage, total: 0 };
@@ -56,6 +57,7 @@ export default function KesiswaanTakzir() {
                 page: String(page),
                 per_page: String(perPage),
             });
+            if (searchQuery.trim()) params.set('search', searchQuery.trim());
             const res = await fetch(`/kesiswaan/poin/records?${params.toString()}`, {
                 headers: { Accept: 'application/json' },
                 signal: controller.signal,
@@ -79,7 +81,7 @@ export default function KesiswaanTakzir() {
         } finally {
             if (seq === seqRef.current) setIsLoading(false);
         }
-    }, [cacheKey, cachedPages, statusFilter, page, perPage, dispatch]);
+    }, [cacheKey, cachedPages, statusFilter, page, perPage, searchQuery, dispatch]);
 
     useEffect(() => {
         fetchRecords(false);
@@ -218,7 +220,16 @@ export default function KesiswaanTakzir() {
                     lastPage: meta.last_page,
                     perPage: meta.per_page,
                     total: meta.total,
+                    searchValue: searchQuery,
+                    onSearchChange: (val) => {
+                        setSearchQuery(val);
+                        setPage(1);
+                    },
                     onPageChange: (next) => setPage(next),
+                    onPerPageChange: (nextSize) => {
+                        setPerPage(nextSize);
+                        setPage(1);
+                    },
                 }}
                 preferenceKey="kesiswaan_takzir_columns"
                 persistColumns
@@ -241,6 +252,7 @@ export default function KesiswaanTakzir() {
                 )}
                 onResetFilters={() => {
                     setStatusFilter('Dalam Pembinaan');
+                    setSearchQuery('');
                     setPage(1);
                 }}
             />

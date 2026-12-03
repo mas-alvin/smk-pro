@@ -20,7 +20,7 @@ class MajorService
      */
     public function getPaginatedRecords(int $perPage, string $status, string $campusScope, string $search): array
     {
-        $clampedPerPage = max(5, min(50, $perPage));
+        $clampedPerPage = max(10, min(200, $perPage));
         $normalizedStatus = strtoupper(trim($status));
         $trimmedCampus = trim($campusScope);
         $trimmedSearch = trim($search);

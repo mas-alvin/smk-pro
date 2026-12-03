@@ -54,7 +54,7 @@ class AcademicScheduleController extends Controller
         $yearId = $request->filled('academic_year_id') ? (int) $request->integer('academic_year_id') : null;
 
         $result = $this->scheduleService->getPaginatedRecords(
-            perPage: (int) $request->integer('per_page', 5),
+            perPage: (int) $request->integer('per_page', 10),
             classId: $classId,
             academicYearId: $yearId,
             search: (string) $request->query('search', ''),

@@ -56,15 +56,15 @@ class MajorCrudTest extends TestCase
 
         $response = $this->getJson(route('akademik.jurusan.records', [
             'page' => 1,
-            'per_page' => 5,
+            'per_page' => 10,
         ]));
 
         $response->assertOk()
             ->assertJsonPath('meta.current_page', 1)
-            ->assertJsonPath('meta.per_page', 5)
+            ->assertJsonPath('meta.per_page', 10)
             ->assertJsonPath('meta.total', 7)
-            ->assertJsonPath('meta.last_page', 2)
-            ->assertJsonCount(5, 'data')
+            ->assertJsonPath('meta.last_page', 1)
+            ->assertJsonCount(7, 'data')
             ->assertJsonPath('meta.selected_columns', Major::LIST_COLUMNS);
 
         $firstRow = $response->json('data.0');

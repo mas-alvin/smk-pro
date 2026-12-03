@@ -64,7 +64,7 @@ export default function AkademikMapel() {
     const { isLocked, runLocked } = useActionLock();
 
     const [page, setPage] = useState(1);
-    const [perPage, setPerPage] = useState(5);
+    const [perPage, setPerPage] = useState(10);
     const [typeFilter, setTypeFilter] = useState('ALL');
     const [searchInput, setSearchInput] = useState('');
     const [debouncedSearch, setDebouncedSearch] = useState('');

@@ -32,7 +32,7 @@ class SchoolClassController extends Controller
     public function records(Request $request): JsonResponse
     {
         $result = $this->schoolClassService->getPaginatedRecords(
-            perPage: (int) $request->integer('per_page', 5),
+            perPage: (int) $request->integer('per_page', 10),
             campusUnit: (string) $request->query('campus_unit', 'ALL'),
             gradeLevel: (string) $request->query('grade_level', 'ALL'),
             search: (string) $request->query('search', ''),

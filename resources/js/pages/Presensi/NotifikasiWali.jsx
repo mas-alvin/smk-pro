@@ -19,8 +19,9 @@ export default function PresensiNotifikasiWali() {
     const summary = useSelector((state) => state.attendance?.notificationCache?.summary || {});
 
     const [statusFilter, setStatusFilter] = useState('all');
+    const [searchQuery, setSearchQuery] = useState('');
     const [page, setPage] = useState(1);
-    const [perPage] = useState(10);
+    const [perPage, setPerPage] = useState(10);
     const [isLoading, setIsLoading] = useState(false);
 
     const [selectedLog, setSelectedLog] = useState(null);
@@ -30,7 +31,7 @@ export default function PresensiNotifikasiWali() {
     const abortRef = useRef(null);
     const seqRef = useRef(0);
 
-    const cacheKey = useMemo(() => `${statusFilter}|${page}|${perPage}|`, [statusFilter, page, perPage]);
+    const cacheKey = useMemo(() => `${statusFilter}|${page}|${perPage}|${searchQuery}`, [statusFilter, page, perPage, searchQuery]);
     const activePageData = cachedPages[cacheKey];
     const items = activePageData?.items || [];
     const meta = activePageData?.meta || { current_page: 1, last_page: 1, per_page: perPage, total: 0 };
@@ -49,6 +50,7 @@ export default function PresensiNotifikasiWali() {
                 page: String(page),
                 per_page: String(perPage),
             });
+            if (searchQuery.trim()) params.set('search', searchQuery.trim());
             const res = await fetch(`/presensi/notifikasi/records?${params.toString()}`, {
                 headers: { Accept: 'application/json' },
                 signal: controller.signal,
@@ -69,7 +71,7 @@ export default function PresensiNotifikasiWali() {
         } finally {
             if (seq === seqRef.current) setIsLoading(false);
         }
-    }, [cacheKey, cachedPages, statusFilter, page, perPage, dispatch]);
+    }, [cacheKey, cachedPages, statusFilter, page, perPage, searchQuery, dispatch]);
 
     useEffect(() => {
         fetchLogs(false);
@@ -171,7 +173,16 @@ export default function PresensiNotifikasiWali() {
                     lastPage: meta.last_page,
                     perPage: meta.per_page,
                     total: meta.total,
+                    searchValue: searchQuery,
+                    onSearchChange: (val) => {
+                        setSearchQuery(val);
+                        setPage(1);
+                    },
                     onPageChange: (next) => setPage(next),
+                    onPerPageChange: (nextSize) => {
+                        setPerPage(nextSize);
+                        setPage(1);
+                    },
                 }}
                 preferenceKey="presensi_notifikasi_columns"
                 persistColumns
@@ -195,6 +206,7 @@ export default function PresensiNotifikasiWali() {
                 )}
                 onResetFilters={() => {
                     setStatusFilter('all');
+                    setSearchQuery('');
                     setPage(1);
                 }}
             />

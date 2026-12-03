@@ -20,7 +20,7 @@ class PointCategoryService
      */
     public function getPaginatedAchievements(int $perPage, string $level, string $search): array
     {
-        $clampedPerPage = max(5, min(50, $perPage));
+        $clampedPerPage = max(10, min(200, $perPage));
         $trimmedLevel = trim($level);
         $trimmedSearch = trim($search);
 
@@ -121,7 +121,7 @@ class PointCategoryService
      */
     public function getPaginatedViolations(int $perPage, string $severity, string $search): array
     {
-        $clampedPerPage = max(5, min(50, $perPage));
+        $clampedPerPage = max(10, min(200, $perPage));
         $trimmedSeverity = trim($severity);
         $trimmedSearch = trim($search);
 

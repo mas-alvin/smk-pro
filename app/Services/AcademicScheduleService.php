@@ -69,7 +69,7 @@ class AcademicScheduleService
      */
     public function getPaginatedRecords(int $perPage, ?int $classId, ?int $academicYearId, string $search): array
     {
-        $clampedPerPage = max(5, min(50, $perPage));
+        $clampedPerPage = max(10, min(200, $perPage));
         $trimmedSearch = trim($search);
 
         $query = AcademicSchedule::query()

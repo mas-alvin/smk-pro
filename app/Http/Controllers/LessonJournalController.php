@@ -36,7 +36,7 @@ class LessonJournalController extends Controller
 
     public function schedules(Request $request): JsonResponse
     {
-        $result = $this->service->getSchedules($request->only(['per_page', 'search', 'campus']));
+        $result = $this->service->getSchedules($request->only(['per_page', 'search', 'campus', 'major']));
         $paginator = $result['paginator'];
 
         $items = collect($paginator->items())->map(fn (AcademicSchedule $s): array => [

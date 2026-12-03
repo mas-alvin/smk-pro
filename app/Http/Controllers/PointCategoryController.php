@@ -23,7 +23,7 @@ class PointCategoryController extends Controller
 
     public function achievementRecords(Request $request): JsonResponse
     {
-        $perPage = $request->integer('per_page', 5);
+        $perPage = $request->integer('per_page', 10);
         $level = $request->string('level', 'all')->toString();
         $search = $request->string('search', '')->toString();
 
@@ -94,7 +94,7 @@ class PointCategoryController extends Controller
 
     public function violationRecords(Request $request): JsonResponse
     {
-        $perPage = $request->integer('per_page', 5);
+        $perPage = $request->integer('per_page', 10);
         $severity = $request->string('severity', 'all')->toString();
         $search = $request->string('search', '')->toString();
 

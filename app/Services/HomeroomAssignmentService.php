@@ -26,7 +26,7 @@ class HomeroomAssignmentService
      */
     public function getPaginatedRecords(int $perPage, string $search): array
     {
-        $clampedPerPage = max(5, min(50, $perPage));
+        $clampedPerPage = max(10, min(200, $perPage));
         $trimmedSearch = trim($search);
 
         $query = HomeroomAssignment::query()

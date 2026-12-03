@@ -118,7 +118,7 @@ class GateAttendanceController extends Controller
 
     public function gateRecords(Request $request): JsonResponse
     {
-        $result = $this->service->getGateEventsAndDevices($request->only(['per_page', 'search']));
+        $result = $this->service->getGateEventsAndDevices($request->only(['per_page', 'search', 'person_type']));
         $paginator = $result['paginator'];
 
         $items = collect($paginator->items())->map(fn (AttendanceEvent $ev): array => [

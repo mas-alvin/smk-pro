@@ -17,14 +17,15 @@ export default function PresensiTerminalGate() {
     const devices = useSelector((state) => state.attendance?.gateEventCache?.devices || []);
     const summary = useSelector((state) => state.attendance?.gateEventCache?.summary || {});
 
+    const [searchQuery, setSearchQuery] = useState('');
     const [page, setPage] = useState(1);
-    const [perPage] = useState(10);
+    const [perPage, setPerPage] = useState(10);
     const [isLoading, setIsLoading] = useState(false);
 
     const abortRef = useRef(null);
     const seqRef = useRef(0);
 
-    const cacheKey = useMemo(() => `TERM|${page}|${perPage}|`, [page, perPage]);
+    const cacheKey = useMemo(() => `TERM|${page}|${perPage}|${searchQuery}`, [page, perPage, searchQuery]);
     const activePageData = cachedPages[cacheKey];
     const items = activePageData?.items || [];
     const meta = activePageData?.meta || { current_page: 1, last_page: 1, per_page: perPage, total: 0 };
@@ -39,6 +40,7 @@ export default function PresensiTerminalGate() {
         setIsLoading(true);
         try {
             const params = new URLSearchParams({ page: String(page), per_page: String(perPage) });
+            if (searchQuery.trim()) params.set('search', searchQuery.trim());
             const res = await fetch(`/presensi/gate/records?${params.toString()}`, {
                 headers: { Accept: 'application/json' },
                 signal: controller.signal,
@@ -60,7 +62,7 @@ export default function PresensiTerminalGate() {
         } finally {
             if (seq === seqRef.current) setIsLoading(false);
         }
-    }, [cacheKey, cachedPages, page, perPage, dispatch]);
+    }, [cacheKey, cachedPages, page, perPage, searchQuery, dispatch]);
 
     useEffect(() => {
         fetchGate(false);
@@ -143,7 +145,20 @@ export default function PresensiTerminalGate() {
                     lastPage: meta.last_page,
                     perPage: meta.per_page,
                     total: meta.total,
+                    searchValue: searchQuery,
+                    onSearchChange: (val) => {
+                        setSearchQuery(val);
+                        setPage(1);
+                    },
                     onPageChange: (next) => setPage(next),
+                    onPerPageChange: (nextSize) => {
+                        setPerPage(nextSize);
+                        setPage(1);
+                    },
+                }}
+                onResetFilters={() => {
+                    setSearchQuery('');
+                    setPage(1);
                 }}
                 preferenceKey="presensi_terminal_columns"
                 persistColumns

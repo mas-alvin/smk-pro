@@ -55,10 +55,10 @@ class PermissionModuleCrudTest extends TestCase
 
         PermissionType::factory()->count(6)->create();
 
-        $listRes = $this->getJson(route('kesiswaan.perizinan.jenis.records', ['page' => 1, 'per_page' => 5]));
+        $listRes = $this->getJson(route('kesiswaan.perizinan.jenis.records', ['page' => 1, 'per_page' => 10]));
         $listRes->assertOk()
             ->assertJsonPath('meta.total', 7)
-            ->assertJsonCount(5, 'data')
+            ->assertJsonCount(7, 'data')
             ->assertJsonPath('meta.selected_columns', PermissionType::LIST_COLUMNS);
         $this->assertArrayNotHasKey('description', $listRes->json('data.0'));
 
@@ -109,7 +109,7 @@ class PermissionModuleCrudTest extends TestCase
 
         $permissionId = $createRes->json('data.id');
 
-        $listRes = $this->getJson(route('kesiswaan.perizinan.records', ['page' => 1, 'per_page' => 5]))
+        $listRes = $this->getJson(route('kesiswaan.perizinan.records', ['page' => 1, 'per_page' => 10]))
             ->assertOk()
             ->assertJsonCount(1, 'data');
         $this->assertArrayNotHasKey('reason', $listRes->json('data.0'));

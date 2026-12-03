@@ -68,7 +68,7 @@ export default function CivitasGuruPenugasan() {
 
         const params = new URLSearchParams({
             page: String(page),
-            per_page: String(clampNumber(perPage, 5, 50, 10)),
+            per_page: String(clampNumber(perPage, 10, 200, 10)),
         });
 
         fetch(`/civitas/guru/penugasan/records?${params.toString()}`, {

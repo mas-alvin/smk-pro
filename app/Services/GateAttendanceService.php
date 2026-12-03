@@ -21,7 +21,7 @@ class GateAttendanceService
      */
     public function getDailyAttendances(array $filters): array
     {
-        $perPage = min(50, max(5, (int) ($filters['per_page'] ?? 10)));
+        $perPage = min(200, max(10, (int) ($filters['per_page'] ?? 10)));
         $search = trim((string) ($filters['search'] ?? ''));
         $personType = (string) ($filters['person_type'] ?? 'all');
         $status = (string) ($filters['status'] ?? 'all');
@@ -109,8 +109,9 @@ class GateAttendanceService
      */
     public function getGateEventsAndDevices(array $filters): array
     {
-        $perPage = min(50, max(5, (int) ($filters['per_page'] ?? 10)));
+        $perPage = min(200, max(10, (int) ($filters['per_page'] ?? 10)));
         $search = trim((string) ($filters['search'] ?? ''));
+        $personType = (string) ($filters['person_type'] ?? 'all');
 
         $events = AttendanceEvent::query()
             ->select([
@@ -128,6 +129,7 @@ class GateAttendanceService
                 'person:id,full_name,person_type,unit_placement',
                 'device:id,device_code,device_name,location_description',
             ])
+            ->when(in_array($personType, ['STUDENT', 'TEACHER', 'STAFF'], true), fn ($q) => $q->whereHas('person', fn ($pq) => $pq->where('person_type', $personType)))
             ->when($search !== '', fn ($q) => $q->whereHas('person', fn ($pq) => $pq->where('full_name', 'like', "%{$search}%")))
             ->orderByDesc('id')
             ->paginate($perPage);

@@ -32,7 +32,7 @@ class AcademicCalendarEventController extends Controller
     public function records(Request $request): JsonResponse
     {
         $result = $this->calendarService->getPaginatedRecords(
-            perPage: (int) $request->integer('per_page', 5),
+            perPage: (int) $request->integer('per_page', 10),
             eventType: (string) $request->query('event_type', 'ALL'),
             scopeType: (string) $request->query('scope_type', 'ALL'),
             search: (string) $request->query('search', ''),

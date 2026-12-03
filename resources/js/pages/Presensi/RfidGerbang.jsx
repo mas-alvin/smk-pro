@@ -8,6 +8,7 @@ import PageHeader from '../../components/common/PageHeader';
 import StatCard from '../../components/common/StatCard';
 import DataTable from '../../components/tables/DataTable';
 import Modal from '../../components/common/Modal';
+import { Select } from '../../components/ui';
 import { invalidateDailyAttendanceCache, invalidateGateEventCache, setGateEventPageCache } from '../../store/slices/attendanceSlice';
 
 export default function PresensiRfidGerbang() {
@@ -27,8 +28,9 @@ export default function PresensiRfidGerbang() {
     const [direction, setDirection] = useState('CHECK_IN');
     const [uidInput, setUidInput] = useState('');
     const [typeFilter, setTypeFilter] = useState('all');
+    const [searchQuery, setSearchQuery] = useState('');
     const [page, setPage] = useState(1);
-    const [perPage] = useState(10);
+    const [perPage, setPerPage] = useState(10);
     const [isLoading, setIsLoading] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [showManualModal, setShowManualModal] = useState(false);
@@ -50,7 +52,7 @@ export default function PresensiRfidGerbang() {
         notif: 'Terhubung ke database presensi',
     });
 
-    const cacheKey = useMemo(() => `RFID|${page}|${perPage}|`, [page, perPage]);
+    const cacheKey = useMemo(() => `RFID|${typeFilter}|${page}|${perPage}|${searchQuery}`, [typeFilter, page, perPage, searchQuery]);
     const activePageData = cachedPages[cacheKey];
     const items = activePageData?.items || [];
     const meta = activePageData?.meta || { current_page: 1, last_page: 1, per_page: perPage, total: 0 };
@@ -64,7 +66,12 @@ export default function PresensiRfidGerbang() {
 
         setIsLoading(true);
         try {
-            const params = new URLSearchParams({ page: String(page), per_page: String(perPage) });
+            const params = new URLSearchParams({
+                person_type: typeFilter,
+                page: String(page),
+                per_page: String(perPage),
+            });
+            if (searchQuery.trim()) params.set('search', searchQuery.trim());
             const res = await fetch(`/presensi/gate/records?${params.toString()}`, {
                 headers: { Accept: 'application/json' },
                 signal: controller.signal,
@@ -86,7 +93,7 @@ export default function PresensiRfidGerbang() {
         } finally {
             if (seq === seqRef.current) setIsLoading(false);
         }
-    }, [cacheKey, cachedPages, page, perPage, dispatch]);
+    }, [cacheKey, cachedPages, typeFilter, page, perPage, searchQuery, dispatch]);
 
     useEffect(() => {
         fetchEvents(false);
@@ -382,19 +389,41 @@ export default function PresensiRfidGerbang() {
                         lastPage: meta.last_page,
                         perPage: meta.per_page,
                         total: meta.total,
+                        searchValue: searchQuery,
+                        onSearchChange: (val) => {
+                            setSearchQuery(val);
+                            setPage(1);
+                        },
                         onPageChange: (next) => setPage(next),
+                        onPerPageChange: (nextSize) => {
+                            setPerPage(nextSize);
+                            setPage(1);
+                        },
                     }}
                     preferenceKey="presensi_rfid_columns"
                     persistColumns
                     exportFilename="log-tap-rfid-gerbang.csv"
                     filters={(
-                        <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="bg-slate-50 border border-slate-200 rounded-sm px-2.5 py-1.5 text-xs font-medium cursor-pointer">
-                            <option value="all">Semua Tipe</option>
-                            <option value="STUDENT">Siswa</option>
-                            <option value="TEACHER">Guru</option>
-                        </select>
+                        <Select
+                            inlinePrefix="Tipe:"
+                            size="sm"
+                            value={typeFilter}
+                            onChange={(e) => {
+                                setTypeFilter(e.target.value);
+                                setPage(1);
+                            }}
+                            options={[
+                                { value: 'all', label: 'Semua Tipe' },
+                                { value: 'STUDENT', label: 'Siswa' },
+                                { value: 'TEACHER', label: 'Guru' },
+                            ]}
+                        />
                     )}
-                    onResetFilters={() => setTypeFilter('all')}
+                    onResetFilters={() => {
+                        setTypeFilter('all');
+                        setSearchQuery('');
+                        setPage(1);
+                    }}
                 />
 
                 <Modal open={showManualModal} onClose={() => setShowManualModal(false)} title="Presensi Manual Gerbang (Kartu Tertinggal)">

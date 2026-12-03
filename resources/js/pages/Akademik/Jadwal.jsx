@@ -70,7 +70,7 @@ export default function AkademikJadwal({ selectedClassFilter = 'all' }) {
     const [focusDay, setFocusDay] = useState('SENIN');
 
     const [page, setPage] = useState(1);
-    const [perPage, setPerPage] = useState(5);
+    const [perPage, setPerPage] = useState(10);
     const [searchInput, setSearchInput] = useState('');
     const [debouncedSearch, setDebouncedSearch] = useState('');
 

@@ -57,7 +57,7 @@ export default function KesiswaanPrestasiPeringkat() {
         const params = new URLSearchParams({
             kind: 'PRESTASI',
             page: String(page),
-            per_page: String(clampNumber(perPage, 5, 50, 10)),
+            per_page: String(clampNumber(perPage, 10, 200, 10)),
         });
         if (debouncedSearch) params.set('search', debouncedSearch);
 
@@ -166,7 +166,7 @@ export default function KesiswaanPrestasiPeringkat() {
                 pageSize={perPage}
                 onPageChange={(nextPage) => setPage(nextPage)}
                 onPageSizeChange={(nextSize) => {
-                    setPerPage(clampNumber(nextSize, 5, 50, 10));
+                    setPerPage(clampNumber(nextSize, 10, 200, 10));
                     setPage(1);
                 }}
                 searchValue={searchInput}

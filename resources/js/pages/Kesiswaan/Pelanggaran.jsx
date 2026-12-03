@@ -25,8 +25,9 @@ export default function KesiswaanPelanggaran() {
     const studentOptions = useSelector((state) => state.kesiswaan?.pointTransactionCache?.studentOptions || []);
 
     const [statusFilter, setStatusFilter] = useState('all');
+    const [searchQuery, setSearchQuery] = useState('');
     const [page, setPage] = useState(1);
-    const [perPage] = useState(10);
+    const [perPage, setPerPage] = useState(10);
     const [isLoading, setIsLoading] = useState(false);
 
     const [showRecordModal, setShowRecordModal] = useState(false);
@@ -49,8 +50,8 @@ export default function KesiswaanPelanggaran() {
     const seqRef = useRef(0);
 
     const cacheKey = useMemo(
-        () => `PELANGGARAN|all|${statusFilter}|${page}|${perPage}|`,
-        [statusFilter, page, perPage],
+        () => `PELANGGARAN|all|${statusFilter}|${page}|${perPage}|${searchQuery}`,
+        [statusFilter, page, perPage, searchQuery],
     );
 
     const activePageData = cachedPages[cacheKey];
@@ -73,6 +74,7 @@ export default function KesiswaanPelanggaran() {
                 page: String(page),
                 per_page: String(perPage),
             });
+            if (searchQuery.trim()) params.set('search', searchQuery.trim());
             const res = await fetch(`/kesiswaan/poin/records?${params.toString()}`, {
                 headers: { Accept: 'application/json' },
                 signal: controller.signal,
@@ -96,7 +98,7 @@ export default function KesiswaanPelanggaran() {
         } finally {
             if (seq === seqRef.current) setIsLoading(false);
         }
-    }, [cacheKey, cachedPages, statusFilter, page, perPage, dispatch]);
+    }, [cacheKey, cachedPages, statusFilter, page, perPage, searchQuery, dispatch]);
 
     useEffect(() => {
         fetchRecords(false);
@@ -355,7 +357,16 @@ export default function KesiswaanPelanggaran() {
                     lastPage: meta.last_page,
                     perPage: meta.per_page,
                     total: meta.total,
+                    searchValue: searchQuery,
+                    onSearchChange: (val) => {
+                        setSearchQuery(val);
+                        setPage(1);
+                    },
                     onPageChange: (next) => setPage(next),
+                    onPerPageChange: (nextSize) => {
+                        setPerPage(nextSize);
+                        setPage(1);
+                    },
                 }}
                 preferenceKey="kesiswaan_pelanggaran_columns"
                 persistColumns
@@ -383,6 +394,7 @@ export default function KesiswaanPelanggaran() {
                 )}
                 onResetFilters={() => {
                     setStatusFilter('all');
+                    setSearchQuery('');
                     setPage(1);
                 }}
             />

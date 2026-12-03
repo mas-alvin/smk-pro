@@ -21,8 +21,9 @@ export default function PresensiRekapBk() {
     const studentOptions = useSelector((state) => state.attendance?.bkFollowUpCache?.studentOptions || []);
 
     const [riskFilter, setRiskFilter] = useState('all');
+    const [searchQuery, setSearchQuery] = useState('');
     const [page, setPage] = useState(1);
-    const [perPage] = useState(10);
+    const [perPage, setPerPage] = useState(10);
     const [isLoading, setIsLoading] = useState(false);
 
     const [modalOpen, setModalOpen] = useState(false);
@@ -44,7 +45,7 @@ export default function PresensiRekapBk() {
     const abortRef = useRef(null);
     const seqRef = useRef(0);
 
-    const cacheKey = useMemo(() => `${riskFilter}|${page}|${perPage}|`, [riskFilter, page, perPage]);
+    const cacheKey = useMemo(() => `${riskFilter}|${page}|${perPage}|${searchQuery}`, [riskFilter, page, perPage, searchQuery]);
     const activePageData = cachedPages[cacheKey];
     const items = activePageData?.items || [];
     const meta = activePageData?.meta || { current_page: 1, last_page: 1, per_page: perPage, total: 0 };
@@ -63,6 +64,7 @@ export default function PresensiRekapBk() {
                 page: String(page),
                 per_page: String(perPage),
             });
+            if (searchQuery.trim()) params.set('search', searchQuery.trim());
             const res = await fetch(`/presensi/rekap/records?${params.toString()}`, {
                 headers: { Accept: 'application/json' },
                 signal: controller.signal,
@@ -84,7 +86,7 @@ export default function PresensiRekapBk() {
         } finally {
             if (seq === seqRef.current) setIsLoading(false);
         }
-    }, [cacheKey, cachedPages, riskFilter, page, perPage, dispatch]);
+    }, [cacheKey, cachedPages, riskFilter, page, perPage, searchQuery, dispatch]);
 
     useEffect(() => {
         fetchRecords(false);
@@ -264,7 +266,16 @@ export default function PresensiRekapBk() {
                     lastPage: meta.last_page,
                     perPage: meta.per_page,
                     total: meta.total,
+                    searchValue: searchQuery,
+                    onSearchChange: (val) => {
+                        setSearchQuery(val);
+                        setPage(1);
+                    },
                     onPageChange: (next) => setPage(next),
+                    onPerPageChange: (nextSize) => {
+                        setPerPage(nextSize);
+                        setPage(1);
+                    },
                 }}
                 preferenceKey="presensi_rekap_bk_columns"
                 persistColumns

@@ -32,7 +32,7 @@ class SubjectController extends Controller
     public function records(Request $request): JsonResponse
     {
         $result = $this->subjectService->getPaginatedRecords(
-            perPage: (int) $request->integer('per_page', 5),
+            perPage: (int) $request->integer('per_page', 10),
             subjectType: (string) $request->query('subject_type', 'ALL'),
             search: (string) $request->query('search', ''),
         );

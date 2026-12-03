@@ -33,7 +33,7 @@ class StudentPointService
         string $statusOrSeverity,
         string $search,
     ): array {
-        $clampedPerPage = max(5, min(50, $perPage));
+        $clampedPerPage = max(10, min(200, $perPage));
         $normalizedKind = $kind === 'PRESTASI' ? 'PRESTASI' : 'PELANGGARAN';
         $trimmedCampus = trim($campus);
         $trimmedFilter = trim($statusOrSeverity);
@@ -287,7 +287,7 @@ class StudentPointService
      */
     public function getLeaderboard(string $kind, int $perPage, string $search): array
     {
-        $clampedPerPage = max(5, min(50, $perPage));
+        $clampedPerPage = max(10, min(200, $perPage));
         $isPositive = $kind === 'PRESTASI';
         $trimmedSearch = trim($search);
 

@@ -66,11 +66,11 @@ class AcademicScheduleCrudTest extends TestCase
             'academic_year_id' => $year->id,
             'class_id' => $class->id,
             'page' => 1,
-            'per_page' => 5,
+            'per_page' => 10,
         ]))
             ->assertOk()
             ->assertJsonPath('meta.total', 6)
-            ->assertJsonCount(5, 'data');
+            ->assertJsonCount(6, 'data');
     }
 
     public function test_enforces_conflict_detection_lazy_show_update_and_delete(): void

@@ -76,10 +76,10 @@ class TeacherModuleCrudTest extends TestCase
             ]);
         }
 
-        $res = $this->getJson(route('civitas.guru.records', ['page' => 1, 'per_page' => 5]));
+        $res = $this->getJson(route('civitas.guru.records', ['page' => 1, 'per_page' => 10]));
         $res->assertOk()
             ->assertJsonPath('meta.total', 7)
-            ->assertJsonCount(5, 'data')
+            ->assertJsonCount(7, 'data')
             ->assertJsonPath('meta.selected_columns', Person::TEACHER_LIST_COLUMNS);
 
         $firstRow = $res->json('data.0');

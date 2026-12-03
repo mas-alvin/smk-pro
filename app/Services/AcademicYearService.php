@@ -20,7 +20,7 @@ class AcademicYearService
      */
     public function getPaginatedRecords(int $perPage, string $status, string $search): array
     {
-        $clampedPerPage = max(5, min(50, $perPage));
+        $clampedPerPage = max(10, min(200, $perPage));
         $normalizedStatus = strtoupper(trim($status));
         $trimmedSearch = trim($search);
 

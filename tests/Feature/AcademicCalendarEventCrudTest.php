@@ -47,11 +47,11 @@ class AcademicCalendarEventCrudTest extends TestCase
             'description' => 'Catatan panjang agenda tidak ikut di list',
         ]);
 
-        $response = $this->getJson(route('akademik.kalender.records', ['page' => 1, 'per_page' => 5]));
+        $response = $this->getJson(route('akademik.kalender.records', ['page' => 1, 'per_page' => 10]));
         $response->assertOk()
             ->assertJsonPath('meta.total', 6)
-            ->assertJsonPath('meta.last_page', 2)
-            ->assertJsonCount(5, 'data')
+            ->assertJsonPath('meta.last_page', 1)
+            ->assertJsonCount(6, 'data')
             ->assertJsonPath('meta.selected_columns', AcademicCalendarEvent::LIST_COLUMNS);
 
         $firstRow = $response->json('data.0');
