@@ -3,6 +3,7 @@
 use App\Http\Controllers\AcademicCalendarEventController;
 use App\Http\Controllers\AcademicScheduleController;
 use App\Http\Controllers\AcademicYearController;
+use App\Http\Controllers\HomeroomAssignmentController;
 use App\Http\Controllers\MajorController;
 use App\Http\Controllers\PersonCredentialController;
 use App\Http\Controllers\PromotionGraduationController;
@@ -10,6 +11,8 @@ use App\Http\Controllers\SchoolClassController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\StudentMutationController;
 use App\Http\Controllers\SubjectController;
+use App\Http\Controllers\TeacherAssignmentController;
+use App\Http\Controllers\TeacherController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -96,10 +99,26 @@ Route::prefix('civitas')->name('civitas.')->group(function () {
     Route::get('/siswa/{id}', [StudentController::class, 'showPage'])->name('siswa.show');
 
     // 2. Guru & Asatidz
-    Route::inertia('/guru', 'Civitas/Guru/Index')->name('guru.index');
-    Route::inertia('/guru/penugasan', 'Civitas/Guru/Penugasan')->name('guru.penugasan');
-    Route::inertia('/guru/wali-bk', 'Civitas/Guru/WaliBk')->name('guru.wali-bk');
-    Route::get('/guru/{id}', fn (string $id): Response => Inertia::render('Civitas/Guru/Show', ['teacherId' => $id]))->name('guru.show');
+    Route::get('/guru', [TeacherController::class, 'index'])->name('guru.index');
+    Route::get('/guru/records', [TeacherController::class, 'records'])->name('guru.records');
+    Route::post('/guru', [TeacherController::class, 'store'])->name('guru.store');
+    Route::get('/guru/{teacher}/detail', [TeacherController::class, 'showDetail'])->name('guru.detail');
+    Route::put('/guru/{teacher}', [TeacherController::class, 'update'])->whereNumber('teacher')->name('guru.update');
+    Route::delete('/guru/{teacher}', [TeacherController::class, 'destroy'])->whereNumber('teacher')->name('guru.destroy');
+
+    Route::get('/guru/penugasan', [TeacherAssignmentController::class, 'index'])->name('guru.penugasan');
+    Route::get('/guru/penugasan/records', [TeacherAssignmentController::class, 'records'])->name('guru.penugasan.records');
+    Route::get('/guru/penugasan/prefill', [TeacherAssignmentController::class, 'prefill'])->name('guru.penugasan.prefill');
+    Route::get('/guru/penugasan/{assignment}', [TeacherAssignmentController::class, 'show'])->whereNumber('assignment')->name('guru.penugasan.show');
+    Route::post('/guru/penugasan', [TeacherAssignmentController::class, 'store'])->name('guru.penugasan.store');
+
+    Route::get('/guru/wali-bk', [HomeroomAssignmentController::class, 'index'])->name('guru.wali-bk');
+    Route::get('/guru/wali-bk/records', [HomeroomAssignmentController::class, 'records'])->name('guru.wali-bk.records');
+    Route::get('/guru/wali-bk/{homeroomAssignment}', [HomeroomAssignmentController::class, 'show'])->whereNumber('homeroomAssignment')->name('guru.wali-bk.show');
+    Route::post('/guru/wali-bk', [HomeroomAssignmentController::class, 'store'])->name('guru.wali-bk.store');
+    Route::delete('/guru/wali-bk/{homeroomAssignment}', [HomeroomAssignmentController::class, 'destroy'])->whereNumber('homeroomAssignment')->name('guru.wali-bk.destroy');
+
+    Route::get('/guru/{id}', [TeacherController::class, 'showPage'])->name('guru.show');
 
     // 3. Pengurus & Staf
     Route::inertia('/staf', 'Civitas/Staf/Index')->name('staf.index');
@@ -150,7 +169,7 @@ Route::prefix('pengaturan')->name('pengaturan.')->group(function () {
 
 // Direct alias routes for quick navigation
 Route::get('/siswa', [StudentController::class, 'index']);
-Route::inertia('/guru', 'Civitas/Guru/Index');
+Route::get('/guru', [TeacherController::class, 'index']);
 Route::inertia('/staf', 'Civitas/Staf/Index');
 Route::inertia('/setting', 'Pengaturan/Setting');
 

@@ -59,6 +59,30 @@ class Person extends Model
         'notes',
     ];
 
+    /**
+     * Kolom proyeksi minimal untuk daftar Guru & Asatidz.
+     *
+     * @var array<int, string>
+     */
+    public const TEACHER_LIST_COLUMNS = [
+        'people.id',
+        'people.full_name',
+        'people.identity_number',
+        'people.gender',
+        'people.unit_placement',
+        'people.status',
+    ];
+
+    /**
+     * Kolom tambahan lazy detail profil guru.
+     *
+     * @var array<int, string>
+     */
+    public const TEACHER_LAZY_DETAIL_COLUMNS = [
+        'id',
+        'notes',
+    ];
+
     protected $table = 'people';
 
     protected $fillable = [
@@ -121,5 +145,20 @@ class Person extends Model
     public function mutations(): HasMany
     {
         return $this->hasMany(StudentMutation::class, 'person_id');
+    }
+
+    public function teacherProfile(): HasOne
+    {
+        return $this->hasOne(TeacherProfile::class, 'person_id');
+    }
+
+    public function teacherUnitAssignment(): HasOne
+    {
+        return $this->hasOne(TeacherUnitAssignment::class, 'person_id');
+    }
+
+    public function homeroomAssignments(): HasMany
+    {
+        return $this->hasMany(HomeroomAssignment::class, 'homeroom_person_id');
     }
 }
