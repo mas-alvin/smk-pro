@@ -4,8 +4,11 @@ use App\Http\Controllers\AcademicCalendarEventController;
 use App\Http\Controllers\AcademicScheduleController;
 use App\Http\Controllers\AcademicYearController;
 use App\Http\Controllers\MajorController;
+use App\Http\Controllers\PersonCredentialController;
 use App\Http\Controllers\PromotionGraduationController;
 use App\Http\Controllers\SchoolClassController;
+use App\Http\Controllers\StudentController;
+use App\Http\Controllers\StudentMutationController;
 use App\Http\Controllers\SubjectController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -67,13 +70,30 @@ Route::prefix('akademik')->name('akademik.')->group(function () {
     Route::inertia('/sesi', 'Akademik/Jadwal')->name('sesi');
 });
 
-// Modul Manajemen Pengguna & Civitas (Pure React Redux State)
+// Modul Manajemen Pengguna & Civitas
 Route::prefix('civitas')->name('civitas.')->group(function () {
     // 1. Siswa
-    Route::inertia('/siswa', 'Civitas/Siswa/Index')->name('siswa.index');
-    Route::inertia('/siswa/rfid', 'Civitas/Siswa/Rfid')->name('siswa.rfid');
-    Route::inertia('/siswa/mutasi', 'Civitas/Siswa/Mutasi')->name('siswa.mutasi');
-    Route::get('/siswa/{id}', fn (string $id): Response => Inertia::render('Civitas/Siswa/Show', ['studentId' => $id]))->name('siswa.show');
+    Route::get('/siswa', [StudentController::class, 'index'])->name('siswa.index');
+    Route::get('/siswa/records', [StudentController::class, 'records'])->name('siswa.records');
+    Route::post('/siswa', [StudentController::class, 'store'])->name('siswa.store');
+    Route::get('/siswa/{student}/detail', [StudentController::class, 'showDetail'])->name('siswa.detail');
+    Route::put('/siswa/{student}', [StudentController::class, 'update'])->whereNumber('student')->name('siswa.update');
+    Route::delete('/siswa/{student}', [StudentController::class, 'destroy'])->whereNumber('student')->name('siswa.destroy');
+
+    Route::get('/siswa/rfid', [PersonCredentialController::class, 'index'])->name('siswa.rfid');
+    Route::get('/siswa/rfid/records', [PersonCredentialController::class, 'records'])->name('siswa.rfid.records');
+    Route::get('/siswa/rfid/{credential}', [PersonCredentialController::class, 'show'])->whereNumber('credential')->name('siswa.rfid.show');
+    Route::post('/siswa/rfid', [PersonCredentialController::class, 'store'])->name('siswa.rfid.store');
+    Route::put('/siswa/rfid/{credential}', [PersonCredentialController::class, 'update'])->whereNumber('credential')->name('siswa.rfid.update');
+    Route::patch('/siswa/rfid/{credential}/unlink', [PersonCredentialController::class, 'unlink'])->whereNumber('credential')->name('siswa.rfid.unlink');
+    Route::patch('/siswa/rfid/{credential}/toggle-block', [PersonCredentialController::class, 'toggleBlock'])->whereNumber('credential')->name('siswa.rfid.toggle-block');
+
+    Route::get('/siswa/mutasi', [StudentMutationController::class, 'index'])->name('siswa.mutasi');
+    Route::get('/siswa/mutasi/records', [StudentMutationController::class, 'records'])->name('siswa.mutasi.records');
+    Route::get('/siswa/mutasi/{mutation}', [StudentMutationController::class, 'show'])->whereNumber('mutation')->name('siswa.mutasi.show');
+    Route::post('/siswa/mutasi', [StudentMutationController::class, 'store'])->name('siswa.mutasi.store');
+
+    Route::get('/siswa/{id}', [StudentController::class, 'showPage'])->name('siswa.show');
 
     // 2. Guru & Asatidz
     Route::inertia('/guru', 'Civitas/Guru/Index')->name('guru.index');
@@ -129,7 +149,7 @@ Route::prefix('pengaturan')->name('pengaturan.')->group(function () {
 });
 
 // Direct alias routes for quick navigation
-Route::inertia('/siswa', 'Civitas/Siswa/Index');
+Route::get('/siswa', [StudentController::class, 'index']);
 Route::inertia('/guru', 'Civitas/Guru/Index');
 Route::inertia('/staf', 'Civitas/Staf/Index');
 Route::inertia('/setting', 'Pengaturan/Setting');

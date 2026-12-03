@@ -17,62 +17,123 @@ import PageHeader from '../../../components/common/PageHeader';
 import DataTable from '../../../components/tables/DataTable';
 import Modal from '../../../components/common/Modal';
 import { Badge, Button, Input, Select, Tabs } from '../../../components/ui';
-import { updateStudent } from '../../../store/slices/civitasSlice';
+import {
+    patchStudentAfterMutation,
+    setStudentDetailCache,
+} from '../../../store/slices/civitasSlice';
 import { isSafeImageDataUrl, sanitizeText, useActionLock, validateImageFile } from '../../../utils/security';
 
-export default function CivitasSiswaShow({ studentId = 'sis-001' }) {
+function getCsrfToken() {
+    return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+}
+
+export default function CivitasSiswaShow({ studentId = '1' }) {
     const dispatch = useDispatch();
     const {
-        students,
+        studentCache = {},
         studentAttendanceSample: attendanceHistory,
         studentPointSample: pointLogs,
     } = useSelector((state) => state.civitas);
-    const student = useMemo(
-        () => students.find((s) => s.id === studentId) || students[0] || {},
-        [students, studentId],
-    );
-    const { runLocked } = useActionLock();
 
+    const detailsCache = studentCache.details || {};
+    const pagesCache = studentCache.pages || {};
+    const classOptions = studentCache.classOptions || [];
+
+    const cachedBaseRow = useMemo(() => {
+        for (const entry of Object.values(pagesCache)) {
+            const match = (entry?.items || []).find((s) => String(s.id) === String(studentId));
+            if (match) return match;
+        }
+        return null;
+    }, [pagesCache, studentId]);
+
+    const cachedDetail = detailsCache[String(studentId)] || (cachedBaseRow ? detailsCache[String(cachedBaseRow.id)] : null) || null;
+    const hasCompleteDetail = Boolean(cachedDetail && (cachedBaseRow || cachedDetail.full_name));
+
+    const [studentData, setStudentData] = useState(() => ({
+        ...(cachedBaseRow || {}),
+        ...(cachedDetail || {}),
+    }));
+    const [isLoading, setIsLoading] = useState(!hasCompleteDetail);
     const [activeTab, setActiveTab] = useState('biodata');
-    const [photoPreview, setPhotoPreview] = useState(student.photo || null);
+    const [photoPreview, setPhotoPreview] = useState(cachedDetail?.photo || null);
     const [showEditModal, setShowEditModal] = useState(false);
-    const [profileForm, setProfileForm] = useState({
-        name: student.name || '',
-        nis: student.nis || '',
-        nisn: student.nisn || '',
-        gender: student.gender || 'L',
-        campus: student.campus || 'Putra',
-        birth_place: student.birth_place || '',
-        birth_date: student.birth_date || '',
-        religion: student.religion || 'Islam',
-        phone: student.phone || '',
-        address: student.address || '',
-        guardian_name: student.guardian_name || '',
-        guardian_relation: student.guardian_relation || 'Ayah Kandung',
-        guardian_job: student.guardian_job || '',
-        guardian_phone: student.guardian_phone || '',
-        rombel: student.rombel || '',
-        major: student.major || '',
-        homeroom_teacher: student.homeroom_teacher || '',
-        entry_year: student.entry_year || '',
-        rfid_uid: student.rfid_uid || '',
-        sso_account: student.sso_account || '',
-    });
+    const [profileForm, setProfileForm] = useState({});
     const fileInputRef = useRef(null);
+    const seqRef = useRef(0);
+    const { isLocked, runLocked } = useActionLock();
 
     useEffect(() => {
-        setPhotoPreview(student.photo || null);
-    }, [student.id, student.photo]);
+        if (hasCompleteDetail) {
+            const merged = { ...(cachedBaseRow || {}), ...(cachedDetail || {}) };
+            setStudentData(merged);
+            setPhotoPreview(merged.photo || null);
+            setIsLoading(false);
+            return;
+        }
 
-    const studentData = student;
+        const controller = new AbortController();
+        const seq = ++seqRef.current;
+        setIsLoading(true);
+
+        fetch(`/civitas/siswa/${encodeURIComponent(studentId)}/detail?include_base=1`, {
+            headers: { Accept: 'application/json' },
+            signal: controller.signal,
+        })
+            .then(async (res) => {
+                if (!res.ok) throw new Error('Gagal memuat profil siswa.');
+                return res.json();
+            })
+            .then((json) => {
+                if (seq !== seqRef.current) return;
+                const detail = json.data || {};
+                dispatch(setStudentDetailCache({ key: studentId, detail }));
+                setStudentData(detail);
+                setPhotoPreview(detail.photo || null);
+            })
+            .catch((err) => {
+                if (err.name === 'AbortError') return;
+                toast.error(err.message || 'Gagal memuat profil siswa.');
+            })
+            .finally(() => {
+                if (seq === seqRef.current) {
+                    setIsLoading(false);
+                }
+            });
+
+        return () => controller.abort();
+    }, [studentId, hasCompleteDetail, cachedBaseRow, cachedDetail, dispatch]);
+
+    useEffect(() => {
+        setProfileForm({
+            full_name: studentData.full_name || '',
+            identity_number: studentData.identity_number || '',
+            gender: studentData.gender || 'L',
+            unit_placement: studentData.unit_placement || 'Putra',
+            class_id: studentData.class_id ? String(studentData.class_id) : (classOptions[0]?.id ? String(classOptions[0].id) : ''),
+            status: studentData.status || 'ACTIVE',
+            birth_place: studentData.birth_place || '',
+            birth_date: studentData.birth_date || '',
+            religion: studentData.religion || 'Islam',
+            phone: studentData.phone || '',
+            address: studentData.address || '',
+            guardian_name: studentData.guardian_name || '',
+            guardian_relation: studentData.guardian_relation || 'Ayah Kandung',
+            guardian_job: studentData.guardian_job || '',
+            guardian_phone: studentData.guardian_phone || '',
+            entry_year: studentData.entry_year || '',
+            rfid_uid: studentData.rfid_uid === 'BELUM-TAUT' ? '' : studentData.rfid_uid || '',
+            sso_account: studentData.sso_account || '',
+        });
+    }, [studentData, classOptions]);
 
     const initials = useMemo(() => {
-        const parts = String(studentData.name || 'Siswa').trim().split(/\s+/);
+        const parts = String(studentData.full_name || 'Siswa').trim().split(/\s+/);
         return parts
             .slice(0, 2)
             .map((p) => p.charAt(0).toUpperCase())
             .join('');
-    }, [studentData.name]);
+    }, [studentData.full_name]);
 
     const handlePhotoChange = (e) => {
         const file = e.target.files?.[0];
@@ -84,13 +145,65 @@ export default function CivitasSiswaShow({ studentId = 'sis-001' }) {
         }
         const reader = new FileReader();
         reader.onload = () => {
-            if (isSafeImageDataUrl(reader.result)) {
+            if (isSafeImageDataUrl(reader.result) && studentData.id) {
                 setPhotoPreview(reader.result);
-                dispatch(updateStudent({ id: studentData.id, changes: { photo: reader.result } }));
-                toast.success(`Foto profil ${studentData.name} diperbarui.`);
+                saveProfileUpdate({ photo: reader.result }, `Foto profil ${studentData.full_name} diperbarui.`);
             }
         };
         reader.readAsDataURL(file);
+    };
+
+    const saveProfileUpdate = (overrideFields = {}, successMessage = null) => {
+        if (!studentData.id) return;
+        runLocked(async () => {
+            const merged = { ...profileForm, ...overrideFields };
+            const payload = {
+                full_name: sanitizeText(merged.full_name, 160) || studentData.full_name,
+                identity_number: merged.identity_number || studentData.identity_number,
+                gender: merged.gender || studentData.gender || 'L',
+                unit_placement: merged.unit_placement || studentData.unit_placement || 'Putra',
+                class_id: Number(merged.class_id || studentData.class_id || 1),
+                status: merged.status || studentData.status || 'ACTIVE',
+                birth_place: sanitizeText(merged.birth_place, 120) || null,
+                birth_date: sanitizeText(merged.birth_date, 60) || null,
+                religion: sanitizeText(merged.religion, 40) || 'Islam',
+                phone: sanitizeText(merged.phone, 30) || null,
+                address: sanitizeText(merged.address, 255) || null,
+                entry_year: sanitizeText(merged.entry_year, 30) || null,
+                guardian_name: sanitizeText(merged.guardian_name, 140) || null,
+                guardian_relation: sanitizeText(merged.guardian_relation, 60) || null,
+                guardian_job: sanitizeText(merged.guardian_job, 100) || null,
+                guardian_phone: sanitizeText(merged.guardian_phone, 30) || null,
+                sso_account: sanitizeText(merged.sso_account, 160) || null,
+                photo: overrideFields.photo ?? photoPreview ?? null,
+            };
+
+            try {
+                const res = await fetch(`/civitas/siswa/${studentData.id}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Accept: 'application/json',
+                        'X-CSRF-TOKEN': getCsrfToken(),
+                    },
+                    body: JSON.stringify(payload),
+                });
+                const json = await res.json();
+                if (!res.ok) {
+                    const firstErr = Object.values(json.errors || {})[0]?.[0];
+                    throw new Error(firstErr || json.message || 'Gagal memperbarui biodata siswa.');
+                }
+
+                const combined = { ...json.data, ...json.detail };
+                dispatch(patchStudentAfterMutation({ summary: json.summary, detail: combined }));
+                dispatch(setStudentDetailCache({ key: studentId, detail: combined }));
+                setStudentData(combined);
+                toast.success(successMessage || json.message);
+                setShowEditModal(false);
+            } catch (err) {
+                toast.error(err.message || 'Terjadi kesalahan saat menyimpan biodata.');
+            }
+        });
     };
 
     const attendanceColumns = useMemo(
@@ -118,279 +231,260 @@ export default function CivitasSiswaShow({ studentId = 'sis-001' }) {
             {
                 header: 'Jenis',
                 accessorKey: 'type',
-                cell: ({ getValue }) => <Badge tone={getValue() === 'PRESTASI' ? 'emerald' : 'rose'}>{getValue()}</Badge>,
+                cell: ({ getValue }) => (
+                    <Badge tone={getValue() === 'Prestasi' ? 'emerald' : 'rose'}>
+                        {getValue()}
+                    </Badge>
+                ),
             },
-            { header: 'Kategori', accessorKey: 'category', cell: ({ getValue }) => <span className="font-semibold text-slate-800">{getValue()}</span> },
-            { header: 'Keterangan', accessorKey: 'description' },
+            { header: 'Keterangan', accessorKey: 'title' },
             {
                 header: 'Poin',
                 accessorKey: 'points',
-                cell: ({ row }) => (
-                    <span className={`font-mono font-bold ${row.original.type === 'PRESTASI' ? 'text-emerald-700' : 'text-rose-600'}`}>
-                        {row.original.points}
-                    </span>
-                ),
+                cell: ({ getValue }) => {
+                    const val = getValue();
+                    return <span className={`font-mono font-bold ${val >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>{val >= 0 ? `+${val}` : val}</span>;
+                },
             },
+            { header: 'Pencatat', accessorKey: 'recorded_by' },
         ],
         [],
     );
 
     return (
         <AppLayout
-            title={studentData.name || 'Detail Siswa'}
+            title={studentData.full_name || 'Profil Siswa'}
             breadcrumb={[
-                { label: 'Manajemen Siswa', href: '/civitas/siswa' },
                 { label: 'Data Siswa', href: '/civitas/siswa' },
-                { label: studentData.name || 'Profil' },
+                { label: studentData.full_name || 'Profil Siswa' },
             ]}
         >
             <PageHeader
                 variant="detail"
                 backHref="/civitas/siswa"
-                backTooltip="Kembali ke Direktori Siswa"
-                title={studentData.name || 'Profil Siswa'}
-                description={`Profil 360° Siswa • NISN ${studentData.nisn || '-'} • ${studentData.rombel} • Unit SMK ${studentData.campus}`}
+                backLabel="Kembali ke Direktori Siswa"
+                title={studentData.full_name || 'Memuat Profil Siswa...'}
+                description={`Unit SMK ${studentData.unit_placement || '-'} • Rombel ${studentData.class_name || '-'} • NISN ${studentData.identity_number || '-'}`}
             />
 
-            {/* Two-Column Split: Left Portrait Identity Card | Right Folder Tabs */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-                {/* Left Sidebar Card: Foto Profil & Ringkasan Identitas */}
-                <aside className="lg:col-span-4 bg-white rounded-sm border border-slate-200/90 shadow-2xs overflow-hidden">
-                    <div className="p-5 flex flex-col items-center text-center border-b border-slate-100">
-                        <div className="relative group w-32 h-36 rounded-sm border border-slate-200 bg-slate-50 overflow-hidden flex items-center justify-center shadow-2xs">
-                            {photoPreview ? (
-                                <img src={photoPreview} alt={studentData.name} className="w-full h-full object-cover" />
-                            ) : (
-                                <div className="w-full h-full bg-emerald-50/70 text-[#044735] flex flex-col items-center justify-center font-bold text-3xl">
-                                    {initials}
-                                </div>
-                            )}
-                            <button
-                                type="button"
-                                onClick={() => fileInputRef.current?.click()}
-                                title="Unggah / Ganti Foto Profil"
-                                className="absolute inset-0 bg-slate-950/55 text-white opacity-0 group-hover:opacity-100 flex flex-col items-center justify-center gap-1 text-xs font-semibold transition-opacity cursor-pointer"
-                            >
-                                <Camera className="w-4 h-4" />
-                                <span>Ganti Foto</span>
-                            </button>
-                            <input
-                                ref={fileInputRef}
-                                type="file"
-                                accept="image/*"
-                                onChange={handlePhotoChange}
-                                className="hidden"
-                            />
-                        </div>
-
-                        <h2 className="mt-4 text-base font-bold text-slate-900 leading-snug">{studentData.name}</h2>
-                        <p className="text-xs text-slate-500 mt-0.5">{studentData.major || 'Rekayasa Perangkat Lunak (RPL)'}</p>
-
-                        <div className="flex flex-wrap items-center justify-center gap-1.5 mt-3">
-                            <Badge tone="emerald" dot>{studentData.status || 'Aktif'}</Badge>
-                            <Badge tone={studentData.campus === 'Putra' ? 'blue' : 'purple'}>
-                                Unit SMK {studentData.campus}
-                            </Badge>
-                        </div>
-                    </div>
-
-                    <div className="p-5 space-y-2.5 text-xs">
-                        <div className="flex justify-between gap-3 py-1 border-b border-slate-100">
-                            <span className="text-slate-500">NISN</span>
-                            <span className="font-mono font-semibold text-slate-900">{studentData.nisn || '-'}</span>
-                        </div>
-
-                        <div className="flex justify-between gap-3 py-1 border-b border-slate-100">
-                            <span className="text-slate-500">Rombel Aktif</span>
-                            <span className="font-semibold text-emerald-700">{studentData.rombel}</span>
-                        </div>
-                        <div className="flex justify-between gap-3 py-1 border-b border-slate-100">
-                            <span className="text-slate-500">Kartu RFID</span>
-                            <span className="font-mono font-semibold text-slate-800">{studentData.rfid_uid}</span>
-                        </div>
-                        <div className="flex justify-between gap-3 py-1 border-b border-slate-100">
-                            <span className="text-slate-500">Akun SSO</span>
-                            <span className="font-mono text-slate-700 truncate max-w-[180px]" title={studentData.sso_account}>
-                                {studentData.sso_account}
-                            </span>
-                        </div>
-                        <div className="flex justify-between gap-3 py-1">
-                            <span className="text-slate-500">Wali Kelas</span>
-                            <span className="font-medium text-slate-800 text-right">{studentData.homeroom_teacher}</span>
-                        </div>
-
-                        <div className="pt-3 grid grid-cols-2 gap-2 border-t border-slate-100">
-                            <Link href="/civitas/siswa/rfid" className="w-full">
-                                <Button variant="secondary" size="sm" leftIcon={IdCard} className="w-full justify-center">
-                                    Kelola RFID
-                                </Button>
-                            </Link>
-                            <Button
-                                variant="primary"
-                                size="sm"
-                                leftIcon={Edit3}
-                                onClick={() => setShowEditModal(true)}
-                                className="w-full justify-center"
-                            >
-                                Edit Biodata
-                            </Button>
-                        </div>
-                    </div>
-                </aside>
-
-                {/* Right Main Content: Reusable Folder Tabs */}
-                <div className="lg:col-span-8">
-                    <Tabs
-                        activeTab={activeTab}
-                        onChange={setActiveTab}
-                        tabs={[
-                            { id: 'biodata', label: 'Biodata & Keluarga' },
-                            { id: 'attendance', label: 'Riwayat Tap & Presensi', badge: attendanceHistory.length },
-                            { id: 'points', label: 'Prestasi & Pelanggaran', badge: pointLogs.length },
-                            { id: 'rfid', label: 'Akademik, RFID & SSO' },
-                        ]}
-                    >
-                        {activeTab === 'biodata' ? (
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
-                                <div className="space-y-3">
-                                    <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
-                                        <User className="w-4 h-4 text-emerald-700" />
-                                        <h3 className="font-bold text-slate-900 text-sm">Identitas Pribadi Siswa</h3>
-                                    </div>
-                                    <div className="divide-y divide-slate-100">
-                                        <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Nama Lengkap</span><span className="font-semibold text-slate-900 text-right">{studentData.name}</span></div>
-                                        <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">NISN</span><span className="font-mono font-semibold text-slate-800">{studentData.nisn || "-"}</span></div>
-                                        <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Jenis Kelamin</span><span className="font-semibold text-slate-800">{studentData.gender === 'P' ? 'Perempuan' : 'Laki-laki'}</span></div>
-                                        <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Tempat, Tgl Lahir</span><span className="font-semibold text-slate-800 text-right">{studentData.birth_place}, {studentData.birth_date}</span></div>
-                                        <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Agama</span><span className="font-semibold text-slate-800">{studentData.religion || 'Islam'}</span></div>
-                                        <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">No. HP / WA Siswa</span><span className="font-mono text-slate-800">{studentData.phone}</span></div>
-                                        <div className="py-2 flex justify-between gap-4"><span className="text-slate-500 shrink-0">Alamat Lengkap</span><span className="text-slate-800 text-right">{studentData.address}</span></div>
-                                    </div>
-                                </div>
-
-                                <div className="space-y-3">
-                                    <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
-                                        <Phone className="w-4 h-4 text-emerald-700" />
-                                        <h3 className="font-bold text-slate-900 text-sm">Data Orang Tua / Wali</h3>
-                                    </div>
-                                    <div className="divide-y divide-slate-100">
-                                        <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Nama Wali Utama</span><span className="font-semibold text-slate-900">{studentData.guardian_name}</span></div>
-                                        <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Hubungan Keluarga</span><span className="font-semibold text-slate-800">{studentData.guardian_relation}</span></div>
-                                        <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Pekerjaan Wali</span><span className="font-semibold text-slate-800">{studentData.guardian_job}</span></div>
-                                        <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">WhatsApp Wali</span><span className="font-mono font-semibold text-emerald-700">{studentData.guardian_phone}</span></div>
-                                        <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Unit Penempatan</span><span className="font-semibold text-slate-800">Unit SMK {studentData.campus}</span></div>
-                                    </div>
-                                </div>
-                            </div>
-                        ) : null}
-
-                        {activeTab === 'attendance' ? (
-                            <DataTable
-                                title="Riwayat Tap Gerbang RFID & Presensi Harian"
-                                subtitle="Log waktu masuk & pulang yang tercatat langsung dari terminal RFID."
-                                countLabel="Catatan"
-                                data={attendanceHistory}
-                                columns={attendanceColumns}
-                                exportFilename={`presensi-${studentData.nis}.csv`}
-                            />
-                        ) : null}
-
-                        {activeTab === 'points' ? (
-                            <DataTable
-                                title="Rekam Jejak Prestasi & Pelanggaran Siswa"
-                                subtitle="Seluruh catatan poin apresiasi (+) dan kedisiplinan (-) yang mempengaruhi pembinaan."
-                                countLabel="Catatan"
-                                data={pointLogs}
-                                columns={pointColumns}
-                                exportFilename={`poin-${studentData.nis}.csv`}
-                            />
-                        ) : null}
-
-                        {activeTab === 'rfid' ? (
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
-                                <div className="space-y-2">
-                                    <h3 className="font-bold text-slate-900 text-sm pb-2 border-b border-slate-100 flex items-center gap-2">
-                                        <MapPin className="w-4 h-4 text-emerald-700" /> Informasi Akademik &amp; Penempatan
-                                    </h3>
-                                    <div className="flex justify-between py-2 border-b border-slate-100"><span className="text-slate-500">Kelas / Rombel</span><span className="font-semibold text-slate-800">{studentData.rombel}</span></div>
-                                    <div className="flex justify-between py-2 border-b border-slate-100"><span className="text-slate-500">Kompetensi Keahlian</span><span className="font-semibold text-slate-800 text-right">{studentData.major}</span></div>
-                                    <div className="flex justify-between py-2 border-b border-slate-100"><span className="text-slate-500">Wali Kelas</span><span className="font-semibold text-slate-800">{studentData.homeroom_teacher}</span></div>
-                                    <div className="flex justify-between py-2 border-b border-slate-100"><span className="text-slate-500">Tahun Masuk</span><span className="font-semibold text-slate-800">{studentData.entry_year}</span></div>
-                                </div>
-                                <div className="space-y-2">
-                                    <h3 className="font-bold text-slate-900 text-sm pb-2 border-b border-slate-100 flex items-center gap-2">
-                                        <ShieldCheck className="w-4 h-4 text-emerald-700" /> Kredensial RFID &amp; Akun SSO
-                                    </h3>
-                                    <div className="flex justify-between py-2 border-b border-slate-100"><span className="text-slate-500">UID Kartu RFID</span><span className="font-mono font-bold text-emerald-700">{studentData.rfid_uid}</span></div>
-                                    <div className="flex justify-between py-2 border-b border-slate-100"><span className="text-slate-500">Akun SSO Portal</span><span className="font-mono text-slate-800">{studentData.sso_account}</span></div>
-                                    <div className="flex justify-between py-2 border-b border-slate-100"><span className="text-slate-500">Status Sinkron Gate</span><Badge tone="emerald" dot>Terdaftar Aktif</Badge></div>
-                                    <div className="pt-3 flex items-center gap-2">
-                                        <Button
-                                            variant="secondary"
-                                            size="sm"
-                                            leftIcon={Clock}
-                                            onClick={() => toast.info(`Kartu RFID ${studentData.rfid_uid} terverifikasi aktif.`)}
-                                        >
-                                            Uji Status Kartu RFID
-                                        </Button>
-                                    </div>
-                                </div>
-                            </div>
-                        ) : null}
-                    </Tabs>
+            {isLoading ? (
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start animate-pulse">
+                    <div className="lg:col-span-4 bg-white rounded-sm border border-slate-200 h-96" />
+                    <div className="lg:col-span-8 bg-white rounded-sm border border-slate-200 h-96" />
                 </div>
-            </div>
+            ) : (
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                    <aside className="lg:col-span-4 bg-white rounded-sm border border-slate-200/90 shadow-2xs overflow-hidden">
+                        <div className="p-5 text-center border-b border-slate-100 bg-slate-50/60">
+                            <div className="relative inline-block">
+                                <div className="w-24 h-24 rounded-full bg-emerald-700 text-white text-2xl font-bold flex items-center justify-center overflow-hidden mx-auto border-4 border-white shadow-sm">
+                                    {photoPreview ? (
+                                        <img src={photoPreview} alt={studentData.full_name} className="w-full h-full object-cover" />
+                                    ) : (
+                                        initials
+                                    )}
+                                </div>
+                                <button
+                                    type="button"
+                                    title="Ganti Foto Profil"
+                                    onClick={() => fileInputRef.current?.click()}
+                                    className="absolute bottom-0 right-0 w-7 h-7 rounded-full bg-white border border-slate-200 text-slate-700 flex items-center justify-center shadow-sm hover:bg-slate-50 cursor-pointer"
+                                >
+                                    <Camera className="w-3.5 h-3.5" />
+                                </button>
+                                <input ref={fileInputRef} type="file" accept="image/*" onChange={handlePhotoChange} className="hidden" />
+                            </div>
 
-            {/* Edit Biodata Lengkap Modal */}
-            <Modal open={showEditModal} onClose={() => setShowEditModal(false)} title={`Edit Biodata Lengkap — ${studentData.name}`} maxWidth="max-w-2xl">
+                            <h2 className="mt-3 text-base font-bold text-slate-900">{studentData.full_name}</h2>
+                            <p className="text-xs text-slate-500 mt-0.5">{studentData.major_name || '-'}</p>
+
+                            <div className="mt-3 flex items-center justify-center gap-1.5 flex-wrap">
+                                <Badge tone="emerald">{studentData.class_name || '-'}</Badge>
+                                <Badge tone={studentData.unit_placement === 'Putra' ? 'blue' : 'purple'}>
+                                    Unit {studentData.unit_placement || '-'}
+                                </Badge>
+                                <Badge tone={studentData.status === 'ACTIVE' ? 'emerald' : 'amber'} dot>
+                                    {studentData.status === 'ACTIVE' ? 'Aktif' : studentData.status}
+                                </Badge>
+                            </div>
+                        </div>
+
+                        <div className="p-4 space-y-2.5 text-xs">
+                            <div className="flex justify-between gap-3 py-1 border-b border-slate-100">
+                                <span className="text-slate-500">NISN</span>
+                                <span className="font-mono font-semibold text-slate-800">{studentData.identity_number || '-'}</span>
+                            </div>
+                            <div className="flex justify-between gap-3 py-1 border-b border-slate-100">
+                                <span className="text-slate-500">UID Kartu RFID</span>
+                                <span className="font-mono font-semibold text-emerald-700">{studentData.rfid_uid || 'BELUM-TAUT'}</span>
+                            </div>
+                            <div className="flex justify-between gap-3 py-1 border-b border-slate-100">
+                                <span className="text-slate-500">Akun SSO</span>
+                                <span className="font-mono text-slate-700 truncate max-w-[180px]" title={studentData.sso_account}>
+                                    {studentData.sso_account || '-'}
+                                </span>
+                            </div>
+                            <div className="flex justify-between gap-3 py-1">
+                                <span className="text-slate-500">Wali Kelas</span>
+                                <span className="font-medium text-slate-800 text-right">{studentData.homeroom_teacher_name || '-'}</span>
+                            </div>
+
+                            <div className="pt-3 grid grid-cols-2 gap-2 border-t border-slate-100">
+                                <Link href="/civitas/siswa/rfid" className="w-full">
+                                    <Button variant="secondary" size="sm" leftIcon={IdCard} className="w-full justify-center">
+                                        Kelola RFID
+                                    </Button>
+                                </Link>
+                                <Button
+                                    variant="primary"
+                                    size="sm"
+                                    leftIcon={Edit3}
+                                    onClick={() => setShowEditModal(true)}
+                                    className="w-full justify-center"
+                                >
+                                    Edit Biodata
+                                </Button>
+                            </div>
+                        </div>
+                    </aside>
+
+                    <div className="lg:col-span-8">
+                        <Tabs
+                            activeTab={activeTab}
+                            onChange={setActiveTab}
+                            tabs={[
+                                { id: 'biodata', label: 'Biodata & Keluarga' },
+                                { id: 'attendance', label: 'Riwayat Tap & Presensi', badge: attendanceHistory.length },
+                                { id: 'points', label: 'Prestasi & Pelanggaran', badge: pointLogs.length },
+                                { id: 'rfid', label: 'Akademik, RFID & SSO' },
+                            ]}
+                        >
+                            {activeTab === 'biodata' ? (
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
+                                    <div className="space-y-3">
+                                        <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
+                                            <User className="w-4 h-4 text-emerald-700" />
+                                            <h3 className="font-bold text-slate-900 text-sm">Identitas Pribadi Siswa</h3>
+                                        </div>
+                                        <div className="divide-y divide-slate-100">
+                                            <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Nama Lengkap</span><span className="font-semibold text-slate-900 text-right">{studentData.full_name}</span></div>
+                                            <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">NISN</span><span className="font-mono font-semibold text-slate-800">{studentData.identity_number || '-'}</span></div>
+                                            <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Jenis Kelamin</span><span className="font-semibold text-slate-800">{studentData.gender === 'P' ? 'Perempuan' : 'Laki-laki'}</span></div>
+                                            <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Tempat, Tgl Lahir</span><span className="font-semibold text-slate-800 text-right">{studentData.birth_place || '-'}, {studentData.birth_date || '-'}</span></div>
+                                            <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Agama</span><span className="font-semibold text-slate-800">{studentData.religion || 'Islam'}</span></div>
+                                            <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">No. HP / WA Siswa</span><span className="font-mono text-slate-800">{studentData.phone || '-'}</span></div>
+                                            <div className="py-2 flex justify-between gap-4"><span className="text-slate-500 shrink-0">Alamat Lengkap</span><span className="text-slate-800 text-right">{studentData.address || '-'}</span></div>
+                                        </div>
+                                    </div>
+
+                                    <div className="space-y-3">
+                                        <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
+                                            <Phone className="w-4 h-4 text-emerald-700" />
+                                            <h3 className="font-bold text-slate-900 text-sm">Data Orang Tua / Wali</h3>
+                                        </div>
+                                        <div className="divide-y divide-slate-100">
+                                            <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Nama Wali Utama</span><span className="font-semibold text-slate-900">{studentData.guardian_name || '-'}</span></div>
+                                            <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Hubungan Keluarga</span><span className="font-semibold text-slate-800">{studentData.guardian_relation || '-'}</span></div>
+                                            <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Pekerjaan Wali</span><span className="font-semibold text-slate-800">{studentData.guardian_job || '-'}</span></div>
+                                            <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">WhatsApp Wali</span><span className="font-mono font-semibold text-emerald-700">{studentData.guardian_phone || '-'}</span></div>
+                                            <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Unit Penempatan</span><span className="font-semibold text-slate-800">Unit SMK {studentData.unit_placement || '-'}</span></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            ) : null}
+
+                            {activeTab === 'attendance' ? (
+                                <DataTable
+                                    title="Riwayat Tap Gerbang RFID & Presensi Harian"
+                                    subtitle="Log waktu masuk & pulang yang tercatat dari terminal gerbang."
+                                    countLabel="Catatan"
+                                    data={attendanceHistory}
+                                    columns={attendanceColumns}
+                                    exportFilename={`presensi-${studentData.identity_number || 'siswa'}.csv`}
+                                />
+                            ) : null}
+
+                            {activeTab === 'points' ? (
+                                <DataTable
+                                    title="Rekam Jejak Prestasi & Pelanggaran Siswa"
+                                    subtitle="Seluruh catatan poin apresiasi (+) dan kedisiplinan (-)."
+                                    countLabel="Catatan"
+                                    data={pointLogs}
+                                    columns={pointColumns}
+                                    exportFilename={`poin-${studentData.identity_number || 'siswa'}.csv`}
+                                />
+                            ) : null}
+
+                            {activeTab === 'rfid' ? (
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
+                                    <div className="space-y-2">
+                                        <h3 className="font-bold text-slate-900 text-sm pb-2 border-b border-slate-100 flex items-center gap-2">
+                                            <MapPin className="w-4 h-4 text-emerald-700" /> Informasi Akademik &amp; Penempatan
+                                        </h3>
+                                        <div className="flex justify-between py-2 border-b border-slate-100"><span className="text-slate-500">Kelas / Rombel</span><span className="font-semibold text-slate-800">{studentData.class_name || '-'}</span></div>
+                                        <div className="flex justify-between py-2 border-b border-slate-100"><span className="text-slate-500">Kompetensi Keahlian</span><span className="font-semibold text-slate-800 text-right">{studentData.major_name || '-'}</span></div>
+                                        <div className="flex justify-between py-2 border-b border-slate-100"><span className="text-slate-500">Wali Kelas</span><span className="font-semibold text-slate-800">{studentData.homeroom_teacher_name || '-'}</span></div>
+                                        <div className="flex justify-between py-2 border-b border-slate-100"><span className="text-slate-500">Tahun Masuk</span><span className="font-semibold text-slate-800">{studentData.entry_year || '-'}</span></div>
+                                    </div>
+                                    <div className="space-y-2">
+                                        <h3 className="font-bold text-slate-900 text-sm pb-2 border-b border-slate-100 flex items-center gap-2">
+                                            <ShieldCheck className="w-4 h-4 text-emerald-700" /> Kredensial RFID &amp; Akun SSO
+                                        </h3>
+                                        <div className="flex justify-between py-2 border-b border-slate-100"><span className="text-slate-500">UID Kartu RFID</span><span className="font-mono font-bold text-emerald-700">{studentData.rfid_uid || 'BELUM-TAUT'}</span></div>
+                                        <div className="flex justify-between py-2 border-b border-slate-100"><span className="text-slate-500">Akun SSO Portal</span><span className="font-mono text-slate-800">{studentData.sso_account || '-'}</span></div>
+                                        <div className="flex justify-between py-2 border-b border-slate-100"><span className="text-slate-500">Status Sinkron Gate</span><Badge tone="emerald" dot>Terdaftar Aktif</Badge></div>
+                                        <div className="pt-3 flex items-center gap-2">
+                                            <Button
+                                                variant="secondary"
+                                                size="sm"
+                                                leftIcon={Clock}
+                                                onClick={() => toast.info(`Kartu RFID ${studentData.rfid_uid || '-'} terverifikasi aktif.`)}
+                                            >
+                                                Uji Status Kartu RFID
+                                            </Button>
+                                        </div>
+                                    </div>
+                                </div>
+                            ) : null}
+                        </Tabs>
+                    </div>
+                </div>
+            )}
+
+            <Modal open={showEditModal} onClose={() => setShowEditModal(false)} title={`Edit Biodata Lengkap — ${studentData.full_name || ''}`} maxWidth="max-w-2xl">
                 <form
                     onSubmit={(e) => {
                         e.preventDefault();
-                        runLocked(() => {
-                            const safeChanges = {
-                                ...profileForm,
-                                name: sanitizeText(profileForm.name, 120) || studentData.name,
-                                address: sanitizeText(profileForm.address, 255),
-                                guardian_name: sanitizeText(profileForm.guardian_name, 120),
-                            };
-                            dispatch(updateStudent({ id: studentData.id, changes: safeChanges }));
-                            toast.success(`Biodata ${safeChanges.name} berhasil diperbarui.`);
-                            setShowEditModal(false);
-                        });
+                        saveProfileUpdate();
                     }}
-                    className="space-y-3.5"
+                    className="space-y-3"
                 >
-                    <Input label="Nama Lengkap" required value={profileForm.name} onChange={(e) => setProfileForm((p) => ({ ...p, name: e.target.value }))} />
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <Input label="NISN" required value={profileForm.nisn} onChange={(e) => setProfileForm((p) => ({ ...p, nisn: e.target.value }))} />
+                        <Input label="Nama Lengkap" required value={profileForm.full_name || ''} onChange={(e) => setProfileForm((p) => ({ ...p, full_name: e.target.value }))} />
+                        <Input label="No. HP / WA Siswa" value={profileForm.phone || ''} onChange={(e) => setProfileForm((p) => ({ ...p, phone: e.target.value }))} />
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <Input label="Tempat Lahir" value={profileForm.birth_place || ''} onChange={(e) => setProfileForm((p) => ({ ...p, birth_place: e.target.value }))} />
+                        <Input label="Tanggal Lahir" value={profileForm.birth_date || ''} onChange={(e) => setProfileForm((p) => ({ ...p, birth_date: e.target.value }))} />
+                    </div>
+                    <Input label="Alamat Lengkap" value={profileForm.address || ''} onChange={(e) => setProfileForm((p) => ({ ...p, address: e.target.value }))} />
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <Input label="Nama Wali" value={profileForm.guardian_name || ''} onChange={(e) => setProfileForm((p) => ({ ...p, guardian_name: e.target.value }))} />
                         <Select
-                            label="Unit SMK"
-                            value={profileForm.campus}
-                            onChange={(e) => setProfileForm((p) => ({ ...p, campus: e.target.value }))}
+                            label="Hubungan"
+                            value={profileForm.guardian_relation || 'Ayah Kandung'}
+                            onChange={(e) => setProfileForm((p) => ({ ...p, guardian_relation: e.target.value }))}
                             options={[
-                                { value: 'Putra', label: 'Putra' },
-                                { value: 'Putri', label: 'Putri' },
+                                { value: 'Ayah Kandung', label: 'Ayah Kandung' },
+                                { value: 'Ibu Kandung', label: 'Ibu Kandung' },
+                                { value: 'Wali / Saudara', label: 'Wali / Saudara' },
                             ]}
                         />
+                        <Input label="WhatsApp Wali" value={profileForm.guardian_phone || ''} onChange={(e) => setProfileForm((p) => ({ ...p, guardian_phone: e.target.value }))} />
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <Input label="Tempat Lahir" value={profileForm.birth_place} onChange={(e) => setProfileForm((p) => ({ ...p, birth_place: e.target.value }))} />
-                        <Input label="Tanggal Lahir" value={profileForm.birth_date} onChange={(e) => setProfileForm((p) => ({ ...p, birth_date: e.target.value }))} />
-                        <Input label="No. HP Siswa" value={profileForm.phone} onChange={(e) => setProfileForm((p) => ({ ...p, phone: e.target.value }))} />
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <Input label="Nama Wali" value={profileForm.guardian_name} onChange={(e) => setProfileForm((p) => ({ ...p, guardian_name: e.target.value }))} />
-                        <Input label="Pekerjaan Wali" value={profileForm.guardian_job} onChange={(e) => setProfileForm((p) => ({ ...p, guardian_job: e.target.value }))} />
-                        <Input label="WhatsApp Wali" value={profileForm.guardian_phone} onChange={(e) => setProfileForm((p) => ({ ...p, guardian_phone: e.target.value }))} />
-                    </div>
-                    <Input label="Alamat Rumah" value={profileForm.address} onChange={(e) => setProfileForm((p) => ({ ...p, address: e.target.value }))} />
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <Input label="UID Kartu RFID" value={profileForm.rfid_uid} onChange={(e) => setProfileForm((p) => ({ ...p, rfid_uid: e.target.value.toUpperCase() }))} />
-                        <Input label="Akun SSO Portal" value={profileForm.sso_account} onChange={(e) => setProfileForm((p) => ({ ...p, sso_account: e.target.value }))} />
-                    </div>
-                    <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">
+                    <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
                         <Button variant="secondary" size="sm" onClick={() => setShowEditModal(false)}>Batal</Button>
-                        <Button type="submit" variant="primary" size="sm">Simpan Perubahan</Button>
+                        <Button type="submit" variant="primary" size="sm" loading={isLocked}>Simpan Perubahan</Button>
                     </div>
                 </form>
             </Modal>
