@@ -5,7 +5,6 @@ import {
     Calendar,
     CalendarCheck,
     CheckCircle2,
-    DatabaseZap,
     Pencil,
     Plus,
     Sparkles,
@@ -81,9 +80,7 @@ export default function AkademikTahunAjaran() {
     const [debouncedSearch, setDebouncedSearch] = useState('');
 
     const [isLoading, setIsLoading] = useState(true);
-    const [dataOrigin, setDataOrigin] = useState('server');
     const [isEditLoading, setIsEditLoading] = useState(false);
-    const [editNotesFromCache, setEditNotesFromCache] = useState(false);
 
     const [showFormModal, setShowFormModal] = useState(false);
     const [editingId, setEditingId] = useState(null);
@@ -117,7 +114,6 @@ export default function AkademikTahunAjaran() {
     useEffect(() => {
         if (currentEntry) {
             setIsLoading(false);
-            setDataOrigin('cache');
             return undefined;
         }
 
@@ -163,7 +159,6 @@ export default function AkademikTahunAjaran() {
                         summary: payload.summary || null,
                     }),
                 );
-                setDataOrigin('server');
             })
             .catch((error) => {
                 if (error?.name === 'AbortError') return;
@@ -189,7 +184,6 @@ export default function AkademikTahunAjaran() {
     const openCreateModal = () => {
         editAbortRef.current?.abort();
         setEditingId(null);
-        setEditNotesFromCache(false);
         setIsEditLoading(false);
         setForm({
             name: '2028/2029',
@@ -219,12 +213,10 @@ export default function AkademikTahunAjaran() {
         if (hasCachedNotes) {
             const storedNotes = Object.hasOwn(detailsCache, recordKey) ? detailsCache[recordKey] : record.notes;
             setForm({ ...baseForm, notes: storedNotes || '' });
-            setEditNotesFromCache(true);
             setIsEditLoading(false);
             return;
         }
 
-        setEditNotesFromCache(false);
         setForm({ ...baseForm, notes: '' });
         setIsEditLoading(true);
 
@@ -484,8 +476,8 @@ export default function AkademikTahunAjaran() {
             <PageHeader
                 variant="list"
                 icon={Calendar}
-                title="Master Data Tahun Ajaran"
-                description="Layered Service BE, proyeksi kolom minimal, delta-fetch kolom catatan saat Edit, cache Redux in-place, dan animasi skeleton."
+                title="Manajemen Tahun Ajaran"
+                description="Penetapan tahun ajaran aktif, penjadwalan periode baru, dan pengarsipan periode akademik sekolah."
             />
 
             {showCardSkeleton ? (
@@ -524,7 +516,7 @@ export default function AkademikTahunAjaran() {
                         title="TOTAL DATA MASTER"
                         value={cachedSummary?.total_count ?? 0}
                         unit="Tahun"
-                        subtitle="Hanya 7 kolom penting dimuat"
+                        subtitle="Aktif, Terjadwal & Arsip"
                         color="orange"
                         icon={Calendar}
                     />
@@ -558,16 +550,6 @@ export default function AkademikTahunAjaran() {
                         setPage(1);
                     },
                 }}
-                toolbarBadge={(
-                    <Badge tone={dataOrigin === 'cache' ? 'emerald' : 'blue'} className="rounded-sm gap-1">
-                        <DatabaseZap className="w-3 h-3" />
-                        {isLoading
-                            ? 'Memuat...'
-                            : dataOrigin === 'cache'
-                                ? 'Cache Lokal (Tanpa Request Ulang)'
-                                : 'Server • 7 Kolom Terpilih'}
-                    </Badge>
-                )}
                 filters={(
                     <Select
                         inlinePrefix="Status:"
@@ -604,10 +586,8 @@ export default function AkademikTahunAjaran() {
                 title={editingId ? 'Edit Tahun Ajaran' : 'Tambah Tahun Ajaran Baru'}
                 subtitle={
                     editingId
-                        ? editNotesFromCache
-                            ? 'Catatan internal dimuat langsung dari state/cache (0 request tambahan).'
-                            : 'Hanya mengambil 1 kolom catatan internal yang belum ada di state.'
-                        : 'Mengikuti skema tabel academic_years & Layered Service.'
+                        ? 'Perbarui rentang tanggal efektif, status periode, atau catatan penetapan.'
+                        : 'Tetapkan rentang tanggal efektif dan status tahun ajaran baru.'
                 }
             >
                 {isEditLoading ? (
@@ -659,7 +639,7 @@ export default function AkademikTahunAjaran() {
                             />
                         </div>
                         <Textarea
-                            label="Catatan Internal (Lazy-loaded 1x lalu disimpan ke state)"
+                            label="Catatan Internal (Opsional)"
                             rows={3}
                             value={form.notes}
                             onChange={(e) => setForm((prev) => ({ ...prev, notes: e.target.value }))}
