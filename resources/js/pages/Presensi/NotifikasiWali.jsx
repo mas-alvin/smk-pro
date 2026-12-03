@@ -1,203 +1,239 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { CheckCircle2, Clock, Send, ShieldAlert, Users } from 'lucide-react';
 import { toast } from 'react-toastify';
 import AppLayout from '../../layouts/AppLayout';
 import PageHeader from '../../components/common/PageHeader';
-import StatCard from '../../components/common/StatCard';
 import DataTable from '../../components/tables/DataTable';
-import Modal from '../../components/common/Modal';
-import { Badge, Button, Checkbox, Select } from '../../components/ui';
-import { sendBatchNotifications, updateTriggerSettings } from '../../store/slices/attendanceSlice';
-import { useActionLock } from '../../utils/security';
+import { invalidateNotificationCache, setNotificationDetailCache, setNotificationPageCache } from '../../store/slices/attendanceSlice';
 
-export default function PresensiNotifikasiWali() {
+export default function NotifikasiWali() {
     const dispatch = useDispatch();
-    const { notificationLogs, triggerSettings } = useSelector((state) => state.attendance);
-    const { runLocked } = useActionLock();
+    const cachedPages = useSelector((state) => state.attendance?.notificationCache?.pages || {});
+    const detailCache = useSelector((state) => state.attendance?.notificationCache?.details || {});
+    const summary = useSelector((state) => state.attendance?.notificationCache?.summary || {});
 
-    const [channelFilter, setChannelFilter] = useState('all');
-    const [showAppModal, setShowAppModal] = useState(false);
-    const [showTriggerModal, setShowTriggerModal] = useState(false);
+    const [search, setSearch] = useState('');
+    const [debouncedSearch, setDebouncedSearch] = useState('');
+    const [statusFilter, setStatusFilter] = useState('all');
+    const [page, setPage] = useState(1);
+    const [perPage] = useState(10);
+    const [isLoading, setIsLoading] = useState(false);
+
+    const [detailModalOpen, setDetailModalOpen] = useState(false);
     const [selectedLog, setSelectedLog] = useState(null);
-    const [draftTriggers, setDraftTriggers] = useState(triggerSettings);
+    const [detailData, setDetailData] = useState(null);
+    const [isLoadingDetail, setIsLoadingDetail] = useState(false);
 
-    const filteredLogs = useMemo(
-        () => notificationLogs.filter((n) => channelFilter === 'all' || n.channel === channelFilter),
-        [notificationLogs, channelFilter],
-    );
+    const abortRef = useRef(null);
+    const seqRef = useRef(0);
 
-    const handleSendBatch = () => {
-        runLocked(() => {
+    useEffect(() => {
+        const t = setTimeout(() => {
+            setDebouncedSearch(search.trim());
+            setPage(1);
+        }, 300);
+        return () => clearTimeout(t);
+    }, [search]);
+
+    const cacheKey = useMemo(() => `${statusFilter}|${page}|${perPage}|${debouncedSearch}`, [statusFilter, page, perPage, debouncedSearch]);
+    const activePageData = cachedPages[cacheKey];
+    const items = activePageData?.items || [];
+    const meta = activePageData?.meta || { current_page: 1, last_page: 1, per_page: perPage, total: 0 };
+
+    const fetchLogs = useCallback(async (force = false) => {
+        if (!force && cachedPages[cacheKey]) return;
+        if (abortRef.current) abortRef.current.abort();
+        const controller = new AbortController();
+        abortRef.current = controller;
+        const seq = ++seqRef.current;
+
+        setIsLoading(true);
+        try {
+            const params = new URLSearchParams({
+                status: statusFilter,
+                page: String(page),
+                per_page: String(perPage),
+            });
+            if (debouncedSearch) params.set('search', debouncedSearch);
+            const res = await fetch(`/presensi/notifikasi/records?${params.toString()}`, {
+                headers: { Accept: 'application/json' },
+                signal: controller.signal,
+            });
+            if (!res.ok) throw new Error('Gagal memuat log notifikasi wali.');
+            const json = await res.json();
+            if (seq !== seqRef.current) return;
             dispatch(
-                sendBatchNotifications({
-                    id: `N-${Date.now().toString().slice(-4)}`,
-                    student: 'Rekap Harian XII RPL 1 & XI TKJ 2',
-                    guardian: 'Broadcast 62 Wali Aktif',
-                    event: 'Rekap Harian',
-                    summary: 'Ringkasan kehadiran hari ini telah dikirimkan serentak via WhatsApp Gateway & App Wali.',
-                    channel: 'WA',
-                    status: 'WA Terkirim',
+                setNotificationPageCache({
+                    cacheKey,
+                    items: json.data || [],
+                    meta: json.meta || { current_page: page, last_page: 1, per_page: perPage, total: 0 },
+                    summary: json.summary || {},
                 }),
             );
-            toast.success('Batch notifikasi kehadiran berhasil dikirim ke wali murid.');
+        } catch (err) {
+            if (err.name !== 'AbortError') toast.error(err.message || 'Gagal memuat data.');
+        } finally {
+            if (seq === seqRef.current) setIsLoading(false);
+        }
+    }, [cacheKey, cachedPages, statusFilter, page, perPage, debouncedSearch, dispatch]);
+
+    useEffect(() => {
+        fetchLogs(false);
+        return () => {
+            if (abortRef.current) abortRef.current.abort();
+        };
+    }, [fetchLogs]);
+
+    const handleResend = async (row) => {
+        const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+        const res = await fetch(`/presensi/notifikasi/${row.id}/resend`, {
+            method: 'PATCH',
+            headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf },
         });
+        const json = await res.json();
+        if (!res.ok) {
+            toast.error(json.message || 'Gagal mengirim ulang notifikasi.');
+            return;
+        }
+        toast.success(json.message || 'Notifikasi dikirim ulang.');
+        dispatch(invalidateNotificationCache({ summary: json.summary }));
+        fetchLogs(true);
     };
 
-    const handleSaveTriggers = (e) => {
-        e.preventDefault();
-        runLocked(() => {
-            dispatch(updateTriggerSettings(draftTriggers));
-            setShowTriggerModal(false);
-            toast.success('Pengaturan trigger otomatis notifikasi wali disimpan.');
-        });
+    const handleOpenDetail = async (row) => {
+        setSelectedLog(row);
+        setDetailModalOpen(true);
+        if (detailCache[row.id]) {
+            setDetailData(detailCache[row.id]);
+            return;
+        }
+        setIsLoadingDetail(true);
+        setDetailData(null);
+        try {
+            const res = await fetch(`/presensi/notifikasi/${row.id}`, { headers: { Accept: 'application/json' } });
+            if (!res.ok) throw new Error('Gagal memuat isi pesan.');
+            const json = await res.json();
+            dispatch(setNotificationDetailCache({ id: row.id, detail: json.data }));
+            setDetailData(json.data);
+        } catch (err) {
+            toast.error(err.message || 'Gagal memuat detail.');
+        } finally {
+            setIsLoadingDetail(false);
+        }
     };
 
-    const columns = useMemo(
-        () => [
-            { header: 'Siswa & Rombel', accessorKey: 'student', cell: ({ getValue }) => <span className="font-semibold text-slate-900">{getValue()}</span> },
-            { header: 'Wali Murid', accessorKey: 'guardian' },
-            { header: 'Event Pemicu', accessorKey: 'event', cell: ({ getValue }) => <Badge tone="amber">{getValue()}</Badge> },
-            { header: 'Ringkasan Pesan', accessorKey: 'summary', cell: ({ getValue }) => <span className="truncate block max-w-xs">{getValue()}</span> },
-            { header: 'Kanal', accessorKey: 'status', cell: ({ getValue }) => <Badge tone="emerald">{getValue()}</Badge> },
-            { id: 'actions', header: 'Aksi', meta: { align: 'right' }, enableSorting: false, cell: ({ row }) => <button type="button" onClick={() => setSelectedLog(row.original)} className="text-emerald-700 font-semibold text-xs cursor-pointer">Detail &rarr;</button> },
-        ],
-        [],
-    );
+    const columns = [
+        { key: 'sent_at', label: 'Waktu Kirim', render: (row) => <span className="font-mono text-xs text-slate-600">{row.sent_at || '-'}</span> },
+        { key: 'student_name', label: 'Siswa', render: (row) => <span className="font-semibold text-slate-800">{row.student_name}</span> },
+        { key: 'recipient_phone', label: 'Nomor Wali', render: (row) => <span className="font-mono text-xs text-slate-700">{row.recipient_phone}</span> },
+        { key: 'message_type', label: 'Jenis', render: (row) => <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">{row.message_type}</span> },
+        {
+            key: 'status',
+            label: 'Status',
+            render: (row) => (
+                <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${row.status === 'SENT' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
+                    {row.status}
+                </span>
+            ),
+        },
+        {
+            key: 'actions',
+            label: 'Aksi',
+            render: (row) => (
+                <div className="flex items-center gap-2">
+                    <button type="button" onClick={() => handleOpenDetail(row)} className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50">
+                        Isi Pesan
+                    </button>
+                    <button type="button" onClick={() => handleResend(row)} className="rounded-lg border border-teal-200 px-2.5 py-1 text-xs font-medium text-teal-600 hover:bg-teal-50">
+                        Kirim Ulang
+                    </button>
+                </div>
+            ),
+        },
+    ];
 
     return (
-        <AppLayout title="Notifikasi Wali & Pesan" breadcrumb={[{ label: 'Gerbang RFID & Aturan', href: '/presensi/rfid' }, { label: 'Notifikasi Wali & Pesan' }]}>
-            <PageHeader variant="list" title="Notifikasi Wali & Pesan" description="Pengiriman otomatis status kehadiran, keterlambatan, dan alpa siswa ke WhatsApp wali murid serta persiapan Aplikasi Pesan & Portal Wali Mandiri." />
+        <AppLayout>
+            <div className="space-y-6">
+                <PageHeader
+                    title="Log Notifikasi Wali Siswa"
+                    subtitle="Riwayat pengiriman pesan WhatsApp dan aplikasi wali untuk kehadiran dan keterlambatan"
+                    breadcrumbs={[{ label: 'Presensi', href: '/presensi' }, { label: 'Notifikasi Wali' }]}
+                />
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <div className="bg-white rounded-sm border border-emerald-200/90 p-5 shadow-2xs space-y-3">
-                    <div className="flex items-start justify-between gap-3">
-                        <div>
-                            <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800">Kanal Aktif Saat Ini</span>
-                            <h3 className="font-bold text-slate-900 text-sm md:text-base mt-1.5">WhatsApp Gateway Sekolah</h3>
-                            <p className="text-xs text-slate-500 mt-0.5">Mengirim pesan otomatis begitu siswa tap gerbang atau melewati batas Alpa.</p>
-                        </div>
-                        <Badge tone="emerald" dot>Terhubung</Badge>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                        <div className="text-xs font-medium text-slate-500">Total Notifikasi</div>
+                        <div className="mt-1 text-2xl font-bold text-slate-800">{summary.total_logs ?? 0}</div>
                     </div>
-                    <div className="bg-slate-50 border border-slate-200/80 rounded-sm p-3 text-xs text-slate-600 flex items-center justify-between">
-                        <span>Trigger aktif: <strong>{[triggerSettings.onTime && 'Tepat Waktu', triggerSettings.late && 'Terlambat', triggerSettings.absentSubject && 'Alpa Mapel'].filter(Boolean).join(', ') || 'Nonaktif'}</strong></span>
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setDraftTriggers(triggerSettings);
-                                setShowTriggerModal(true);
-                            }}
-                            className="text-emerald-700 hover:text-emerald-800 font-semibold cursor-pointer"
-                        >
-                            Atur Trigger &rarr;
-                        </button>
+                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                        <div className="text-xs font-medium text-slate-500">Terkirim</div>
+                        <div className="mt-1 text-2xl font-bold text-emerald-600">{summary.sent_count ?? 0}</div>
+                    </div>
+                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                        <div className="text-xs font-medium text-slate-500">Gagal / Antre</div>
+                        <div className="mt-1 text-2xl font-bold text-amber-600">{(summary.failed_count ?? 0) + (summary.queued_count ?? 0)}</div>
                     </div>
                 </div>
 
-                <div className="bg-white rounded-sm border border-indigo-200/90 p-5 shadow-2xs space-y-3">
-                    <div className="flex items-start justify-between gap-3">
-                        <div>
-                            <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-indigo-100 text-indigo-800">Pengembangan Mandiri (Non-WA)</span>
-                            <h3 className="font-bold text-slate-900 text-sm md:text-base mt-1.5">Aplikasi Pesan &amp; Portal Wali Murid</h3>
-                            <p className="text-xs text-slate-500 mt-0.5">Aplikasi khusus orang tua untuk menerima pesan absensi sekaligus memantau rapor dan nilai anak.</p>
-                        </div>
-                        <Badge tone="purple">Siap Integrasi</Badge>
+                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                    <div className="mb-4 flex flex-wrap items-center gap-2">
+                        <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cari siswa atau nomor WA..." className="w-64 rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+                        <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }} className="rounded-xl border border-slate-200 px-3 py-2 text-sm">
+                            <option value="all">Semua Status</option>
+                            <option value="SENT">SENT</option>
+                            <option value="QUEUED">QUEUED</option>
+                            <option value="FAILED">FAILED</option>
+                        </select>
                     </div>
-                    <div className="bg-indigo-50/50 border border-indigo-200/70 rounded-sm p-3 text-xs text-indigo-900 flex items-center justify-between">
-                        <span>Inbox orang tua: <strong>Notifikasi Absensi + Portal Rapor</strong></span>
-                        <button type="button" onClick={() => setShowAppModal(true)} className="text-indigo-700 hover:text-indigo-800 font-semibold cursor-pointer">Lihat Preview UI Wali &rarr;</button>
+
+                    {isLoading && !activePageData ? (
+                        <div className="space-y-3 py-4">
+                            {Array.from({ length: 4 }).map((_, idx) => (
+                                <div key={idx} className="h-12 animate-pulse rounded-xl bg-slate-100" />
+                            ))}
+                        </div>
+                    ) : (
+                        <DataTable columns={columns} data={items} preferenceKey="presensi_notifikasi_columns" persistColumns emptyMessage="Belum ada log notifikasi wali." />
+                    )}
+
+                    <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
+                        <span>Menampilkan {items.length} dari {meta.total} log</span>
+                        <div className="flex items-center gap-2">
+                            <button type="button" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="rounded-lg border border-slate-200 px-3 py-1.5 font-medium text-slate-600 disabled:opacity-50">
+                                Sebelumnya
+                            </button>
+                            <span className="font-semibold text-slate-700">{meta.current_page} / {meta.last_page}</span>
+                            <button type="button" disabled={page >= meta.last_page} onClick={() => setPage((p) => Math.min(meta.last_page, p + 1))} className="rounded-lg border border-slate-200 px-3 py-1.5 font-medium text-slate-600 disabled:opacity-50">
+                                Berikutnya
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <StatCard title="PESAN TERKIRIM HARI INI" value={544 + notificationLogs.length} unit="Pesan" subtitle="WA Gateway & App Wali" color="emerald" icon={CheckCircle2} />
-                <StatCard title="NOTIFIKASI KETERLAMBATAN" value={14} unit="Pesan" subtitle="Dikirim instan saat tap > 07:00" color="orange" icon={Clock} />
-                <StatCard title="NOTIFIKASI ALPA CUTOFF" value={6} unit="Pesan" subtitle="Tanpa tap hingga batas cek" color="rose" icon={ShieldAlert} />
-                <StatCard title="AKUN ORANG TUA AKTIF" value={412} unit="Wali" subtitle="Terhubung ke Portal Rapor" color="blue" icon={Users} />
-            </div>
-
-            <DataTable
-                title="Log Pengiriman Pesan Kehadiran ke Orang Tua / Wali"
-                subtitle="Riwayat notifikasi otomatis WhatsApp dan Inbox Aplikasi Pesan Wali Mandiri."
-                searchPlaceholder="Cari nama siswa, wali, kanal..."
-                data={filteredLogs}
-                columns={columns}
-                exportFilename="log-notifikasi-wali.csv"
-                filters={(
-                    <Select
-                        inlinePrefix="Kanal:"
-                        size="sm"
-                        value={channelFilter}
-                        onChange={(e) => setChannelFilter(e.target.value)}
-                        options={[
-                            { value: 'all', label: 'Semua Kanal' },
-                            { value: 'WA', label: 'WhatsApp Gateway' },
-                            { value: 'APP', label: 'App Pesan Wali' },
-                        ]}
-                    />
-                )}
-                actions={(
-                    <Button variant="primary" size="sm" leftIcon={Send} onClick={handleSendBatch}>
-                        Kirim Notifikasi Batch
-                    </Button>
-                )}
-                onResetFilters={() => setChannelFilter('all')}
-            />
-
-            <Modal open={showAppModal} onClose={() => setShowAppModal(false)} title="Aplikasi Pesan & Portal Wali" subtitle="Preview Tampilan Orang Tua (Non-WA)" maxWidth="max-w-sm">
-                <div className="space-y-3 bg-slate-50 p-3 rounded-sm border border-slate-200">
-                    <div className="bg-white p-3 rounded-sm border border-slate-200 space-y-1">
-                        <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded">06:52 WIB • INFO PRESENSI</span>
-                        <p className="font-bold text-slate-800">Ananda Faris Dimas hari ini TERLAMBAT masuk</p>
-                        <p className="text-slate-500">Tap gerbang pukul 06:52 WIB di GATE-PUTRA-01.</p>
-                    </div>
-                    <div className="bg-white p-3 rounded-sm border border-slate-200 space-y-1">
-                        <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded">AKADEMIK &amp; RAPOR</span>
-                        <p className="font-bold text-slate-800">Nilai Rata-Rata PTS &amp; Poin Siswa</p>
-                        <p className="text-slate-500">Kehadiran: 96% &bull; Poin Prestasi: +30 &bull; Rapor tersedia.</p>
+            {detailModalOpen && selectedLog && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+                    <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+                        <h3 className="text-lg font-bold text-slate-800">Isi Pesan Notifikasi</h3>
+                        <div className="mt-3 space-y-2 text-sm text-slate-600">
+                            <div><span className="font-semibold text-slate-700">Siswa:</span> {selectedLog.student_name}</div>
+                            <div><span className="font-semibold text-slate-700">Nomor:</span> {selectedLog.recipient_phone}</div>
+                            <div className="pt-2">
+                                <span className="block font-semibold text-slate-700">Ringkasan Pesan:</span>
+                                {isLoadingDetail ? (
+                                    <div className="mt-1 h-16 animate-pulse rounded-xl bg-slate-100" />
+                                ) : (
+                                    <p className="mt-1 rounded-xl bg-slate-50 p-3 text-slate-700">{detailData?.payload_summary || 'Tidak ada ringkasan pesan.'}</p>
+                                )}
+                            </div>
+                        </div>
+                        <div className="mt-5 flex justify-end">
+                            <button type="button" onClick={() => setDetailModalOpen(false)} className="rounded-xl bg-slate-800 px-4 py-2 text-sm font-semibold text-white">Tutup</button>
+                        </div>
                     </div>
                 </div>
-            </Modal>
-
-            <Modal open={showTriggerModal} onClose={() => setShowTriggerModal(false)} title="Trigger Otomatis Notifikasi Wali">
-                <form onSubmit={handleSaveTriggers} className="space-y-3">
-                    <div className="p-2.5 rounded border border-slate-200">
-                        <Checkbox
-                            label="Kirim pesan otomatis saat siswa hadir tepat waktu"
-                            checked={draftTriggers.onTime}
-                            onChange={(e) => setDraftTriggers((p) => ({ ...p, onTime: e.target.checked }))}
-                        />
-                    </div>
-                    <div className="p-2.5 rounded border border-slate-200">
-                        <Checkbox
-                            label="Kirim peringatan langsung saat siswa tap terlambat (> 07:00)"
-                            checked={draftTriggers.late}
-                            onChange={(e) => setDraftTriggers((p) => ({ ...p, late: e.target.checked }))}
-                        />
-                    </div>
-                    <div className="p-2.5 rounded border border-slate-200">
-                        <Checkbox
-                            label="Kirim peringatan otomatis saat alpa per mata pelajaran"
-                            checked={draftTriggers.absentSubject}
-                            onChange={(e) => setDraftTriggers((p) => ({ ...p, absentSubject: e.target.checked }))}
-                        />
-                    </div>
-                    <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">
-                        <Button variant="secondary" size="sm" onClick={() => setShowTriggerModal(false)}>Batal</Button>
-                        <Button type="submit" variant="primary" size="sm">Simpan Trigger</Button>
-                    </div>
-                </form>
-            </Modal>
-
-            <Modal open={Boolean(selectedLog)} onClose={() => setSelectedLog(null)} title={`Detail Pesan ke ${selectedLog?.guardian || ''}`}>
-                <div className="space-y-3">
-                    <div className="p-3 bg-slate-50 border border-slate-200 rounded-sm text-slate-700">{selectedLog?.summary}</div>
-                    <div className="flex justify-end">
-                        <Button variant="primary" size="sm" onClick={() => setSelectedLog(null)}>Tutup</Button>
-                    </div>
-                </div>
-            </Modal>
+            )}
         </AppLayout>
     );
 }

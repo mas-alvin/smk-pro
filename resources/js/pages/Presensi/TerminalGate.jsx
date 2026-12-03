@@ -1,153 +1,208 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
-import { Plus } from 'lucide-react';
 import AppLayout from '../../layouts/AppLayout';
 import PageHeader from '../../components/common/PageHeader';
-import Modal from '../../components/common/Modal';
-import { Button, Combobox, Input, Select } from '../../components/ui';
-import { addManualGateTap } from '../../store/slices/attendanceSlice';
-import { sanitizeText, useActionLock } from '../../utils/security';
+import DataTable from '../../components/tables/DataTable';
+import { invalidateGateEventCache, setGateEventPageCache } from '../../store/slices/attendanceSlice';
 
-export default function PresensiTerminalGate() {
+export default function TerminalGate() {
     const dispatch = useDispatch();
-    const { terminals, recentGateTaps: recentTaps } = useSelector((state) => state.attendance);
-    const { students = [] } = useSelector((state) => state.civitas || {});
-    const { runLocked } = useActionLock();
+    const cachedPages = useSelector((state) => state.attendance?.gateEventCache?.pages || {});
+    const devices = useSelector((state) => state.attendance?.gateEventCache?.devices || []);
+    const summary = useSelector((state) => state.attendance?.gateEventCache?.summary || {});
 
-    const [showTapModal, setShowTapModal] = useState(false);
-    const [form, setForm] = useState({
-        name: students[0]?.name || 'Randi Pangalila Putra',
-        terminalCode: terminals[0]?.code || 'GATE-PTRA-01',
-        direction: 'IN',
-    });
+    const [search, setSearch] = useState('');
+    const [debouncedSearch, setDebouncedSearch] = useState('');
+    const [page, setPage] = useState(1);
+    const [perPage] = useState(10);
+    const [isLoading, setIsLoading] = useState(false);
 
-    const handleSubmitTap = (e) => {
-        e.preventDefault();
-        runLocked(() => {
-            const safeName = sanitizeText(form.name, { maxLength: 120 });
-            if (!safeName) {
-                toast.error('Nama civitas wajib diisi.');
-                return;
-            }
-            const matched = students.find((s) => s.name === safeName);
-            const selectedTerminal = terminals.find((t) => t.code === form.terminalCode) || terminals[0];
-            const nowTime = new Date().toTimeString().slice(0, 8);
+    const lockRef = useRef({});
+    const abortRef = useRef(null);
+    const seqRef = useRef(0);
+
+    const isLocked = (key) => Boolean(lockRef.current[key]);
+    const withLock = async (key, fn) => {
+        if (lockRef.current[key]) return;
+        lockRef.current[key] = true;
+        try {
+            return await fn();
+        } finally {
+            lockRef.current[key] = false;
+        }
+    };
+
+    useEffect(() => {
+        const t = setTimeout(() => {
+            setDebouncedSearch(search.trim());
+            setPage(1);
+        }, 300);
+        return () => clearTimeout(t);
+    }, [search]);
+
+    const cacheKey = useMemo(() => `TERM|${page}|${perPage}|${debouncedSearch}`, [page, perPage, debouncedSearch]);
+    const activePageData = cachedPages[cacheKey];
+    const items = activePageData?.items || [];
+    const meta = activePageData?.meta || { current_page: 1, last_page: 1, per_page: perPage, total: 0 };
+
+    const fetchGate = useCallback(async (force = false) => {
+        if (!force && cachedPages[cacheKey]) return;
+        if (abortRef.current) abortRef.current.abort();
+        const controller = new AbortController();
+        abortRef.current = controller;
+        const seq = ++seqRef.current;
+
+        setIsLoading(true);
+        try {
+            const params = new URLSearchParams({ page: String(page), per_page: String(perPage) });
+            if (debouncedSearch) params.set('search', debouncedSearch);
+            const res = await fetch(`/presensi/gate/records?${params.toString()}`, {
+                headers: { Accept: 'application/json' },
+                signal: controller.signal,
+            });
+            if (!res.ok) throw new Error('Gagal memuat terminal gerbang.');
+            const json = await res.json();
+            if (seq !== seqRef.current) return;
             dispatch(
-                addManualGateTap({
-                    terminalCode: form.terminalCode,
-                    tap: {
-                        name: safeName,
-                        role: matched ? `Siswa - ${matched.rombel}` : 'Civitas / Tamu Resmi',
-                        card_uid: matched?.rfid_uid || 'MANUAL-POS',
-                        time: nowTime,
-                        terminal: selectedTerminal?.name || form.terminalCode,
-                        direction: form.direction,
-                        gate_action: 'BARRIER_OPENED',
-                    },
+                setGateEventPageCache({
+                    cacheKey,
+                    items: json.data || [],
+                    meta: json.meta || { current_page: page, last_page: 1, per_page: perPage, total: 0 },
+                    devices: json.devices || [],
+                    summary: json.summary || {},
                 }),
             );
-            setShowTapModal(false);
-            toast.success(`Event tap manual (${form.direction}) untuk "${safeName}" tercatat & palang dibuka.`);
+        } catch (err) {
+            if (err.name !== 'AbortError') toast.error(err.message || 'Gagal memuat data terminal.');
+        } finally {
+            if (seq === seqRef.current) setIsLoading(false);
+        }
+    }, [cacheKey, cachedPages, page, perPage, debouncedSearch, dispatch]);
+
+    useEffect(() => {
+        fetchGate(false);
+        return () => {
+            if (abortRef.current) abortRef.current.abort();
+        };
+    }, [fetchGate]);
+
+    const handleToggleDevice = async (device) => {
+        await withLock(`toggle-dev-${device.id}`, async () => {
+            const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+            const res = await fetch(`/presensi/gate/devices/${device.id}/toggle`, {
+                method: 'PATCH',
+                headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf },
+            });
+            const json = await res.json();
+            if (!res.ok) {
+                toast.error(json.message || 'Gagal mengubah status terminal.');
+                return;
+            }
+            dispatch(invalidateGateEventCache());
+            toast.success(json.message || 'Status terminal diperbarui.');
+            fetchGate(true);
         });
     };
 
+    const columns = [
+        { key: 'event_time', label: 'Waktu', render: (row) => <span className="font-mono text-xs text-slate-600">{row.event_time}</span> },
+        { key: 'full_name', label: 'Nama', render: (row) => <span className="font-semibold text-slate-800">{row.full_name}</span> },
+        { key: 'device_name', label: 'Terminal', render: (row) => <span className="text-xs text-slate-600">{row.device_name}</span> },
+        { key: 'event_type', label: 'Tipe', render: (row) => <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">{row.event_type}</span> },
+        {
+            key: 'validation_status',
+            label: 'Validasi',
+            render: (row) => (
+                <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${row.validation_status === 'VALID' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>
+                    {row.validation_status}
+                </span>
+            ),
+        },
+    ];
+
     return (
-        <AppLayout title="Terminal Gerbang" breadcrumb={[{ label: 'Gerbang RFID & Aturan', href: '/presensi/rfid' }, { label: 'Terminal Gerbang' }]}>
-            <PageHeader variant="hub" title="Terminal Gerbang" description="Pemantauan status perangkat reader kartu RFID, gerbang masuk keluar, dan stream verifikasi langsung." />
+        <AppLayout>
+            <div className="space-y-6">
+                <PageHeader
+                    title="Terminal Gerbang & Perangkat RFID"
+                    subtitle="Status operasional pembaca RFID gerbang dan log transaksi perangkat"
+                    breadcrumbs={[
+                        { label: 'Presensi', href: '/presensi' },
+                        { label: 'Terminal Gerbang' },
+                    ]}
+                />
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                {terminals.map((t) => (
-                    <div key={t.code} className="bg-white rounded-sm border border-slate-200/90 p-4 shadow-2xs space-y-3">
-                        <div className="flex items-start justify-between">
-                            <div>
-                                <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-slate-100 text-slate-700">{t.code}</span>
-                                <h4 className="font-bold text-slate-800 text-sm mt-1.5">{t.name}</h4>
-                            </div>
-                            <span className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                                {t.status}
-                            </span>
-                        </div>
-                        <div className="text-xs space-y-1 text-slate-600">
-                            <p className="text-[11px]"><strong className="text-slate-700">IP:</strong> <span className="font-mono">{t.ip}</span></p>
-                            <p className="text-[11px]"><strong className="text-slate-700">Tipe:</strong> {t.device_type}</p>
-                            <p className="text-[11px]"><strong className="text-slate-700">Lokasi:</strong> {t.location}</p>
-                        </div>
-                        <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
-                            <span className="text-slate-400 text-[11px]">Tap Hari Ini:</span>
-                            <span className="font-bold text-slate-800">{t.today_taps} Kali</span>
-                        </div>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                        <div className="text-xs font-medium text-slate-500">Terminal Aktif</div>
+                        <div className="mt-1 text-2xl font-bold text-teal-600">{summary.active_devices ?? 0}</div>
                     </div>
-                ))}
-            </div>
-
-            <div className="bg-white rounded-sm border border-slate-200/90 shadow-2xs p-5 space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                    <div>
-                        <h3 className="font-bold text-slate-800 text-sm md:text-base">Live Stream Tap Gerbang Satpam Terkini</h3>
-                        <p className="text-xs text-slate-500">Event verifikasi waktu nyata yang diterima gateway server dari sensor RFID.</p>
+                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                        <div className="text-xs font-medium text-slate-500">Total Tap Tercatat</div>
+                        <div className="mt-1 text-2xl font-bold text-slate-800">{summary.total_events ?? 0}</div>
                     </div>
-                    <Button variant="primary" size="sm" leftIcon={Plus} onClick={() => setShowTapModal(true)} className="shrink-0 self-start sm:self-auto">
-                        Tap Manual Satpam
-                    </Button>
+                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                        <div className="text-xs font-medium text-slate-500">Tap Valid</div>
+                        <div className="mt-1 text-2xl font-bold text-emerald-600">{summary.valid_events ?? 0}</div>
+                    </div>
+                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                        <div className="text-xs font-medium text-slate-500">Tap Ditolak</div>
+                        <div className="mt-1 text-2xl font-bold text-rose-600">{summary.rejected_events ?? 0}</div>
+                    </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    {recentTaps.map((tap, i) => (
-                        <div key={`${tap.card_uid}-${i}`} className="p-3.5 rounded-sm border border-slate-200/80 bg-slate-50/50 flex items-start gap-3">
-                            <div className="w-10 h-10 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-sm shrink-0">
-                                {tap.name.slice(0, 1)}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {devices.map((dev) => (
+                        <div key={dev.id} className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                            <div>
+                                <div className="font-mono text-xs font-bold text-slate-500">{dev.device_code}</div>
+                                <div className="font-semibold text-slate-800">{dev.location_name}</div>
+                                <div className="text-xs text-slate-500">{dev.campus_scope}</div>
                             </div>
-                            <div className="text-xs flex-1 min-w-0">
-                                <div className="flex items-center justify-between">
-                                    <p className="font-bold text-slate-900 truncate">{tap.name}</p>
-                                    <span className="text-[10px] font-mono text-slate-400">{tap.time}</span>
-                                </div>
-                                <p className="text-[11px] text-slate-500 mt-0.5">{tap.role} &bull; {tap.direction}</p>
-                                <div className="mt-2 flex items-center justify-between text-[10px]">
-                                    <span className="font-mono font-semibold text-slate-600 bg-white px-1.5 py-0.5 rounded border border-slate-200">UID: {tap.card_uid}</span>
-                                    <span className="px-1.5 py-0.5 rounded font-bold bg-emerald-100 text-emerald-800">PALANG TERBUKA</span>
-                                </div>
-                            </div>
+                            <button
+                                type="button"
+                                disabled={isLocked(`toggle-dev-${dev.id}`)}
+                                onClick={() => handleToggleDevice(dev)}
+                                className={`rounded-full px-3 py-1 text-xs font-semibold ${dev.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}
+                            >
+                                {dev.is_active ? 'Online' : 'Nonaktif'}
+                            </button>
                         </div>
                     ))}
                 </div>
-            </div>
 
-            <Modal open={showTapModal} onClose={() => setShowTapModal(false)} title="Input Tap Manual Satpam / Pos Gerbang">
-                <form onSubmit={handleSubmitTap} className="space-y-3.5">
-                    <Combobox
-                        label="Pilih Siswa / Civitas"
-                        required
-                        options={students.map((s) => ({ value: s.name, label: s.name, description: `${s.rombel} • UID ${s.rfid_uid}` }))}
-                        value={form.name}
-                        onChange={(val) => setForm((p) => ({ ...p, name: val }))}
-                        placeholder="Ketik nama siswa atau guru..."
-                    />
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <Select
-                            label="Terminal Gerbang"
-                            value={form.terminalCode}
-                            onChange={(e) => setForm((p) => ({ ...p, terminalCode: e.target.value }))}
-                            options={terminals.map((t) => ({ value: t.code, label: `${t.code} — ${t.name}` }))}
-                        />
-                        <Select
-                            label="Arah Pergerakan"
-                            value={form.direction}
-                            onChange={(e) => setForm((p) => ({ ...p, direction: e.target.value }))}
-                            options={[
-                                { value: 'IN', label: 'Masuk Gerbang (CHECK_IN)' },
-                                { value: 'OUT', label: 'Keluar Gerbang (CHECK_OUT)' },
-                            ]}
-                        />
+                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                    <div className="mb-4 flex items-center justify-between">
+                        <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cari nama..." className="w-64 rounded-xl border border-slate-200 px-3 py-2 text-sm" />
                     </div>
-                    <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">
-                        <Button variant="secondary" size="sm" onClick={() => setShowTapModal(false)}>Batal</Button>
-                        <Button type="submit" variant="primary" size="sm">Catat Event</Button>
+                    {isLoading && !activePageData ? (
+                        <div className="space-y-3 py-4">
+                            {Array.from({ length: 4 }).map((_, idx) => (
+                                <div key={idx} className="h-12 animate-pulse rounded-xl bg-slate-100" />
+                            ))}
+                        </div>
+                    ) : (
+                        <DataTable columns={columns} data={items} preferenceKey="presensi_terminal_columns" persistColumns emptyMessage="Belum ada log aktivitas terminal." />
+                    )}
+                    <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
+                        <span>
+                            Menampilkan {items.length} dari {meta.total} log
+                        </span>
+                        <div className="flex items-center gap-2">
+                            <button type="button" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="rounded-lg border border-slate-200 px-3 py-1.5 font-medium text-slate-600 disabled:opacity-50">
+                                Sebelumnya
+                            </button>
+                            <span className="font-semibold text-slate-700">
+                                {meta.current_page} / {meta.last_page}
+                            </span>
+                            <button type="button" disabled={page >= meta.last_page} onClick={() => setPage((p) => Math.min(meta.last_page, p + 1))} className="rounded-lg border border-slate-200 px-3 py-1.5 font-medium text-slate-600 disabled:opacity-50">
+                                Berikutnya
+                            </button>
+                        </div>
                     </div>
-                </form>
-            </Modal>
+                </div>
+            </div>
         </AppLayout>
     );
 }

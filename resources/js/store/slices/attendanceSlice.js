@@ -1,6 +1,11 @@
 import { createSlice } from '@reduxjs/toolkit';
 
 const initialState = {
+    ruleCache: { pages: {}, summary: {} },
+    autoRuleCache: { pages: {}, details: {}, summary: {}, personOptions: [] },
+    dailyAttendanceCache: { pages: {}, details: {}, summaryByScope: {}, personOptions: [] },
+    gateEventCache: { pages: {}, devices: [], summary: {} },
+    notificationCache: { pages: {}, details: {}, summary: {} },
     dashboardMetrics: {
         total_students: 108,
         boarders_count: 86,
@@ -686,6 +691,64 @@ const attendanceSlice = createSlice({
                     : row,
             );
         },
+        setRulePageCache(state, action) {
+            const { cacheKey, items, meta, summary } = action.payload;
+            state.ruleCache.pages[cacheKey] = { items, meta };
+            if (summary) state.ruleCache.summary = summary;
+        },
+        invalidateRuleCache(state, action) {
+            state.ruleCache.pages = {};
+            if (action.payload?.summary) state.ruleCache.summary = action.payload.summary;
+        },
+        setAutoRulePageCache(state, action) {
+            const { cacheKey, items, meta, summary, personOptions } = action.payload;
+            state.autoRuleCache.pages[cacheKey] = { items, meta };
+            if (summary) state.autoRuleCache.summary = summary;
+            if (personOptions) state.autoRuleCache.personOptions = personOptions;
+        },
+        setAutoRuleDetailCache(state, action) {
+            const { id, detail } = action.payload;
+            state.autoRuleCache.details[id] = detail;
+        },
+        invalidateAutoRuleCache(state, action) {
+            state.autoRuleCache.pages = {};
+            if (action.payload?.summary) state.autoRuleCache.summary = action.payload.summary;
+        },
+        setDailyAttendancePageCache(state, action) {
+            const { cacheKey, scope, items, meta, summary, personOptions } = action.payload;
+            state.dailyAttendanceCache.pages[cacheKey] = { items, meta };
+            if (summary) state.dailyAttendanceCache.summaryByScope[scope || 'all'] = summary;
+            if (personOptions) state.dailyAttendanceCache.personOptions = personOptions;
+        },
+        setDailyAttendanceDetailCache(state, action) {
+            const { id, detail } = action.payload;
+            state.dailyAttendanceCache.details[id] = detail;
+        },
+        invalidateDailyAttendanceCache(state) {
+            state.dailyAttendanceCache.pages = {};
+        },
+        setGateEventPageCache(state, action) {
+            const { cacheKey, items, meta, devices, summary } = action.payload;
+            state.gateEventCache.pages[cacheKey] = { items, meta };
+            if (devices) state.gateEventCache.devices = devices;
+            if (summary) state.gateEventCache.summary = summary;
+        },
+        invalidateGateEventCache(state) {
+            state.gateEventCache.pages = {};
+        },
+        setNotificationPageCache(state, action) {
+            const { cacheKey, items, meta, summary } = action.payload;
+            state.notificationCache.pages[cacheKey] = { items, meta };
+            if (summary) state.notificationCache.summary = summary;
+        },
+        setNotificationDetailCache(state, action) {
+            const { id, detail } = action.payload;
+            state.notificationCache.details[id] = detail;
+        },
+        invalidateNotificationCache(state, action) {
+            state.notificationCache.pages = {};
+            if (action.payload?.summary) state.notificationCache.summary = action.payload.summary;
+        },
     },
 });
 
@@ -701,5 +764,18 @@ export const {
     sendBatchNotifications,
     updateTriggerSettings,
     recordBkFollowUp,
+    setRulePageCache,
+    invalidateRuleCache,
+    setAutoRulePageCache,
+    setAutoRuleDetailCache,
+    invalidateAutoRuleCache,
+    setDailyAttendancePageCache,
+    setDailyAttendanceDetailCache,
+    invalidateDailyAttendanceCache,
+    setGateEventPageCache,
+    invalidateGateEventCache,
+    setNotificationPageCache,
+    setNotificationDetailCache,
+    invalidateNotificationCache,
 } = attendanceSlice.actions;
 export default attendanceSlice.reducer;

@@ -4,9 +4,13 @@ use App\Http\Controllers\AcademicCalendarEventController;
 use App\Http\Controllers\AcademicScheduleController;
 use App\Http\Controllers\AcademicYearController;
 use App\Http\Controllers\AttendancePermissionController;
+use App\Http\Controllers\AttendanceRuleController;
+use App\Http\Controllers\AutomaticAttendanceController;
 use App\Http\Controllers\DormitoryController;
+use App\Http\Controllers\GateAttendanceController;
 use App\Http\Controllers\HomeroomAssignmentController;
 use App\Http\Controllers\MajorController;
+use App\Http\Controllers\NotificationLogController;
 use App\Http\Controllers\PermissionTypeController;
 use App\Http\Controllers\PersonCredentialController;
 use App\Http\Controllers\PointCategoryController;
@@ -182,23 +186,46 @@ Route::prefix('kesiswaan')->name('kesiswaan.')->group(function () {
     Route::delete('/asrama/{dormitory}', [DormitoryController::class, 'destroy'])->whereNumber('dormitory')->name('asrama.destroy');
 });
 
-// Modul Presensi Terpadu, RFID Gerbang & Otomatisasi (Pure React Redux State)
+// Modul Presensi Terpadu, RFID Gerbang & Otomatisasi
 Route::prefix('presensi')->name('presensi.')->group(function () {
-    Route::inertia('/', 'Presensi/Monitoring')->name('index');
+    Route::get('/', [GateAttendanceController::class, 'monitoring'])->name('index');
     Route::inertia('/rekap', 'Presensi/RekapBk')->name('rekap');
-    Route::inertia('/siswa', 'Presensi/Siswa')->name('siswa');
-    Route::inertia('/guru', 'Presensi/Guru')->name('guru');
+    Route::get('/siswa', [GateAttendanceController::class, 'siswa'])->name('siswa');
+    Route::get('/guru', [GateAttendanceController::class, 'guru'])->name('guru');
+    Route::get('/harian/records', [GateAttendanceController::class, 'dailyRecords'])->name('harian.records');
+    Route::get('/harian/{attendance}', [GateAttendanceController::class, 'showDaily'])->whereNumber('attendance')->name('harian.show');
+    Route::post('/harian', [GateAttendanceController::class, 'storeManual'])->name('harian.store');
+
     Route::inertia('/mapel', 'Presensi/Mapel')->name('mapel');
     Route::get('/mapel/{code}', fn (string $code): Response => Inertia::render('Presensi/MapelShow', ['code' => $code]))->name('mapel.show');
     Route::get('/mapel/{code}/pertemuan/{meeting}', fn (string $code, int $meeting = 12): Response => Inertia::render('Presensi/MapelMeeting', [
         'code' => $code,
         'meetingNumber' => max(1, min(16, $meeting)),
     ]))->name('mapel.meeting');
-    Route::inertia('/rfid', 'Presensi/RfidGerbang')->name('rfid');
-    Route::inertia('/gate', 'Presensi/TerminalGate')->name('gate');
-    Route::inertia('/otomatis', 'Presensi/Otomatis')->name('otomatis');
-    Route::inertia('/jadwal', 'Presensi/Jadwal')->name('jadwal');
-    Route::inertia('/notifikasi', 'Presensi/NotifikasiWali')->name('notifikasi');
+
+    Route::get('/rfid', [GateAttendanceController::class, 'rfid'])->name('rfid');
+    Route::get('/gate', [GateAttendanceController::class, 'gate'])->name('gate');
+    Route::get('/gate/records', [GateAttendanceController::class, 'gateRecords'])->name('gate.records');
+    Route::post('/gate/tap', [GateAttendanceController::class, 'tap'])->name('gate.tap');
+    Route::patch('/gate/devices/{device}/toggle', [GateAttendanceController::class, 'toggleDevice'])->whereNumber('device')->name('gate.device.toggle');
+
+    Route::get('/otomatis', [AutomaticAttendanceController::class, 'index'])->name('otomatis');
+    Route::get('/otomatis/records', [AutomaticAttendanceController::class, 'records'])->name('otomatis.records');
+    Route::get('/otomatis/{rule}', [AutomaticAttendanceController::class, 'show'])->whereNumber('rule')->name('otomatis.show');
+    Route::post('/otomatis', [AutomaticAttendanceController::class, 'store'])->name('otomatis.store');
+    Route::patch('/otomatis/{rule}/toggle', [AutomaticAttendanceController::class, 'toggleActive'])->whereNumber('rule')->name('otomatis.toggle');
+    Route::delete('/otomatis/{rule}', [AutomaticAttendanceController::class, 'destroy'])->whereNumber('rule')->name('otomatis.destroy');
+
+    Route::get('/jadwal', [AttendanceRuleController::class, 'index'])->name('jadwal');
+    Route::get('/jadwal/records', [AttendanceRuleController::class, 'records'])->name('jadwal.records');
+    Route::post('/jadwal', [AttendanceRuleController::class, 'store'])->name('jadwal.store');
+    Route::put('/jadwal/{rule}', [AttendanceRuleController::class, 'update'])->whereNumber('rule')->name('jadwal.update');
+    Route::delete('/jadwal/{rule}', [AttendanceRuleController::class, 'destroy'])->whereNumber('rule')->name('jadwal.destroy');
+
+    Route::get('/notifikasi', [NotificationLogController::class, 'index'])->name('notifikasi');
+    Route::get('/notifikasi/records', [NotificationLogController::class, 'records'])->name('notifikasi.records');
+    Route::get('/notifikasi/{log}', [NotificationLogController::class, 'show'])->whereNumber('log')->name('notifikasi.show');
+    Route::patch('/notifikasi/{log}/resend', [NotificationLogController::class, 'resend'])->whereNumber('log')->name('notifikasi.resend');
 });
 
 // Modul Pengaturan & Master Sistem (Pure React Redux State)
