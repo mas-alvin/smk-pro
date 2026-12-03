@@ -1,231 +1,386 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { CheckCircle2, Clock, FileText, Plus, Zap } from 'lucide-react';
-import { toast } from 'react-toastify';
 import AppLayout from '../../layouts/AppLayout';
-import PageHeader from '../../components/common/PageHeader';
-import StatCard from '../../components/common/StatCard';
 import DataTable from '../../components/tables/DataTable';
-import Modal from '../../components/common/Modal';
-import { Badge, Button, Combobox, Input, Select, Textarea } from '../../components/ui';
-import { addTakzirRecord, toggleTakzirStatus } from '../../store/slices/kesiswaanSlice';
-import { clampNumber, sanitizeText, useActionLock } from '../../utils/security';
+import PageHeader from '../../components/common/PageHeader';
+import { toast } from 'react-toastify';
+import {
+    patchPointTransactionAfterMutation,
+    setPointTransactionDetailCache,
+    setPointTransactionPageCache,
+} from '../../store/slices/kesiswaanSlice';
 
-export default function KesiswaanTakzir() {
+const PER_PAGE_OPTIONS = [10, 25, 50];
+
+export default function Takzir() {
     const dispatch = useDispatch();
-    const { takzirStats: stats, takzirViolations: violations } = useSelector((state) => state.kesiswaan);
-    const { students = [] } = useSelector((state) => state.civitas || {});
-    const { runLocked } = useActionLock();
+    const lockRef = useRef({});
+    const isLocked = (key) => Boolean(lockRef.current[key]);
+    const withLock = async (key, fn) => {
+        if (lockRef.current[key]) return;
+        lockRef.current[key] = true;
+        try {
+            return await fn();
+        } finally {
+            lockRef.current[key] = false;
+        }
+    };
+    const cachedPages = useSelector((state) => state.kesiswaan?.pointTransactionCache?.pages || {});
+    const detailCache = useSelector((state) => state.kesiswaan?.pointTransactionCache?.details || {});
+    const summaryCache = useSelector((state) => state.kesiswaan?.pointTransactionCache?.summaryByKind?.PELANGGARAN || {});
 
-    const [catFilter, setCatFilter] = useState('all');
-    const [showModal, setShowModal] = useState(false);
+    const [search, setSearch] = useState('');
+    const [debouncedSearch, setDebouncedSearch] = useState('');
+    const [statusFilter, setStatusFilter] = useState('Dalam Pembinaan');
+    const [page, setPage] = useState(1);
+    const [perPage, setPerPage] = useState(10);
+    const [isLoading, setIsLoading] = useState(false);
 
-    const studentOptions = useMemo(
-        () =>
-            students.map((s) => ({
-                value: s.name,
-                label: s.name,
-                description: `${s.rombel} • Unit SMK ${s.campus}`,
-            })),
-        [students],
+    const [detailModalOpen, setDetailModalOpen] = useState(false);
+    const [selectedItem, setSelectedItem] = useState(null);
+    const [detailData, setDetailData] = useState(null);
+    const [isLoadingDetail, setIsLoadingDetail] = useState(false);
+
+    const abortRef = useRef(null);
+    const seqRef = useRef(0);
+
+    useEffect(() => {
+        const t = setTimeout(() => {
+            setDebouncedSearch(search.trim());
+            setPage(1);
+        }, 300);
+        return () => clearTimeout(t);
+    }, [search]);
+
+    const cacheKey = useMemo(
+        () => `TAKZIR|all|${statusFilter}|${page}|${perPage}|${debouncedSearch}`,
+        [statusFilter, page, perPage, debouncedSearch],
     );
 
-    const [form, setForm] = useState({
-        student_name: students[0]?.name || 'Randi Pangalila Putra',
-        category: 'Ringan',
-        points: 10,
-        violation: '',
-        sanction: 'Teguran lisan & pembinaan wali kelas',
-        counselor: 'Guru BK & Kesiswaan',
-    });
+    const activePageData = cachedPages[cacheKey];
+    const items = activePageData?.items || [];
+    const meta = activePageData?.meta || { current_page: 1, last_page: 1, per_page: perPage, total: 0 };
 
-    const filteredData = useMemo(
-        () => violations.filter((v) => catFilter === 'all' || v.category === catFilter),
-        [violations, catFilter],
-    );
+    const fetchRecords = useCallback(async (force = false) => {
+        if (!force && cachedPages[cacheKey]) {
+            return;
+        }
+        if (abortRef.current) {
+            abortRef.current.abort();
+        }
+        const controller = new AbortController();
+        abortRef.current = controller;
+        const seq = ++seqRef.current;
 
-    const handleSubmit = (e) => {
-        e.preventDefault();
-        runLocked(() => {
-            const safeName = sanitizeText(form.student_name, { maxLength: 120 });
-            const safeViolation = sanitizeText(form.violation, { maxLength: 240 });
-            if (!safeName || !safeViolation) {
-                toast.error('Nama siswa dan detail pelanggaran wajib diisi.');
+        setIsLoading(true);
+        try {
+            const params = new URLSearchParams({
+                kind: 'PELANGGARAN',
+                campus: 'all',
+                status: statusFilter,
+                page: String(page),
+                per_page: String(perPage),
+            });
+            if (debouncedSearch) {
+                params.set('search', debouncedSearch);
+            }
+            const res = await fetch(`/kesiswaan/poin/records?${params.toString()}`, {
+                headers: { Accept: 'application/json' },
+                signal: controller.signal,
+            });
+            if (!res.ok) {
+                throw new Error('Gagal memuat daftar takzir & pembinaan.');
+            }
+            const json = await res.json();
+            if (seq !== seqRef.current) {
                 return;
             }
-            const matched = students.find((s) => s.name === safeName);
             dispatch(
-                addTakzirRecord({
-                    id: `TKZ-${Date.now().toString().slice(-4)}`,
-                    student_name: safeName,
-                    class: matched?.rombel || 'X RPL 1',
-                    campus: matched?.campus || 'Putra',
-                    category: form.category,
-                    points: clampNumber(form.points, { min: 1, max: 100, fallback: 10 }),
-                    violation: safeViolation,
-                    date: 'Hari Ini',
-                    counselor: sanitizeText(form.counselor, { maxLength: 100 }) || 'Guru BK & Kesiswaan',
-                    sanction: sanitizeText(form.sanction, { maxLength: 200 }) || 'Pembinaan kedisiplinan',
-                    status: 'Dalam Pembinaan',
+                setPointTransactionPageCache({
+                    cacheKey,
+                    kind: 'PELANGGARAN',
+                    items: json.data || [],
+                    meta: json.meta || { current_page: page, last_page: 1, per_page: perPage, total: 0 },
+                    summary: json.summary || {},
+                    categoryOptions: json.category_options || [],
+                    studentOptions: json.student_options || [],
                 }),
             );
-            toast.warning(`Pelanggaran disiplin untuk ${safeName} dicatat ke log pembinaan.`);
-            setShowModal(false);
-            setForm((p) => ({ ...p, violation: '' }));
+        } catch (err) {
+            if (err.name !== 'AbortError') {
+                toast.error(err.message || 'Gagal memuat data takzir.');
+            }
+        } finally {
+            if (seq === seqRef.current) {
+                setIsLoading(false);
+            }
+        }
+    }, [cacheKey, cachedPages, statusFilter, page, perPage, debouncedSearch, dispatch]);
+
+    useEffect(() => {
+        fetchRecords(false);
+        return () => {
+            if (abortRef.current) {
+                abortRef.current.abort();
+            }
+        };
+    }, [fetchRecords]);
+
+    const handleToggleStatus = async (row) => {
+        await withLock(`toggle-takzir-${row.id}`, async () => {
+            const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+            const res = await fetch(`/kesiswaan/poin/${row.id}/toggle-status`, {
+                method: 'PATCH',
+                headers: {
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': csrf,
+                },
+            });
+            const json = await res.json();
+            if (!res.ok) {
+                toast.error(json.message || 'Gagal memperbarui status pembinaan.');
+                return;
+            }
+            dispatch(patchPointTransactionAfterMutation({ kind: 'PELANGGARAN', summary: json.summary }));
+            toast.success(json.message || 'Status pembinaan diperbarui.');
+            fetchRecords(true);
         });
     };
 
-    const columns = useMemo(
-        () => [
-            { header: 'Kode Kasus', accessorKey: 'id', cell: ({ getValue }) => <span className="font-mono font-semibold text-slate-700">{getValue()}</span> },
-            {
-                header: 'Siswa & Kelas',
-                accessorKey: 'student_name',
-                cell: ({ row }) => (
-                    <div>
-                        <div className="font-semibold text-slate-900">{row.original.student_name}</div>
-                        <div className="text-[11px] text-slate-400">{row.original.class} &bull; Unit SMK {row.original.campus}</div>
+    const handleOpenDetail = async (row) => {
+        setSelectedItem(row);
+        setDetailModalOpen(true);
+        if (detailCache[row.id]) {
+            setDetailData(detailCache[row.id]);
+            return;
+        }
+        setIsLoadingDetail(true);
+        setDetailData(null);
+        try {
+            const res = await fetch(`/kesiswaan/poin/${row.id}`, { headers: { Accept: 'application/json' } });
+            if (!res.ok) {
+                throw new Error('Gagal memuat rincian takzir.');
+            }
+            const json = await res.json();
+            dispatch(setPointTransactionDetailCache({ id: row.id, detail: json.data }));
+            setDetailData(json.data);
+        } catch (err) {
+            toast.error(err.message || 'Gagal memuat detail.');
+        } finally {
+            setIsLoadingDetail(false);
+        }
+    };
+
+    const columns = [
+        {
+            key: 'recorded_at',
+            label: 'Tanggal',
+            render: (row) => <span className="text-xs font-medium text-slate-600">{row.recorded_at}</span>,
+        },
+        {
+            key: 'student_name',
+            label: 'Siswa',
+            render: (row) => (
+                <div>
+                    <div className="font-semibold text-slate-800">{row.student_name}</div>
+                    <div className="text-xs text-slate-500">
+                        {row.class_name || '-'} • {row.unit_placement || '-'}
                     </div>
-                ),
-            },
-            {
-                header: 'Bentuk Pelanggaran',
-                accessorKey: 'violation',
-                cell: ({ row }) => (
-                    <div>
-                        <div>{row.original.violation}</div>
-                        <div className="text-[10px] text-slate-400">{row.original.date}</div>
-                    </div>
-                ),
-            },
-            {
-                header: 'Kategori & Poin',
-                accessorKey: 'points',
-                cell: ({ row }) => (
-                    <div className="flex items-center gap-1.5">
-                        <Badge tone="amber">{row.original.category}</Badge>
-                        <span className="font-bold text-rose-600">+{row.original.points} Poin</span>
-                    </div>
-                ),
-            },
-            { header: 'Takzir / Pembinaan', accessorKey: 'sanction' },
-            {
-                header: 'Status (Klik Ubah)',
-                accessorKey: 'status',
-                cell: ({ row }) => (
-                    <button
-                        type="button"
-                        onClick={() => {
-                            dispatch(toggleTakzirStatus(row.original.id));
-                            toast.info(`Status pembinaan ${row.original.student_name} diperbarui.`);
-                        }}
-                        className="cursor-pointer"
-                    >
-                        <Badge tone={row.original.status === 'Selesai Dibina' ? 'emerald' : 'rose'} dot>
-                            {row.original.status}
-                        </Badge>
-                    </button>
-                ),
-            },
-        ],
-        [dispatch],
-    );
+                </div>
+            ),
+        },
+        {
+            key: 'title',
+            label: 'Kasus Pelanggaran',
+            render: (row) => <span className="font-medium text-slate-800">{row.title}</span>,
+        },
+        {
+            key: 'handler_name',
+            label: 'Pembina',
+            render: (row) => <span className="text-sm text-slate-600">{row.handler_name || '-'}</span>,
+        },
+        {
+            key: 'status',
+            label: 'Status Takzir',
+            render: (row) => (
+                <button
+                    type="button"
+                    disabled={isLocked(`toggle-takzir-${row.id}`)}
+                    onClick={() => handleToggleStatus(row)}
+                    className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold transition ${
+                        row.status === 'Selesai Dibina'
+                            ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200'
+                            : 'bg-amber-100 text-amber-700 hover:bg-amber-200'
+                    }`}
+                >
+                    {row.status}
+                </button>
+            ),
+        },
+        {
+            key: 'actions',
+            label: 'Aksi',
+            render: (row) => (
+                <button
+                    type="button"
+                    onClick={() => handleOpenDetail(row)}
+                    className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                >
+                    Rincian Sanksi
+                </button>
+            ),
+        },
+    ];
 
     return (
-        <AppLayout title="Log Pembinaan Takzir" breadcrumb={[{ label: 'Manajemen Pelanggaran', href: '/kesiswaan/pelanggaran' }, { label: 'Log Pembinaan Takzir' }]}>
-            <PageHeader variant="list" title="Pelanggaran & Disiplin" description="Pencatatan pelanggaran tata tertib dan tindak lanjut pembinaan oleh wali kelas, guru BK, serta kesiswaan." />
+        <AppLayout>
+            <div className="space-y-6">
+                <PageHeader
+                    title="Takzir & Pembinaan Siswa"
+                    subtitle="Pemantauan pelaksanaan sanksi edukatif dan pembinaan kedisiplinan siswa"
+                    breadcrumbs={[
+                        { label: 'Kesiswaan', href: '/kesiswaan/takzir' },
+                        { label: 'Takzir & Pembinaan' },
+                    ]}
+                />
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <StatCard title="TOTAL PELANGGARAN" value={stats.total_violations ?? violations.length} unit="Kasus" subtitle="Semester Gasal" color="blue" icon={FileText} />
-                <StatCard title="DALAM PEMBINAAN" value={stats.active_cases ?? 7} unit="Siswa" subtitle="Sanksi & Takzir Berjalan" color="orange" icon={Clock} />
-                <StatCard title="TAKZIR SELESAI" value={stats.resolved_cases ?? 31} unit="Siswa" subtitle="Telah Dituntaskan" color="emerald" icon={CheckCircle2} />
-                <StatCard title="POIN MAKSIMUM" value={stats.highest_points ?? 25} unit="Poin" subtitle="Ambang Batas Panggilan: 50" color="purple" icon={Zap} />
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                        <div className="text-xs font-medium text-slate-500">Sedang Dalam Pembinaan</div>
+                        <div className="mt-1 text-2xl font-bold text-amber-600">{summaryCache.in_progress_count ?? 0}</div>
+                    </div>
+                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                        <div className="text-xs font-medium text-slate-500">Total Kasus Tercatat</div>
+                        <div className="mt-1 text-2xl font-bold text-slate-800">{summaryCache.total_records ?? 0}</div>
+                    </div>
+                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                        <div className="text-xs font-medium text-slate-500">Kasus Berat</div>
+                        <div className="mt-1 text-2xl font-bold text-rose-600">{summaryCache.severe_count ?? 0}</div>
+                    </div>
+                </div>
+
+                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <input
+                                type="text"
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                                placeholder="Cari nama siswa atau kasus..."
+                                className="w-64 rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
+                            />
+                            <select
+                                value={statusFilter}
+                                onChange={(e) => {
+                                    setStatusFilter(e.target.value);
+                                    setPage(1);
+                                }}
+                                className="rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-700"
+                            >
+                                <option value="Dalam Pembinaan">Dalam Pembinaan</option>
+                                <option value="Selesai Dibina">Selesai Dibina</option>
+                                <option value="all">Semua Status</option>
+                            </select>
+                        </div>
+
+                        <div className="flex items-center gap-2 text-sm text-slate-600">
+                            <span>Tampilkan</span>
+                            <select
+                                value={perPage}
+                                onChange={(e) => {
+                                    setPerPage(Number(e.target.value));
+                                    setPage(1);
+                                }}
+                                className="rounded-xl border border-slate-200 px-2.5 py-1.5 text-sm"
+                            >
+                                {PER_PAGE_OPTIONS.map((opt) => (
+                                    <option key={opt} value={opt}>
+                                        {opt}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                    </div>
+
+                    {isLoading && !activePageData ? (
+                        <div className="space-y-3 py-4">
+                            {Array.from({ length: 5 }).map((_, idx) => (
+                                <div key={idx} className="h-12 animate-pulse rounded-xl bg-slate-100" />
+                            ))}
+                        </div>
+                    ) : (
+                        <DataTable
+                            columns={columns}
+                            data={items}
+                            preferenceKey="kesiswaan_takzir_columns"
+                            persistColumns
+                            emptyMessage="Tidak ada siswa dalam antrean pembinaan takzir."
+                        />
+                    )}
+
+                    <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
+                        <span>
+                            Menampilkan {items.length} dari {meta.total} data
+                        </span>
+                        <div className="flex items-center gap-2">
+                            <button
+                                type="button"
+                                disabled={page <= 1}
+                                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                                className="rounded-lg border border-slate-200 px-3 py-1.5 font-medium text-slate-600 disabled:opacity-50"
+                            >
+                                Sebelumnya
+                            </button>
+                            <span className="font-semibold text-slate-700">
+                                {meta.current_page} / {meta.last_page}
+                            </span>
+                            <button
+                                type="button"
+                                disabled={page >= meta.last_page}
+                                onClick={() => setPage((p) => Math.min(meta.last_page, p + 1))}
+                                className="rounded-lg border border-slate-200 px-3 py-1.5 font-medium text-slate-600 disabled:opacity-50"
+                            >
+                                Berikutnya
+                            </button>
+                        </div>
+                    </div>
+                </div>
             </div>
 
-            <DataTable
-                title="Buku Pelanggaran & Catatan Kedisiplinan"
-                subtitle="Perekaman poin pelanggaran siswa terintegrasi data kehadiran dan bimbingan konseling."
-                searchPlaceholder="Cari nama siswa, kasus, sanksi..."
-                data={filteredData}
-                columns={columns}
-                exportFilename="catatan-disiplin-siswa.csv"
-                filters={(
-                    <Select
-                        inlinePrefix="Kategori:"
-                        size="sm"
-                        value={catFilter}
-                        onChange={(e) => setCatFilter(e.target.value)}
-                        options={[
-                            { value: 'all', label: 'Semua Kategori' },
-                            { value: 'Ringan', label: 'Pelanggaran Ringan' },
-                            { value: 'Sedang', label: 'Pelanggaran Sedang' },
-                            { value: 'Berat', label: 'Pelanggaran Berat' },
-                        ]}
-                    />
-                )}
-                actions={(
-                    <Button variant="primary" size="sm" leftIcon={Plus} onClick={() => setShowModal(true)}>
-                        Catat Pelanggaran
-                    </Button>
-                )}
-                onResetFilters={() => setCatFilter('all')}
-            />
-
-            <Modal open={showModal} onClose={() => setShowModal(false)} title="Catat Pelanggaran & Pembinaan" maxWidth="max-w-lg">
-                <form onSubmit={handleSubmit} className="space-y-3.5">
-                    <Combobox
-                        label="Pilih Siswa"
-                        required
-                        options={studentOptions}
-                        value={form.student_name}
-                        onChange={(val) => setForm((p) => ({ ...p, student_name: val }))}
-                        placeholder="Cari nama siswa..."
-                    />
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <Select
-                            label="Tingkat Kategori"
-                            value={form.category}
-                            onChange={(e) => {
-                                const cat = e.target.value;
-                                setForm((p) => ({
-                                    ...p,
-                                    category: cat,
-                                    points: cat === 'Berat' ? 35 : cat === 'Sedang' ? 20 : 10,
-                                }));
-                            }}
-                            options={[
-                                { value: 'Ringan', label: 'Ringan' },
-                                { value: 'Sedang', label: 'Sedang' },
-                                { value: 'Berat', label: 'Berat' },
-                            ]}
-                        />
-                        <Input
-                            label="Bobot Poin"
-                            type="number"
-                            min={1}
-                            max={100}
-                            value={form.points}
-                            onChange={(e) => setForm((p) => ({ ...p, points: e.target.value }))}
-                        />
+            {detailModalOpen && selectedItem && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+                    <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+                        <h3 className="text-lg font-bold text-slate-800">Rincian Takzir & Pembinaan</h3>
+                        <div className="mt-3 space-y-2 text-sm text-slate-600">
+                            <div>
+                                <span className="font-semibold text-slate-700">Siswa:</span> {selectedItem.student_name}
+                            </div>
+                            <div>
+                                <span className="font-semibold text-slate-700">Kasus:</span> {selectedItem.title}
+                            </div>
+                            <div className="pt-2">
+                                <span className="block font-semibold text-slate-700">Bentuk Takzir / Sanksi:</span>
+                                {isLoadingDetail ? (
+                                    <div className="mt-1 h-16 animate-pulse rounded-xl bg-slate-100" />
+                                ) : (
+                                    <p className="mt-1 rounded-xl bg-slate-50 p-3 text-slate-700">
+                                        {detailData?.sanction || 'Belum ada rincian sanksi.'}
+                                    </p>
+                                )}
+                            </div>
+                        </div>
+                        <div className="mt-5 flex justify-end">
+                            <button
+                                type="button"
+                                onClick={() => setDetailModalOpen(false)}
+                                className="rounded-xl bg-slate-800 px-4 py-2 text-sm font-semibold text-white"
+                            >
+                                Tutup
+                            </button>
+                        </div>
                     </div>
-                    <Textarea
-                        label="Kronologi / Bentuk Pelanggaran"
-                        required
-                        value={form.violation}
-                        onChange={(e) => setForm((p) => ({ ...p, violation: e.target.value }))}
-                        placeholder="Contoh: Terlambat apel pagi tanpa keterangan atau membawa gawai saat praktik..."
-                    />
-                    <Input
-                        label="Tindakan Pembinaan / Sanksi"
-                        value={form.sanction}
-                        onChange={(e) => setForm((p) => ({ ...p, sanction: e.target.value }))}
-                    />
-                    <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">
-                        <Button variant="secondary" size="sm" onClick={() => setShowModal(false)}>Batal</Button>
-                        <Button type="submit" variant="primary" size="sm">Simpan Catatan</Button>
-                    </div>
-                </form>
-            </Modal>
+                </div>
+            )}
         </AppLayout>
     );
 }

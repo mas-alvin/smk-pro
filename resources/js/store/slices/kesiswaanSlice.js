@@ -13,6 +13,32 @@ const initialState = {
         typeOptions: [],
         studentOptions: [],
     },
+    achievementCategoryCache: {
+        pages: {},
+        details: {},
+        summary: null,
+    },
+    violationCategoryCache: {
+        pages: {},
+        details: {},
+        summary: null,
+    },
+    pointTransactionCache: {
+        pages: {},
+        details: {},
+        summaries: {},
+        categoryOptions: {},
+        studentOptions: [],
+    },
+    pointLeaderboardCache: {
+        pages: {},
+        summaries: {},
+    },
+    dormitoryCache: {
+        pages: {},
+        details: {},
+        summary: null,
+    },
     stats: {
         total_requests: 28,
         approved: 21,
@@ -399,6 +425,83 @@ const kesiswaanSlice = createSlice({
             state.permissionTypeCache.pages = {};
             state.permissionCache.pages = {};
         },
+        setAchievementCategoryPageCache(state, action) {
+            const { cacheKey, items, meta, summary } = action.payload;
+            state.achievementCategoryCache.pages[cacheKey] = { items, meta, cachedAt: Date.now() };
+            if (summary) state.achievementCategoryCache.summary = summary;
+        },
+        setAchievementCategoryDetailCache(state, action) {
+            const { id, detail } = action.payload;
+            state.achievementCategoryCache.details[String(id)] = detail;
+        },
+        patchAchievementCategoryAfterMutation(state, action) {
+            const { summary, deletedId } = action.payload;
+            if (summary) state.achievementCategoryCache.summary = summary;
+            if (deletedId) delete state.achievementCategoryCache.details[String(deletedId)];
+            state.achievementCategoryCache.pages = {};
+            state.pointTransactionCache.pages = {};
+        },
+        setViolationCategoryPageCache(state, action) {
+            const { cacheKey, items, meta, summary } = action.payload;
+            state.violationCategoryCache.pages[cacheKey] = { items, meta, cachedAt: Date.now() };
+            if (summary) state.violationCategoryCache.summary = summary;
+        },
+        setViolationCategoryDetailCache(state, action) {
+            const { id, detail } = action.payload;
+            state.violationCategoryCache.details[String(id)] = detail;
+        },
+        patchViolationCategoryAfterMutation(state, action) {
+            const { summary, deletedId } = action.payload;
+            if (summary) state.violationCategoryCache.summary = summary;
+            if (deletedId) delete state.violationCategoryCache.details[String(deletedId)];
+            state.violationCategoryCache.pages = {};
+            state.pointTransactionCache.pages = {};
+        },
+        setPointTransactionPageCache(state, action) {
+            const { cacheKey, kind, items, meta, summary, categoryOptions, studentOptions } = action.payload;
+            state.pointTransactionCache.pages[cacheKey] = { items, meta, cachedAt: Date.now() };
+            if (summary) state.pointTransactionCache.summaries[kind] = summary;
+            if (Array.isArray(categoryOptions)) state.pointTransactionCache.categoryOptions[kind] = categoryOptions;
+            if (Array.isArray(studentOptions) && studentOptions.length > 0) {
+                state.pointTransactionCache.studentOptions = studentOptions;
+            }
+        },
+        setPointTransactionDetailCache(state, action) {
+            const { id, detail } = action.payload;
+            state.pointTransactionCache.details[String(id)] = detail;
+        },
+        patchPointTransactionAfterMutation(state, action) {
+            const { kind, summary, detail, deletedId } = action.payload;
+            if (summary && kind) state.pointTransactionCache.summaries[kind] = summary;
+            if (deletedId) {
+                delete state.pointTransactionCache.details[String(deletedId)];
+            } else if (detail?.id) {
+                state.pointTransactionCache.details[String(detail.id)] = detail;
+            }
+            state.pointTransactionCache.pages = {};
+            state.pointLeaderboardCache.pages = {};
+            state.pointLeaderboardCache.summaries = {};
+        },
+        setPointLeaderboardPageCache(state, action) {
+            const { cacheKey, kind, items, meta, summary } = action.payload;
+            state.pointLeaderboardCache.pages[cacheKey] = { items, meta, cachedAt: Date.now() };
+            if (summary) state.pointLeaderboardCache.summaries[kind] = summary;
+        },
+        setDormitoryPageCache(state, action) {
+            const { cacheKey, items, meta, summary } = action.payload;
+            state.dormitoryCache.pages[cacheKey] = { items, meta, cachedAt: Date.now() };
+            if (summary) state.dormitoryCache.summary = summary;
+        },
+        setDormitoryDetailCache(state, action) {
+            const { id, detail } = action.payload;
+            state.dormitoryCache.details[String(id)] = detail;
+        },
+        patchDormitoryAfterMutation(state, action) {
+            const { summary, deletedId } = action.payload;
+            if (summary) state.dormitoryCache.summary = summary;
+            if (deletedId) delete state.dormitoryCache.details[String(deletedId)];
+            state.dormitoryCache.pages = {};
+        },
         setPermissionPageCache(state, action) {
             const { cacheKey, items, meta, summary, typeOptions, studentOptions } = action.payload;
             state.permissionCache.pages[cacheKey] = { items, meta, cachedAt: Date.now() };
@@ -418,6 +521,83 @@ const kesiswaanSlice = createSlice({
             }
             state.permissionCache.pages = {};
         },
+        setAchievementCategoryPageCache(state, action) {
+            const { cacheKey, items, meta, summary } = action.payload;
+            state.achievementCategoryCache.pages[cacheKey] = { items, meta, cachedAt: Date.now() };
+            if (summary) state.achievementCategoryCache.summary = summary;
+        },
+        setAchievementCategoryDetailCache(state, action) {
+            const { id, detail } = action.payload;
+            state.achievementCategoryCache.details[String(id)] = detail;
+        },
+        patchAchievementCategoryAfterMutation(state, action) {
+            const { summary, deletedId } = action.payload;
+            if (summary) state.achievementCategoryCache.summary = summary;
+            if (deletedId) delete state.achievementCategoryCache.details[String(deletedId)];
+            state.achievementCategoryCache.pages = {};
+            state.pointTransactionCache.pages = {};
+        },
+        setViolationCategoryPageCache(state, action) {
+            const { cacheKey, items, meta, summary } = action.payload;
+            state.violationCategoryCache.pages[cacheKey] = { items, meta, cachedAt: Date.now() };
+            if (summary) state.violationCategoryCache.summary = summary;
+        },
+        setViolationCategoryDetailCache(state, action) {
+            const { id, detail } = action.payload;
+            state.violationCategoryCache.details[String(id)] = detail;
+        },
+        patchViolationCategoryAfterMutation(state, action) {
+            const { summary, deletedId } = action.payload;
+            if (summary) state.violationCategoryCache.summary = summary;
+            if (deletedId) delete state.violationCategoryCache.details[String(deletedId)];
+            state.violationCategoryCache.pages = {};
+            state.pointTransactionCache.pages = {};
+        },
+        setPointTransactionPageCache(state, action) {
+            const { cacheKey, kind, items, meta, summary, categoryOptions, studentOptions } = action.payload;
+            state.pointTransactionCache.pages[cacheKey] = { items, meta, cachedAt: Date.now() };
+            if (summary) state.pointTransactionCache.summaries[kind] = summary;
+            if (Array.isArray(categoryOptions)) state.pointTransactionCache.categoryOptions[kind] = categoryOptions;
+            if (Array.isArray(studentOptions) && studentOptions.length > 0) {
+                state.pointTransactionCache.studentOptions = studentOptions;
+            }
+        },
+        setPointTransactionDetailCache(state, action) {
+            const { id, detail } = action.payload;
+            state.pointTransactionCache.details[String(id)] = detail;
+        },
+        patchPointTransactionAfterMutation(state, action) {
+            const { kind, summary, detail, deletedId } = action.payload;
+            if (summary && kind) state.pointTransactionCache.summaries[kind] = summary;
+            if (deletedId) {
+                delete state.pointTransactionCache.details[String(deletedId)];
+            } else if (detail?.id) {
+                state.pointTransactionCache.details[String(detail.id)] = detail;
+            }
+            state.pointTransactionCache.pages = {};
+            state.pointLeaderboardCache.pages = {};
+            state.pointLeaderboardCache.summaries = {};
+        },
+        setPointLeaderboardPageCache(state, action) {
+            const { cacheKey, kind, items, meta, summary } = action.payload;
+            state.pointLeaderboardCache.pages[cacheKey] = { items, meta, cachedAt: Date.now() };
+            if (summary) state.pointLeaderboardCache.summaries[kind] = summary;
+        },
+        setDormitoryPageCache(state, action) {
+            const { cacheKey, items, meta, summary } = action.payload;
+            state.dormitoryCache.pages[cacheKey] = { items, meta, cachedAt: Date.now() };
+            if (summary) state.dormitoryCache.summary = summary;
+        },
+        setDormitoryDetailCache(state, action) {
+            const { id, detail } = action.payload;
+            state.dormitoryCache.details[String(id)] = detail;
+        },
+        patchDormitoryAfterMutation(state, action) {
+            const { summary, deletedId } = action.payload;
+            if (summary) state.dormitoryCache.summary = summary;
+            if (deletedId) delete state.dormitoryCache.details[String(deletedId)];
+            state.dormitoryCache.pages = {};
+        },
     },
 });
 
@@ -435,5 +615,18 @@ export const {
     setPermissionPageCache,
     setPermissionDetailCache,
     patchPermissionAfterMutation,
+    setAchievementCategoryPageCache,
+    setAchievementCategoryDetailCache,
+    patchAchievementCategoryAfterMutation,
+    setViolationCategoryPageCache,
+    setViolationCategoryDetailCache,
+    patchViolationCategoryAfterMutation,
+    setPointTransactionPageCache,
+    setPointTransactionDetailCache,
+    patchPointTransactionAfterMutation,
+    setPointLeaderboardPageCache,
+    setDormitoryPageCache,
+    setDormitoryDetailCache,
+    patchDormitoryAfterMutation,
 } = kesiswaanSlice.actions;
 export default kesiswaanSlice.reducer;
