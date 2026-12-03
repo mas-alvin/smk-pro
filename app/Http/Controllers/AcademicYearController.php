@@ -15,6 +15,39 @@ use Inertia\Response;
 class AcademicYearController extends Controller
 {
     /**
+     * Hitung ringkasan periode dengan query agregasi ringan (tanpa SELECT *).
+     *
+     * @return array<string, mixed>
+     */
+    private function buildSummary(): array
+    {
+        $activeYear = AcademicYear::query()
+            ->select(['id', 'name', 'start_date', 'end_date'])
+            ->where('is_active', true)
+            ->first();
+
+        $counts = AcademicYear::query()
+            ->selectRaw('COUNT(*) as total_count')
+            ->selectRaw("SUM(CASE WHEN status = 'ACTIVE' THEN 1 ELSE 0 END) as active_count")
+            ->selectRaw("SUM(CASE WHEN status = 'SCHEDULED' THEN 1 ELSE 0 END) as scheduled_count")
+            ->selectRaw("SUM(CASE WHEN status = 'ARCHIVED' THEN 1 ELSE 0 END) as archived_count")
+            ->first();
+
+        return [
+            'active_year' => $activeYear ? [
+                'id' => $activeYear->id,
+                'name' => $activeYear->name,
+                'start_date' => $activeYear->start_date?->format('Y-m-d'),
+                'end_date' => $activeYear->end_date?->format('Y-m-d'),
+            ] : null,
+            'total_count' => (int) ($counts?->total_count ?? 0),
+            'active_count' => (int) ($counts?->active_count ?? 0),
+            'scheduled_count' => (int) ($counts?->scheduled_count ?? 0),
+            'archived_count' => (int) ($counts?->archived_count ?? 0),
+        ];
+    }
+
+    /**
      * Tampilkan halaman Master Data Tahun Ajaran (shell Inertia).
      */
     public function index(): Response
@@ -41,22 +74,10 @@ class AcademicYearController extends Controller
         }
 
         if ($search !== '') {
-            $query->where('name', 'like', '%'.$search.'%');
+            $query->where('name', 'like', '%' . $search . '%');
         }
 
         $paginator = $query->paginate($perPage);
-
-        $activeYear = AcademicYear::query()
-            ->select(['id', 'name', 'start_date', 'end_date'])
-            ->where('is_active', true)
-            ->first();
-
-        $counts = AcademicYear::query()
-            ->selectRaw('COUNT(*) as total_count')
-            ->selectRaw("SUM(CASE WHEN status = 'ACTIVE' THEN 1 ELSE 0 END) as active_count")
-            ->selectRaw("SUM(CASE WHEN status = 'SCHEDULED' THEN 1 ELSE 0 END) as scheduled_count")
-            ->selectRaw("SUM(CASE WHEN status = 'ARCHIVED' THEN 1 ELSE 0 END) as archived_count")
-            ->first();
 
         return response()->json([
             'data' => AcademicYearResource::collection($paginator->items())->resolve($request),
@@ -69,32 +90,22 @@ class AcademicYearController extends Controller
                 'to' => $paginator->lastItem() ?? 0,
                 'selected_columns' => AcademicYear::LIST_COLUMNS,
             ],
-            'summary' => [
-                'active_year' => $activeYear ? [
-                    'id' => $activeYear->id,
-                    'name' => $activeYear->name,
-                    'start_date' => $activeYear->start_date?->format('Y-m-d'),
-                    'end_date' => $activeYear->end_date?->format('Y-m-d'),
-                ] : null,
-                'total_count' => (int) ($counts?->total_count ?? 0),
-                'active_count' => (int) ($counts?->active_count ?? 0),
-                'scheduled_count' => (int) ($counts?->scheduled_count ?? 0),
-                'archived_count' => (int) ($counts?->archived_count ?? 0),
-            ],
+            'summary' => $this->buildSummary(),
         ]);
     }
 
     /**
-     * Ambil detail satu Tahun Ajaran untuk kebutuhan form edit (termasuk kolom notes).
+     * Ambil HANYA kolom tambahan yang belum ada di state klien (notes) saat membuka Edit.
      */
     public function show(AcademicYear $academicYear): JsonResponse
     {
-        $detail = AcademicYear::query()
-            ->select(AcademicYear::DETAIL_COLUMNS)
+        $delta = AcademicYear::query()
+            ->select(AcademicYear::LAZY_DETAIL_COLUMNS)
             ->findOrFail($academicYear->id);
 
         return response()->json([
-            'data' => (new AcademicYearResource($detail))->resolve(),
+            'data' => (new AcademicYearResource($delta))->resolve(),
+            'selected_columns' => AcademicYear::LAZY_DETAIL_COLUMNS,
         ]);
     }
 
@@ -131,6 +142,7 @@ class AcademicYearController extends Controller
         return response()->json([
             'message' => "Tahun ajaran {$freshCreated->name} berhasil ditambahkan.",
             'data' => (new AcademicYearResource($freshCreated))->resolve(),
+            'summary' => $this->buildSummary(),
         ], 201);
     }
 
@@ -168,6 +180,7 @@ class AcademicYearController extends Controller
         return response()->json([
             'message' => "Tahun ajaran {$updated->name} berhasil diperbarui.",
             'data' => (new AcademicYearResource($updated))->resolve(),
+            'summary' => $this->buildSummary(),
         ]);
     }
 
@@ -195,6 +208,7 @@ class AcademicYearController extends Controller
         return response()->json([
             'message' => "Tahun ajaran {$activated->name} resmi diaktifkan secara atomik.",
             'data' => (new AcademicYearResource($activated))->resolve(),
+            'summary' => $this->buildSummary(),
         ]);
     }
 
@@ -209,11 +223,14 @@ class AcademicYearController extends Controller
             ], 422);
         }
 
+        $deletedId = $academicYear->id;
         $deletedName = $academicYear->name;
         $academicYear->delete();
 
         return response()->json([
             'message' => "Tahun ajaran {$deletedName} berhasil dihapus.",
+            'deleted_id' => $deletedId,
+            'summary' => $this->buildSummary(),
         ]);
     }
 }

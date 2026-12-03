@@ -367,8 +367,15 @@ const academicSlice = createSlice({
         },
         setAcademicYearPageCache(state, action) {
             const { cacheKey, items, meta, summary } = action.payload;
+            const mergedItems = items.map((row) => {
+                const key = String(row.id);
+                if (Object.hasOwn(state.academicYearCache.details, key)) {
+                    return { ...row, notes: state.academicYearCache.details[key] };
+                }
+                return row;
+            });
             state.academicYearCache.pages[cacheKey] = {
-                items,
+                items: mergedItems,
                 meta,
                 cachedAt: Date.now(),
             };
@@ -377,12 +384,84 @@ const academicSlice = createSlice({
             }
         },
         setAcademicYearDetailCache(state, action) {
-            const { id, detail } = action.payload;
-            state.academicYearCache.details[String(id)] = detail;
+            const { id, notes } = action.payload;
+            const key = String(id);
+            const normalizedNotes = notes ?? '';
+            state.academicYearCache.details[key] = normalizedNotes;
+
+            Object.values(state.academicYearCache.pages).forEach((pageEntry) => {
+                pageEntry.items = pageEntry.items.map((row) =>
+                    String(row.id) === key ? { ...row, notes: normalizedNotes } : row,
+                );
+            });
         },
-        invalidateAcademicYearCache(state) {
+        patchAcademicYearAfterUpdate(state, action) {
+            const { item, summary } = action.payload;
+            const key = String(item.id);
+            const normalizedNotes = item.notes ?? '';
+            state.academicYearCache.details[key] = normalizedNotes;
+
+            if (summary) {
+                state.academicYearCache.summary = summary;
+            }
+
+            Object.keys(state.academicYearCache.pages).forEach((pageKey) => {
+                if (!pageKey.startsWith('ALL|')) {
+                    delete state.academicYearCache.pages[pageKey];
+                    return;
+                }
+                const pageEntry = state.academicYearCache.pages[pageKey];
+                pageEntry.items = pageEntry.items.map((row) => {
+                    if (String(row.id) === key) {
+                        return { ...row, ...item, notes: normalizedNotes };
+                    }
+                    if (item.is_active && row.is_active) {
+                        return { ...row, is_active: false, status: 'ARCHIVED' };
+                    }
+                    return row;
+                });
+            });
+        },
+        patchAcademicYearAfterActivate(state, action) {
+            const { item, summary } = action.payload;
+            const key = String(item.id);
+
+            if (summary) {
+                state.academicYearCache.summary = summary;
+            }
+
+            Object.keys(state.academicYearCache.pages).forEach((pageKey) => {
+                if (!pageKey.startsWith('ALL|')) {
+                    delete state.academicYearCache.pages[pageKey];
+                    return;
+                }
+                const pageEntry = state.academicYearCache.pages[pageKey];
+                pageEntry.items = pageEntry.items.map((row) => {
+                    if (String(row.id) === key) {
+                        return { ...row, is_active: true, status: 'ACTIVE' };
+                    }
+                    if (row.is_active) {
+                        return { ...row, is_active: false, status: 'ARCHIVED' };
+                    }
+                    return row;
+                });
+            });
+        },
+        patchAcademicYearAfterCreate(state, action) {
+            const { item, summary } = action.payload;
+            state.academicYearCache.details[String(item.id)] = item.notes ?? '';
+            if (summary) {
+                state.academicYearCache.summary = summary;
+            }
             state.academicYearCache.pages = {};
-            state.academicYearCache.details = {};
+        },
+        patchAcademicYearAfterDelete(state, action) {
+            const { deletedId, summary } = action.payload;
+            delete state.academicYearCache.details[String(deletedId)];
+            if (summary) {
+                state.academicYearCache.summary = summary;
+            }
+            state.academicYearCache.pages = {};
         },
         addMajor(state, action) {
             state.majors.unshift(action.payload);
@@ -419,7 +498,10 @@ export const {
     activateAcademicYear,
     setAcademicYearPageCache,
     setAcademicYearDetailCache,
-    invalidateAcademicYearCache,
+    patchAcademicYearAfterUpdate,
+    patchAcademicYearAfterActivate,
+    patchAcademicYearAfterCreate,
+    patchAcademicYearAfterDelete,
     addMajor,
     updateMajor,
     removeMajor,

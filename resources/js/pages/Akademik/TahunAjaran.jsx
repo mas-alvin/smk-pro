@@ -1,11 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import {
     Archive,
     Calendar,
     CalendarCheck,
     CheckCircle2,
-    DatabaseZap,
     Pencil,
     Plus,
     Sparkles,
@@ -19,7 +18,10 @@ import DataTable from '../../components/tables/DataTable';
 import Modal from '../../components/common/Modal';
 import { Badge, Button, Input, Select, Textarea } from '../../components/ui';
 import {
-    invalidateAcademicYearCache,
+    patchAcademicYearAfterActivate,
+    patchAcademicYearAfterCreate,
+    patchAcademicYearAfterDelete,
+    patchAcademicYearAfterUpdate,
     setAcademicYearDetailCache,
     setAcademicYearPageCache,
 } from '../../store/slices/academicSlice';
@@ -76,10 +78,8 @@ export default function AkademikTahunAjaran() {
     const [statusFilter, setStatusFilter] = useState('ALL');
     const [searchInput, setSearchInput] = useState('');
     const [debouncedSearch, setDebouncedSearch] = useState('');
-    const [cacheVersion, setCacheVersion] = useState(0);
 
     const [isLoading, setIsLoading] = useState(true);
-    const [dataOrigin, setDataOrigin] = useState('server');
     const [isEditLoading, setIsEditLoading] = useState(false);
 
     const [showFormModal, setShowFormModal] = useState(false);
@@ -88,16 +88,21 @@ export default function AkademikTahunAjaran() {
     const [deleteTarget, setDeleteTarget] = useState(null);
 
     const requestSeqRef = useRef(0);
+    const editSeqRef = useRef(0);
+    const editAbortRef = useRef(null);
+    const editInFlightRef = useRef(new Map());
 
     useEffect(() => {
+        const cleanSearch = sanitizeText(searchInput, 40);
+        if (cleanSearch === debouncedSearch) return undefined;
+
         const timer = window.setTimeout(() => {
-            const cleanSearch = sanitizeText(searchInput, 40);
             setDebouncedSearch(cleanSearch);
             setPage(1);
         }, 300);
 
         return () => window.clearTimeout(timer);
-    }, [searchInput]);
+    }, [searchInput, debouncedSearch]);
 
     const cacheKey = useMemo(
         () => `${statusFilter}|${debouncedSearch}|${perPage}|${page}`,
@@ -109,7 +114,6 @@ export default function AkademikTahunAjaran() {
     useEffect(() => {
         if (currentEntry) {
             setIsLoading(false);
-            setDataOrigin('cache');
             return undefined;
         }
 
@@ -155,7 +159,6 @@ export default function AkademikTahunAjaran() {
                         summary: payload.summary || null,
                     }),
                 );
-                setDataOrigin('server');
             })
             .catch((error) => {
                 if (error?.name === 'AbortError') return;
@@ -168,19 +171,20 @@ export default function AkademikTahunAjaran() {
             });
 
         return () => controller.abort();
-    }, [cacheKey, currentEntry, debouncedSearch, dispatch, page, perPage, statusFilter, cacheVersion]);
+    }, [cacheKey, currentEntry, debouncedSearch, dispatch, page, perPage, statusFilter]);
 
-    const refreshAfterMutation = useCallback(
-        (targetPage = page) => {
-            dispatch(invalidateAcademicYearCache());
-            setPage(targetPage);
-            setCacheVersion((prev) => prev + 1);
-        },
-        [dispatch, page],
-    );
+    useEffect(() => () => editAbortRef.current?.abort(), []);
+
+    const closeFormModal = () => {
+        editAbortRef.current?.abort();
+        setShowFormModal(false);
+        setIsEditLoading(false);
+    };
 
     const openCreateModal = () => {
+        editAbortRef.current?.abort();
         setEditingId(null);
+        setIsEditLoading(false);
         setForm({
             name: '2028/2029',
             start_date: '2028-07-10',
@@ -192,58 +196,75 @@ export default function AkademikTahunAjaran() {
     };
 
     const openEditModal = async (record) => {
+        const recordKey = String(record.id);
         setEditingId(record.id);
         setShowFormModal(true);
 
-        const cachedDetail = detailsCache[String(record.id)];
-        if (cachedDetail) {
-            setForm({
-                name: cachedDetail.name || '',
-                start_date: cachedDetail.start_date || '',
-                end_date: cachedDetail.end_date || '',
-                status: cachedDetail.status || 'SCHEDULED',
-                notes: cachedDetail.notes || '',
-            });
-            setIsEditLoading(false);
-            return;
-        }
-
-        setIsEditLoading(true);
-        setForm({
+        const baseForm = {
             name: record.name || '',
             start_date: record.start_date || '',
             end_date: record.end_date || '',
             status: record.status || 'SCHEDULED',
-            notes: '',
-        });
+        };
+
+        const hasCachedNotes =
+            Object.hasOwn(detailsCache, recordKey) || Object.hasOwn(record, 'notes');
+
+        if (hasCachedNotes) {
+            const storedNotes = Object.hasOwn(detailsCache, recordKey) ? detailsCache[recordKey] : record.notes;
+            setForm({ ...baseForm, notes: storedNotes || '' });
+            setIsEditLoading(false);
+            return;
+        }
+
+        setForm({ ...baseForm, notes: '' });
+        setIsEditLoading(true);
+
+        const seq = ++editSeqRef.current;
 
         try {
-            const response = await fetch(`/akademik/tahun-ajaran/${record.id}`, {
-                method: 'GET',
-                headers: {
-                    Accept: 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest',
-                },
-            });
-            if (!response.ok) {
-                throw new Error('Gagal mengambil detail tahun ajaran.');
+            let promise = editInFlightRef.current.get(recordKey);
+            if (!promise) {
+                editAbortRef.current?.abort();
+                const controller = new AbortController();
+                editAbortRef.current = controller;
+
+                promise = fetch(`/akademik/tahun-ajaran/${record.id}`, {
+                    method: 'GET',
+                    headers: {
+                        Accept: 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                    signal: controller.signal,
+                })
+                    .then(async (response) => {
+                        if (!response.ok) {
+                            throw new Error('Gagal mengambil catatan internal tahun ajaran.');
+                        }
+                        return response.json();
+                    })
+                    .then((payload) => {
+                        const fetchedNotes = payload?.data?.notes ?? '';
+                        dispatch(setAcademicYearDetailCache({ id: record.id, notes: fetchedNotes }));
+                        return fetchedNotes;
+                    })
+                    .finally(() => {
+                        editInFlightRef.current.delete(recordKey);
+                    });
+
+                editInFlightRef.current.set(recordKey, promise);
             }
-            const payload = await response.json();
-            const detail = payload.data;
-            if (detail) {
-                dispatch(setAcademicYearDetailCache({ id: record.id, detail }));
-                setForm({
-                    name: detail.name || '',
-                    start_date: detail.start_date || '',
-                    end_date: detail.end_date || '',
-                    status: detail.status || 'SCHEDULED',
-                    notes: detail.notes || '',
-                });
-            }
+
+            const notesValue = await promise;
+            if (editSeqRef.current !== seq) return;
+            setForm({ ...baseForm, notes: notesValue || '' });
         } catch (error) {
-            toast.error(error?.message || 'Gagal memuat detail tahun ajaran.');
+            if (error?.name === 'AbortError') return;
+            toast.error(error?.message || 'Gagal memuat catatan internal tahun ajaran.');
         } finally {
-            setIsEditLoading(false);
+            if (editSeqRef.current === seq) {
+                setIsEditLoading(false);
+            }
         }
     };
 
@@ -285,9 +306,15 @@ export default function AkademikTahunAjaran() {
                 return;
             }
 
+            if (isEditing) {
+                dispatch(patchAcademicYearAfterUpdate({ item: json.data, summary: json.summary }));
+            } else {
+                dispatch(patchAcademicYearAfterCreate({ item: json.data, summary: json.summary }));
+                setPage(1);
+            }
+
             toast.success(json.message || 'Data tahun ajaran berhasil disimpan.');
             setShowFormModal(false);
-            refreshAfterMutation(isEditing ? page : 1);
         });
     };
 
@@ -308,8 +335,8 @@ export default function AkademikTahunAjaran() {
                 return;
             }
 
+            dispatch(patchAcademicYearAfterActivate({ item: json.data, summary: json.summary }));
             toast.success(json.message || `Tahun ajaran ${record.name} diaktifkan.`);
-            refreshAfterMutation(page);
         });
     };
 
@@ -327,15 +354,19 @@ export default function AkademikTahunAjaran() {
 
             const json = await response.json().catch(() => ({}));
             if (!response.ok) {
-                toast.error(json?.message || 'Gagal menghapus tahun ajaran.');
+                const firstError = json?.errors ? Object.values(json.errors).flat()[0] : null;
+                toast.error(firstError || json?.message || 'Gagal menghapus tahun ajaran.');
                 return;
             }
 
-            toast.success(json.message || 'Tahun ajaran berhasil dihapus.');
             const remainingRows = (currentEntry?.items?.length || 1) - 1;
             const nextPage = remainingRows === 0 && page > 1 ? page - 1 : page;
+            dispatch(patchAcademicYearAfterDelete({ deletedId: deleteTarget.id, summary: json.summary }));
+            toast.success(json.message || 'Tahun ajaran berhasil dihapus.');
             setDeleteTarget(null);
-            refreshAfterMutation(nextPage);
+            if (nextPage !== page) {
+                setPage(nextPage);
+            }
         });
     };
 
@@ -419,7 +450,7 @@ export default function AkademikTahunAjaran() {
                 },
             },
         ],
-        [isLocked],
+        [isLocked, detailsCache],
     );
 
     const rows = currentEntry?.items || [];
@@ -445,8 +476,8 @@ export default function AkademikTahunAjaran() {
             <PageHeader
                 variant="list"
                 icon={Calendar}
-                title="Master Data Tahun Ajaran"
-                description="CRUD terpaginasi dengan seleksi kolom minimal, cache halaman klien (anti-refetch), dan animasi skeleton."
+                title="Manajemen Tahun Ajaran"
+                description="Penetapan tahun ajaran aktif, penjadwalan periode baru, dan pengarsipan periode akademik sekolah."
             />
 
             {showCardSkeleton ? (
@@ -485,7 +516,7 @@ export default function AkademikTahunAjaran() {
                         title="TOTAL DATA MASTER"
                         value={cachedSummary?.total_count ?? 0}
                         unit="Tahun"
-                        subtitle="Hanya 7 kolom penting dimuat"
+                        subtitle="Aktif, Terjadwal & Arsip"
                         color="orange"
                         icon={Calendar}
                     />
@@ -500,6 +531,7 @@ export default function AkademikTahunAjaran() {
                 data={rows}
                 columns={columns}
                 exportFilename="master-tahun-ajaran-smk.csv"
+                preferenceKey="akademik_tahun_ajaran"
                 loading={isLoading}
                 skeletonRows={perPage}
                 serverSide
@@ -518,16 +550,6 @@ export default function AkademikTahunAjaran() {
                         setPage(1);
                     },
                 }}
-                toolbarBadge={(
-                    <Badge tone={dataOrigin === 'cache' ? 'emerald' : 'blue'} className="rounded-sm gap-1">
-                        <DatabaseZap className="w-3 h-3" />
-                        {isLoading
-                            ? 'Memuat...'
-                            : dataOrigin === 'cache'
-                              ? 'Cache Lokal (Tanpa Request Ulang)'
-                              : 'Server • 7 Kolom Terpilih'}
-                    </Badge>
-                )}
                 filters={(
                     <Select
                         inlinePrefix="Status:"
@@ -560,18 +582,24 @@ export default function AkademikTahunAjaran() {
 
             <Modal
                 open={showFormModal}
-                onClose={() => setShowFormModal(false)}
+                onClose={closeFormModal}
                 title={editingId ? 'Edit Tahun Ajaran' : 'Tambah Tahun Ajaran Baru'}
-                subtitle={editingId ? 'Perubahan akan memperbarui cache halaman secara otomatis.' : 'Mengikuti skema tabel academic_years.'}
+                subtitle={
+                    editingId
+                        ? 'Perbarui rentang tanggal efektif, status periode, atau catatan penetapan.'
+                        : 'Tetapkan rentang tanggal efektif dan status tahun ajaran baru.'
+                }
             >
                 {isEditLoading ? (
                     <div className="space-y-3 animate-pulse py-2">
-                        <div className="h-9 bg-slate-200/80 rounded-sm" />
-                        <div className="grid grid-cols-2 gap-3">
-                            <div className="h-9 bg-slate-200/80 rounded-sm" />
-                            <div className="h-9 bg-slate-200/80 rounded-sm" />
+                        <div className="grid grid-cols-2 gap-3 opacity-60">
+                            <div className="h-9 bg-slate-100 rounded-sm" />
+                            <div className="h-9 bg-slate-100 rounded-sm" />
                         </div>
-                        <div className="h-20 bg-slate-200/80 rounded-sm" />
+                        <div className="space-y-1.5">
+                            <div className="h-3 w-44 bg-slate-200/80 rounded-sm" />
+                            <div className="h-20 bg-slate-200/80 rounded-sm" />
+                        </div>
                     </div>
                 ) : (
                     <form onSubmit={handleSave} className="space-y-3.5">
@@ -611,14 +639,14 @@ export default function AkademikTahunAjaran() {
                             />
                         </div>
                         <Textarea
-                            label="Catatan Internal (Opsional — tidak diambil di tabel list)"
+                            label="Catatan Internal (Opsional)"
                             rows={3}
                             value={form.notes}
                             onChange={(e) => setForm((prev) => ({ ...prev, notes: e.target.value }))}
                             placeholder="Catatan penetapan kalender atau kebijakan tahun ajaran..."
                         />
                         <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">
-                            <Button variant="secondary" size="sm" onClick={() => setShowFormModal(false)}>
+                            <Button variant="secondary" size="sm" onClick={closeFormModal}>
                                 Batal
                             </Button>
                             <Button type="submit" variant="primary" size="sm" loading={isLocked}>

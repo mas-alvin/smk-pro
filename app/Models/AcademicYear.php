@@ -28,7 +28,17 @@ class AcademicYear extends Model
     ];
 
     /**
-     * Kolom untuk detail/edit satu record (termasuk catatan internal).
+     * Kolom tambahan (lazy-loaded) yang tidak ikut dimuat di daftar utama.
+     *
+     * @var array<int, string>
+     */
+    public const array LAZY_DETAIL_COLUMNS = [
+        'id',
+        'notes',
+    ];
+
+    /**
+     * Kolom lengkap setelah mutasi create/update.
      *
      * @var array<int, string>
      */
