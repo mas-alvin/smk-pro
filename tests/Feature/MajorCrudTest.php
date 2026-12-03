@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Major;
+use App\Models\SchoolClass;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -34,6 +35,7 @@ class MajorCrudTest extends TestCase
 
     public function test_records_endpoint_paginates_and_projects_only_required_columns(): void
     {
+        SchoolClass::query()->delete();
         Major::query()->delete();
 
         Major::factory()->create([
@@ -66,6 +68,7 @@ class MajorCrudTest extends TestCase
 
     public function test_can_create_lazy_show_update_and_delete_major(): void
     {
+        SchoolClass::query()->delete();
         Major::query()->delete();
 
         $createResponse = $this->postJson(route('akademik.jurusan.store'), [

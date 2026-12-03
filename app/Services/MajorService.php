@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Major;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class MajorService
 {
@@ -123,12 +124,20 @@ class MajorService
     }
 
     /**
-     * Hapus Jurusan.
+     * Hapus Jurusan (menolak bila masih memiliki data rombel terkait).
      *
      * @return array{deleted_id: int, deleted_name: string, summary: array<string, mixed>}
+     *
+     * @throws ValidationException
      */
     public function delete(Major $major): array
     {
+        if ($major->schoolClasses()->exists()) {
+            throw ValidationException::withMessages([
+                'major' => ['Jurusan tidak dapat dihapus karena masih memiliki data rombel terkait.'],
+            ]);
+        }
+
         $deletedId = $major->id;
         $deletedName = $major->name;
         $major->delete();

@@ -5,6 +5,7 @@ namespace App\Models;
 use Database\Factories\MajorFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
 class Major extends Model
@@ -92,5 +93,13 @@ class Major extends Model
                 $major->uuid = (string) Str::uuid();
             }
         });
+    }
+
+    /**
+     * @return HasMany<SchoolClass, $this>
+     */
+    public function schoolClasses(): HasMany
+    {
+        return $this->hasMany(SchoolClass::class, 'major_id');
     }
 }
