@@ -137,11 +137,18 @@ function SidebarSubItem({ href, active, children, onClick }) {
         <Link
             href={href}
             onClick={onClick}
-            className={`flex items-center text-xs w-full pl-11 pr-4 py-2 border-l-[3px] rounded-none transition-colors truncate ${active
+            className={`group/sub relative flex items-center text-xs w-full pl-11 pr-4 py-2 border-l-[3px] rounded-none transition-colors truncate ${active
                     ? 'border-lime-300 bg-black/25 text-lime-300 font-semibold'
                     : 'border-transparent font-medium text-white/70 hover:text-white hover:bg-white/10'
                 }`}
         >
+            <span
+                aria-hidden="true"
+                className={`pointer-events-none absolute left-[23px] top-1/2 -translate-y-1/2 w-3 h-px transition-colors ${active
+                        ? 'bg-lime-300/90'
+                        : 'bg-white/30 group-hover/sub:bg-white/60'
+                    }`}
+            />
             <span className="truncate">{children}</span>
         </Link>
     );
@@ -396,13 +403,19 @@ function SidebarContent({ mobile = false }) {
                 </SidebarNavGroup>
 
                 <NavSectionLabel label="KESISWAAN & DISIPLIN" />
-                <SidebarNavItem
-                    href="/kesiswaan/perizinan"
-                    active={isPath('/kesiswaan/perizinan') || isExact('/kesiswaan')}
-                    title={terms.permit_menu || 'E-Perizinan'}
+                <SidebarNavGroup
+                    title="Manajemen Perizinan"
                     icon={ClipboardCheck}
-                    onClick={closeMobile}
-                />
+                    active={isPath('/kesiswaan/perizinan') || isExact('/kesiswaan')}
+                    defaultOpen={isPath('/kesiswaan/perizinan') || isExact('/kesiswaan')}
+                >
+                    <SidebarSubItem href="/kesiswaan/perizinan" active={isExact('/kesiswaan/perizinan') || isExact('/kesiswaan')} onClick={closeMobile}>
+                        Perizinan
+                    </SidebarSubItem>
+                    <SidebarSubItem href="/kesiswaan/perizinan/jenis" active={isPath('/kesiswaan/perizinan/jenis')} onClick={closeMobile}>
+                        Jenis Perizinan
+                    </SidebarSubItem>
+                </SidebarNavGroup>
                 <SidebarNavGroup
                     title="Manajemen Prestasi"
                     icon={Trophy}
@@ -514,6 +527,8 @@ const QUICK_LINKS = [
     { label: 'Jadwal Presensi & Jam', desc: 'Minimal check-in, terlambat & maksimal check-out', href: '/presensi/jadwal', icon: Clock },
     { label: 'Presensi Otomatis', desc: 'Jadwal piket sekolah & tugas operasional terus-menerus', href: '/presensi/otomatis', icon: Zap },
     { label: 'Absensi & Jurnal Mapel', desc: 'Matriks P1-P16 & tarik data tap gerbang', href: '/presensi/mapel', icon: BookOpen },
+    { label: 'Manajemen Perizinan', desc: 'Pengajuan izin siswa & sinkronisasi gerbang', href: '/kesiswaan/perizinan', icon: ClipboardCheck },
+    { label: 'Jenis Perizinan', desc: 'Master jenis izin, syarat surat & dampak presensi', href: '/kesiswaan/perizinan/jenis', icon: ClipboardCheck },
     { label: 'Prestasi & Pelanggaran', desc: 'Catatan poin positif & negatif siswa', href: '/kesiswaan/prestasi', icon: Trophy },
     { label: 'Notifikasi Wali & Pesan', desc: 'WhatsApp & Aplikasi Pesan Wali Mandiri', href: '/presensi/notifikasi', icon: MessageSquare },
     { label: 'Role & Hak Akses', desc: 'RBAC multi-role lintas modul', href: '/pengaturan/rbac', icon: Lock },
@@ -564,7 +579,9 @@ export default function AppLayout({ title, breadcrumb = [], children }) {
     const institutionName = props.institution?.name || "E-SMK AMT";
     const copyright = props.institution?.copyright || "Hak Cipta © 2026 E-SMK AMT";
     const user = props.auth?.user || { name: 'Super Admin', role: 'ADMIN_LEMBAGA', initials: 'SA' };
-    const visibleBreadcrumb = breadcrumb.filter((c) => c?.label && c.label !== 'Beranda');
+    const visibleBreadcrumb = breadcrumb
+        .map((c) => (typeof c === 'string' ? { label: c } : c))
+        .filter((c) => c?.label && c.label !== 'Beranda');
 
     return (
         <div className="min-h-full flex flex-row bg-slate-50">

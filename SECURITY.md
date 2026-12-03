@@ -33,6 +33,13 @@ Dokumen ini menjadi pedoman wajib setiap pengembangan fitur React JS agar aman d
 ## 7. Kontrol Keamanan Lapisan Host / HTTP Headers
 - Pertahankan header keamanan respons pada middleware/server (`X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Content-Security-Policy` jika diaktifkan pada proxy produksi) serta proteksi CSRF bawaan Laravel/Inertia untuk setiap mutasi API di masa mendatang.
 
+## 8. Efisiensi Query, Paginasi, Client Cache & Skeleton Loading UX
+Seluruh halaman daftar dan master data wajib menerapkan 4 aturan performa dan keamanan payload berikut:
+1. **Seleksi Kolom Penting Saja (*Strict Column Projection / No `SELECT *`*)**: Query database pada endpoint list/API wajib memproyeksikan hanya kolom yang benar-benar ditampilkan di UI melalui `->select([...])` (misalnya `id`, `uuid`, `name`, `start_date`, `end_date`, `is_active`, `status`). **Dilarang** melakukan `SELECT *` agar kolom internal/berat (`notes`, metadata panjang, atau audit log) tidak bocor atau membebani payload jaringan.
+2. **Wajib Paginasi Server-Side (*No Unbounded Fetch*)**: Dilarang keras mengambil seluruh data sekaligus (`Model::all()` atau `->get()` tanpa batas). Seluruh tabel/list master maupun transaksi wajib dibagi menggunakan paginasi server (`->paginate($perPage)` dengan batas `per_page` terklamp `5..50`).
+3. **Dilarang Memuat Ulang Data yang Sudah Diambil (*Client-Side Page Cache*)**: Setiap halaman/kombinasi filter (`page`, `per_page`, `status`, `search`) yang sudah pernah berhasil di-fetch wajib disimpan pada cache klien (Redux/Memory Map). Ketika pengguna kembali ke halaman atau filter yang sudah ada di cache, aplikasi wajib merender dari cache tanpa melakukan HTTP request ulang ke server — kecuali cache di-invalidate secara atomik setelah aksi mutasi (`Create`, `Update`, `Delete`, `Activate`) atau tombol refresh eksplisit.
+4. **Animasi Skeleton Saat Proses Load**: Saat pengambilan data sedang berlangsung (`isLoading === true`), tabel dan kartu ringkasan wajib menampilkan **animasi skeleton** (`animate-pulse`) yang menyerupai kerangka baris/kolom data, bukan layar kosong atau teks polos.
+
 ---
 
 ### Checklist Review Kode sebelum Merge
@@ -41,3 +48,5 @@ Dokumen ini menjadi pedoman wajib setiap pengembangan fitur React JS agar aman d
 3. Apakah unggah foto divalidasi `validateImageFile()` tanpa menerima SVG?
 4. Apakah semua teks input melewati `sanitizeText()` dan angka melewati `clampNumber()`?
 5. Apakah tidak ada `dangerouslySetInnerHTML`, `eval`, atau URL `javascript:`?
+6. Apakah endpoint list memakai `->select([...])` (bukan `SELECT *`) dan `->paginate()` (bukan `get()`/`all()`)?
+7. Apakah halaman list menyimpan hasil halaman ke cache klien agar tidak *refetch* data yang sudah diambil, dan menampilkan **animasi skeleton** selama loading?

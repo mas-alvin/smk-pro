@@ -103,6 +103,8 @@ class AppShellAndPageHeaderTest extends TestCase
         $this->assertStringContainsString('border-lime-300 bg-black/25 text-lime-300 font-semibold', $appLayout);
         $this->assertStringContainsString('text-white/70', $appLayout);
         $this->assertStringContainsString('w-px bg-white/30', $appLayout);
+        $this->assertStringContainsString('w-3 h-px', $appLayout);
+        $this->assertStringContainsString('title="Manajemen Perizinan"', $appLayout);
         $this->assertStringContainsString('title="Kurikulum & KBM"', $appLayout);
         $this->assertStringContainsString('title="Manajemen Prestasi"', $appLayout);
         $this->assertStringContainsString('title="Manajemen Pelanggaran"', $appLayout);

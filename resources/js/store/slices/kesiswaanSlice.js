@@ -257,6 +257,52 @@ const initialState = {
             status: 'Tersedia 2 Bed',
         },
     ],
+    permissionTypes: [
+        {
+            id: 'TYP-01',
+            code: 'SAKIT',
+            name: 'Izin Sakit (Surat Dokter / UKS)',
+            attendance_impact: 'Tidak Alpa (SICK)',
+            requires_attachment: true,
+            free_gate: true,
+            approver_role: 'Wali Kelas & Petugas UKS',
+            description: 'Sakit dengan surat keterangan dokter, wali murid, atau observasi ruang UKS.',
+            active: true,
+        },
+        {
+            id: 'TYP-02',
+            code: 'IZIN',
+            name: 'Izin Kepentingan Keluarga',
+            attendance_impact: 'Izin Resmi (EXCUSED)',
+            requires_attachment: true,
+            free_gate: false,
+            approver_role: 'Wali Kelas & Guru BK',
+            description: 'Keperluan keluarga mendadak/resmi yang diajukan orang tua/wali murid.',
+            active: true,
+        },
+        {
+            id: 'TYP-03',
+            code: 'TUGAS_LUAR',
+            name: 'Tugas Luar / Lomba & Piket',
+            attendance_impact: 'Dikecualikan (OFFICIAL_DUTY)',
+            requires_attachment: true,
+            free_gate: true,
+            approver_role: 'Kaprog PPLG/TBS & Waka Kesiswaan',
+            description: 'Delegasi LKS, kunjungan industri, atau tugas pemeliharaan lab & sarpras.',
+            active: true,
+        },
+        {
+            id: 'TYP-04',
+            code: 'DISPENSASI',
+            name: 'Dispensasi Jam KBM / Praktik',
+            attendance_impact: 'Dispensasi Kelas (EXCUSED)',
+            requires_attachment: false,
+            free_gate: true,
+            approver_role: 'Guru Pengampu & Guru BK',
+            description: 'Izin sementara meninggalkan jam pelajaran tertentu untuk kegiatan resmi sekolah.',
+            active: true,
+        },
+    ],
 };
 
 const kesiswaanSlice = createSlice({
@@ -310,8 +356,27 @@ const kesiswaanSlice = createSlice({
                 return { ...item, status: done ? 'Dalam Pembinaan' : 'Selesai Dibina' };
             });
         },
+        addPermissionType(state, action) {
+            state.permissionTypes.unshift(action.payload);
+        },
+        togglePermissionTypeStatus(state, action) {
+            state.permissionTypes = state.permissionTypes.map((t) =>
+                t.id === action.payload ? { ...t, active: !t.active } : t,
+            );
+        },
+        removePermissionType(state, action) {
+            state.permissionTypes = state.permissionTypes.filter((t) => t.id !== action.payload);
+        },
     },
 });
 
-export const { addPermission, updatePermissionStatus, addTakzirRecord, toggleTakzirStatus } = kesiswaanSlice.actions;
+export const {
+    addPermission,
+    updatePermissionStatus,
+    addTakzirRecord,
+    toggleTakzirStatus,
+    addPermissionType,
+    togglePermissionTypeStatus,
+    removePermissionType,
+} = kesiswaanSlice.actions;
 export default kesiswaanSlice.reducer;

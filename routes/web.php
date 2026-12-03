@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AcademicYearController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -23,7 +24,13 @@ Route::prefix('akademik')->name('akademik.')->group(function () {
         ]);
     })->name('jadwal');
 
-    Route::inertia('/tahun-ajaran', 'Akademik/TahunAjaran')->name('tahun-ajaran');
+    Route::get('/tahun-ajaran', [AcademicYearController::class, 'index'])->name('tahun-ajaran');
+    Route::get('/tahun-ajaran/records', [AcademicYearController::class, 'records'])->name('tahun-ajaran.records');
+    Route::get('/tahun-ajaran/{academicYear}', [AcademicYearController::class, 'show'])->whereNumber('academicYear')->name('tahun-ajaran.show');
+    Route::post('/tahun-ajaran', [AcademicYearController::class, 'store'])->name('tahun-ajaran.store');
+    Route::put('/tahun-ajaran/{academicYear}', [AcademicYearController::class, 'update'])->whereNumber('academicYear')->name('tahun-ajaran.update');
+    Route::patch('/tahun-ajaran/{academicYear}/activate', [AcademicYearController::class, 'activate'])->whereNumber('academicYear')->name('tahun-ajaran.activate');
+    Route::delete('/tahun-ajaran/{academicYear}', [AcademicYearController::class, 'destroy'])->whereNumber('academicYear')->name('tahun-ajaran.destroy');
     Route::inertia('/jurusan', 'Akademik/Jurusan')->name('jurusan');
     Route::inertia('/rombel', 'Akademik/Rombel')->name('rombel');
     Route::inertia('/mapel', 'Akademik/Mapel')->name('mapel');
@@ -54,6 +61,7 @@ Route::prefix('civitas')->name('civitas.')->group(function () {
 Route::prefix('kesiswaan')->name('kesiswaan.')->group(function () {
     Route::inertia('/', 'Kesiswaan/Perizinan')->name('index');
     Route::inertia('/perizinan', 'Kesiswaan/Perizinan')->name('perizinan');
+    Route::inertia('/perizinan/jenis', 'Kesiswaan/PerizinanJenis')->name('perizinan.jenis');
     Route::inertia('/prestasi', 'Kesiswaan/Prestasi')->name('prestasi');
     Route::inertia('/prestasi/kategori', 'Kesiswaan/PrestasiKategori')->name('prestasi.kategori');
     Route::inertia('/prestasi/peringkat', 'Kesiswaan/PrestasiPeringkat')->name('prestasi.peringkat');
@@ -102,7 +110,7 @@ Route::inertia('/setting', 'Pengaturan/Setting');
 Route::prefix('admin/akademik')->group(function () {
     Route::inertia('/', 'Akademik/Jadwal');
     Route::inertia('/jadwal', 'Akademik/Jadwal');
-    Route::inertia('/tahun-ajaran', 'Akademik/TahunAjaran');
+    Route::get('/tahun-ajaran', [AcademicYearController::class, 'index']);
     Route::inertia('/jurusan', 'Akademik/Jurusan');
     Route::inertia('/rombel', 'Akademik/Rombel');
     Route::inertia('/mapel', 'Akademik/Mapel');

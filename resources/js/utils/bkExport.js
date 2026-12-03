@@ -3,14 +3,7 @@
  * dan PDF (dokumen cetak resmi A4 Landscape melalui print iframe).
  */
 
-function escapeHtml(value) {
-    return String(value ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-}
+import { downloadExcelHtml, escapeHtml, printHtmlReport } from './tableExport';
 
 function getStudentAttendancePct(row) {
     if (!row || !row.effective_days) {
@@ -335,55 +328,12 @@ function buildStyledReportHtml(ctx, { forExcel = false } = {}) {
 export function exportBkToExcel(payload) {
     const ctx = buildReportSections(payload);
     const html = buildStyledReportHtml(ctx, { forExcel: true });
-    const blob = new Blob(['\uFEFF', html], { type: 'application/vnd.ms-excel;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
     const safeSlug = ctx.periodLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-    link.href = url;
-    link.download = `rekap-presensi-bk-${safeSlug}.xls`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    downloadExcelHtml(html, `rekap-presensi-bk-${safeSlug}.xls`);
 }
 
 export function exportBkToPdf(payload) {
     const ctx = buildReportSections(payload);
     const html = buildStyledReportHtml(ctx, { forExcel: false });
-
-    const iframe = document.createElement('iframe');
-    iframe.style.position = 'fixed';
-    iframe.style.right = '0';
-    iframe.style.bottom = '0';
-    iframe.style.width = '0';
-    iframe.style.height = '0';
-    iframe.style.border = '0';
-    iframe.setAttribute('aria-hidden', 'true');
-    document.body.appendChild(iframe);
-
-    const doc = iframe.contentWindow?.document;
-    if (!doc || !iframe.contentWindow) {
-        document.body.removeChild(iframe);
-        return false;
-    }
-
-    doc.open();
-    doc.write(html);
-    doc.close();
-
-    const triggerPrint = () => {
-        try {
-            iframe.contentWindow.focus();
-            iframe.contentWindow.print();
-        } finally {
-            setTimeout(() => {
-                if (iframe.parentNode) {
-                    iframe.parentNode.removeChild(iframe);
-                }
-            }, 1500);
-        }
-    };
-
-    setTimeout(triggerPrint, 250);
-    return true;
+    return printHtmlReport(html);
 }

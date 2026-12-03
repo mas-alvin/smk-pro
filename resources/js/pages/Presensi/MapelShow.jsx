@@ -6,6 +6,8 @@ import {
     ClipboardCheck,
     Download,
     Edit3,
+    FileSpreadsheet,
+    FileText,
     Info,
     Printer,
     RefreshCw,
@@ -19,6 +21,7 @@ import PageHeader from '../../components/common/PageHeader';
 import Modal from '../../components/common/Modal';
 import { Badge, Button, Select } from '../../components/ui';
 import { sanitizeCsvCell, useActionLock } from '../../utils/security';
+import { exportGenericTableToExcel, exportGenericTableToPdf } from '../../utils/tableExport';
 
 const SUBJECT_CATALOG = {
     'MKB-RPL-01': {
@@ -249,6 +252,46 @@ export default function PresensiMapelShow({ code = 'MKB-RPL-01' }) {
         toast.success(`Rekap matriks ${subjectInfo.code} berhasil diekspor ke CSV.`);
     };
 
+    const buildMatrixExportPayload = () => {
+        const headers = ['No', 'NISN', 'Nama Siswa', ...MEETING_META.map((m) => `P${m.num}`), 'H', 'I', 'S', 'A', 'Total (%)'];
+        const rows = roster.map((stu, idx) => {
+            const h = stu.marks.filter((x) => x === '✓').length;
+            const i = stu.marks.filter((x) => x === 'I').length;
+            const s = stu.marks.filter((x) => x === 'S').length;
+            const a = stu.marks.filter((x) => x === 'A').length;
+            const totalRecorded = h + i + s + a;
+            const pct = totalRecorded > 0 ? Math.round((h / totalRecorded) * 100) : 0;
+            return [idx + 1, stu.nisn, stu.name, ...stu.marks, h, i, s, a, `${pct}%`];
+        });
+        return {
+            title: `Rekap Absensi Kelas ${subjectInfo.className} — ${subjectInfo.code} (${subjectInfo.name})`,
+            subtitle: `Jurusan: ${subjectInfo.major} • Pengampu: ${subjectInfo.teacher} • Ruang: ${subjectInfo.room}`,
+            filename: `rekap-absensi-${subjectInfo.code.toLowerCase()}.xls`,
+            headers,
+            rows,
+            metaPairs: [
+                { label: 'Mata Pelajaran', value: `${subjectInfo.code} - ${subjectInfo.name}` },
+                { label: 'Kelas / Ruang', value: `${subjectInfo.className} / ${subjectInfo.room}` },
+                { label: 'Realisasi', value: `${realizedCount} / 16 Pertemuan (${realizedPct}%)` },
+            ],
+        };
+    };
+
+    const handleExportMatrixExcel = () => {
+        const payload = buildMatrixExportPayload();
+        exportGenericTableToExcel(payload);
+        toast.success(`Rekap matriks ${subjectInfo.code} berhasil diekspor ke Excel (.xls).`);
+    };
+
+    const handleExportMatrixPdf = () => {
+        const payload = buildMatrixExportPayload();
+        if (exportGenericTableToPdf(payload)) {
+            toast.info('Pratinjau PDF matriks 16 RTM siap dicetak / disimpan sebagai PDF.');
+        } else {
+            toast.error('Gagal membuka dialog cetak PDF.');
+        }
+    };
+
     return (
         <AppLayout
             title={`Absensi Mapel — ${subjectInfo.code}`}
@@ -429,8 +472,14 @@ export default function PresensiMapelShow({ code = 'MKB-RPL-01' }) {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                    <Button variant="primary" size="sm" leftIcon={Download} onClick={handleExportCsv}>
-                        Cetak / Export
+                    <Button variant="soft-emerald" size="sm" leftIcon={FileSpreadsheet} onClick={handleExportMatrixExcel} className="border-emerald-300 text-emerald-700">
+                        Ekspor Excel
+                    </Button>
+                    <Button variant="soft-rose" size="sm" leftIcon={FileText} onClick={handleExportMatrixPdf} className="border-rose-300 text-rose-700">
+                        Ekspor PDF
+                    </Button>
+                    <Button variant="soft-blue" size="sm" leftIcon={Download} onClick={handleExportCsv} className="border-blue-300 text-blue-700">
+                        Cetak / CSV
                     </Button>
                     <Button
                         variant="secondary"

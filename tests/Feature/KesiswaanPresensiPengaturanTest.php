@@ -18,9 +18,23 @@ class KesiswaanPresensiPengaturanTest extends TestCase
                 ->component('Kesiswaan/Perizinan')
             );
 
+        $this->get('/kesiswaan/perizinan/jenis')
+            ->assertStatus(200)
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('Kesiswaan/PerizinanJenis')
+            );
+
         $perizinanJsx = file_get_contents(resource_path('js/pages/Kesiswaan/Perizinan.jsx'));
+        $dataTableJsx = file_get_contents(resource_path('js/components/tables/DataTable.jsx'));
+        $mapelShowJsx = file_get_contents(resource_path('js/pages/Presensi/MapelShow.jsx'));
         $this->assertNotFalse($perizinanJsx);
+        $this->assertNotFalse($dataTableJsx);
+        $this->assertNotFalse($mapelShowJsx);
         $this->assertStringContainsString('+ Tambah Perizinan', $perizinanJsx);
+        $this->assertStringContainsString('exportGenericTableToExcel', $dataTableJsx);
+        $this->assertStringContainsString('exportGenericTableToPdf', $dataTableJsx);
+        $this->assertStringContainsString('Ekspor Excel', $mapelShowJsx);
+        $this->assertStringContainsString('Ekspor PDF', $mapelShowJsx);
 
         $this->get('/kesiswaan/takzir')
             ->assertStatus(200)

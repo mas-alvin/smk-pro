@@ -570,23 +570,20 @@ export default function PresensiRekapBk() {
     );
 
     return (
-        <AppLayout title="Rekap Presensi Terpadu (Fokus Guru BK)" breadcrumb={['Presensi & Kehadiran', 'Rekap Presensi (BK)']}>
+        <AppLayout title="Rekap Presensi (BK)" breadcrumb={[{ label: 'Rekap Presensi (BK)' }]}>
             <PageHeader
                 variant="list"
                 title="Rekap Presensi Terpadu & Triage Guru BK"
                 subtitle={`${activePeriodLabel} • Pemantauan presensi siswa PPLG (Putra & Putri) & TBS (Putri), guru/staf, serta ekspor laporan PDF & Excel.`}
             >
                 <div className="flex flex-wrap items-center gap-2">
-                    <Button variant="outline" onClick={handleExportExcel}>
-                        <FileSpreadsheet className="w-4 h-4 mr-1.5 text-emerald-700" />
+                    <Button variant="soft-emerald" leftIcon={FileSpreadsheet} onClick={handleExportExcel} className="border-emerald-300 text-emerald-700">
                         Ekspor Excel
                     </Button>
-                    <Button variant="outline" onClick={handleExportPdf}>
-                        <FileText className="w-4 h-4 mr-1.5 text-rose-600" />
+                    <Button variant="soft-rose" leftIcon={FileText} onClick={handleExportPdf} className="border-rose-300 text-rose-700">
                         Ekspor PDF
                     </Button>
-                    <Button variant="outline" onClick={handleExportCsv}>
-                        <Download className="w-4 h-4 mr-1.5 text-slate-600" />
+                    <Button variant="soft-blue" leftIcon={Download} onClick={handleExportCsv} className="border-blue-300 text-blue-700">
                         CSV
                     </Button>
                 </div>

@@ -16,12 +16,15 @@ import {
     ChevronsLeft,
     ChevronsRight,
     Download,
+    FileSpreadsheet,
+    FileText,
     Search,
     SlidersHorizontal,
 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { Badge, Button, Checkbox, Input, Select } from '../ui';
 import { sanitizeCsvCell } from '../../utils/security';
+import { exportGenericTableToExcel, exportGenericTableToPdf } from '../../utils/tableExport';
 
 export default function DataTable({
     title = null,
@@ -37,6 +40,11 @@ export default function DataTable({
     filters = null,
     actions = null,
     onResetFilters = null,
+    loading = false,
+    skeletonRows = 5,
+    serverSide = false,
+    serverMeta = null,
+    toolbarBadge = null,
 }) {
     const [globalFilter, setGlobalFilter] = useState('');
     const [sorting, setSorting] = useState([]);
@@ -90,35 +98,48 @@ export default function DataTable({
     const table = useLegacyTable({
         data,
         columns: enhancedColumns,
+        manualPagination: serverSide,
+        pageCount: serverSide ? Math.max(1, serverMeta?.lastPage || 1) : undefined,
         state: {
-            globalFilter,
+            globalFilter: serverSide ? '' : globalFilter,
             sorting,
             columnVisibility,
             rowSelection,
-            pagination,
+            pagination: serverSide
+                ? {
+                      pageIndex: Math.max(0, (serverMeta?.currentPage || 1) - 1),
+                      pageSize: serverMeta?.perPage || initialPageSize,
+                  }
+                : pagination,
         },
         enableRowSelection: selectable,
         onGlobalFilterChange: (updater) => {
+            if (serverSide) return;
             setGlobalFilter(updater);
             setPagination((prev) => ({ ...prev, pageIndex: 0 }));
         },
         onSortingChange: setSorting,
         onColumnVisibilityChange: setColumnVisibility,
         onRowSelectionChange: setRowSelection,
-        onPaginationChange: setPagination,
+        onPaginationChange: serverSide ? () => {} : setPagination,
         getCoreRowModel: getCoreRowModel(),
         getFilteredRowModel: getFilteredRowModel(),
         getSortedRowModel: getSortedRowModel(),
-        getPaginationRowModel: getPaginationRowModel(),
+        getPaginationRowModel: serverSide ? undefined : getPaginationRowModel(),
     });
 
     const filteredRows = table.getFilteredRowModel().rows;
-    const totalItems = filteredRows.length;
+    const totalItems = serverSide ? Number(serverMeta?.total ?? data.length) : filteredRows.length;
     const selectedCount = table.getSelectedRowModel().rows.length;
-    const pageCount = Math.max(1, table.getPageCount());
-    const currentPage = pagination.pageIndex + 1;
-    const showingFrom = totalItems === 0 ? 0 : pagination.pageIndex * pagination.pageSize + 1;
-    const showingTo = Math.min(totalItems, (pagination.pageIndex + 1) * pagination.pageSize);
+    const pageCount = serverSide ? Math.max(1, Number(serverMeta?.lastPage || 1)) : Math.max(1, table.getPageCount());
+    const currentPage = serverSide ? Math.max(1, Number(serverMeta?.currentPage || 1)) : pagination.pageIndex + 1;
+    const activePageSize = serverSide ? Number(serverMeta?.perPage || initialPageSize) : pagination.pageSize;
+    const showingFrom = serverSide
+        ? Number(serverMeta?.from ?? (data.length ? 1 : 0))
+        : (totalItems === 0 ? 0 : pagination.pageIndex * pagination.pageSize + 1);
+    const showingTo = serverSide
+        ? Number(serverMeta?.to ?? data.length)
+        : Math.min(totalItems, (pagination.pageIndex + 1) * pagination.pageSize);
 
     const pages = useMemo(() => {
         if (pageCount <= 5) {
@@ -163,6 +184,63 @@ export default function DataTable({
         toast.success(`File ${exportFilename} berhasil diunduh.`);
     };
 
+    const buildTableExportPayload = () => {
+        const exportRows = filteredRows.map((row) => row.original);
+        if (!exportRows.length) {
+            toast.info('Tidak ada data untuk diexport.');
+            return null;
+        }
+        const visibleDataCols = table
+            .getVisibleLeafColumns()
+            .filter((col) => col.id !== '_select' && col.id !== 'actions' && col.id !== 'mapelLink');
+
+        const colsToUse = visibleDataCols.length > 0
+            ? visibleDataCols.map((col) => ({
+                  header: typeof col.columnDef.header === 'string' ? col.columnDef.header : col.id,
+                  getValue: (orig) => {
+                      if (typeof col.columnDef.exportValue === 'function') {
+                          return col.columnDef.exportValue(orig);
+                      }
+                      if (typeof col.columnDef.accessorFn === 'function') {
+                          return col.columnDef.accessorFn(orig);
+                      }
+                      if (col.columnDef.accessorKey) {
+                          return orig[col.columnDef.accessorKey];
+                      }
+                      return orig[col.id] ?? '';
+                  },
+              }))
+            : Object.keys(exportRows[0])
+                  .filter((key) => typeof exportRows[0][key] !== 'object' || exportRows[0][key] === null)
+                  .map((key) => ({ header: key, getValue: (orig) => orig[key] }));
+
+        return {
+            title: title || 'Laporan Rekapitulasi Data',
+            subtitle: subtitle || '',
+            filename: exportFilename,
+            headers: colsToUse.map((c) => c.header),
+            rows: exportRows.map((orig) => colsToUse.map((c) => c.getValue(orig) ?? '-')),
+        };
+    };
+
+    const handleExportExcel = () => {
+        const payload = buildTableExportPayload();
+        if (!payload) return;
+        exportGenericTableToExcel(payload);
+        toast.success(`Laporan Excel untuk "${payload.title}" berhasil diunduh.`);
+    };
+
+    const handleExportPdf = () => {
+        const payload = buildTableExportPayload();
+        if (!payload) return;
+        const ok = exportGenericTableToPdf(payload);
+        if (ok) {
+            toast.info('Pratinjau PDF rapi disiapkan — pilih "Save as PDF" pada dialog cetak.');
+        } else {
+            toast.error('Gagal membuka pratinjau cetak PDF.');
+        }
+    };
+
     const toggleableColumns = table
         .getAllLeafColumns()
         .filter((col) => col.id !== '_select' && col.getCanHide());
@@ -192,9 +270,11 @@ export default function DataTable({
                         size="sm"
                         leftIcon={Search}
                         clearable
-                        value={globalFilter ?? ''}
-                        onChange={(e) => table.setGlobalFilter(e.target.value)}
-                        onClear={() => table.setGlobalFilter('')}
+                        value={serverSide ? (serverMeta?.searchValue ?? '') : (globalFilter ?? '')}
+                        onChange={(e) =>
+                            serverSide ? serverMeta?.onSearchChange?.(e.target.value) : table.setGlobalFilter(e.target.value)
+                        }
+                        onClear={() => (serverSide ? serverMeta?.onSearchChange?.('') : table.setGlobalFilter(''))}
                         placeholder={searchPlaceholder}
                         containerClassName="w-full sm:w-64"
                     />
@@ -202,6 +282,7 @@ export default function DataTable({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 justify-between sm:justify-end">
+                    {toolbarBadge}
                     <div className="inline-flex items-center gap-1.5 px-2.5 h-8 rounded-sm border border-slate-200 bg-slate-50/70 text-[11px] text-slate-600">
                         {selectedCount > 0 ? (
                             <span className="font-semibold text-emerald-700">{selectedCount} dipilih •</span>
@@ -209,7 +290,9 @@ export default function DataTable({
                         <span className="font-semibold text-slate-800">
                             {totalItems} {countLabel}
                         </span>
-                        <span className="text-slate-400">(dari {data.length} total)</span>
+                        <span className="text-slate-400">
+                            ({serverSide ? `halaman ${currentPage}/${pageCount}` : `dari ${data.length} total`})
+                        </span>
                     </div>
 
                     <div ref={colMenuRef} className="relative">
@@ -248,15 +331,38 @@ export default function DataTable({
                     </div>
 
                     {exportable ? (
-                        <Button
-                            variant="secondary"
-                            size="sm"
-                            leftIcon={Download}
-                            onClick={handleExportCsv}
-                            title="Unduh Data sebagai CSV"
-                        >
-                            <span className="hidden sm:inline">Export</span>
-                        </Button>
+                        <div className="inline-flex items-center gap-1.5">
+                            <Button
+                                variant="soft-emerald"
+                                size="sm"
+                                leftIcon={FileSpreadsheet}
+                                onClick={handleExportExcel}
+                                title="Ekspor tabel rapi ke Excel (.xls)"
+                                className="border-emerald-300 text-emerald-700"
+                            >
+                                <span className="hidden md:inline">Excel</span>
+                            </Button>
+                            <Button
+                                variant="soft-rose"
+                                size="sm"
+                                leftIcon={FileText}
+                                onClick={handleExportPdf}
+                                title="Cetak / Ekspor tabel rapi ke PDF"
+                                className="border-rose-300 text-rose-700"
+                            >
+                                <span className="hidden md:inline">PDF</span>
+                            </Button>
+                            <Button
+                                variant="soft-blue"
+                                size="sm"
+                                leftIcon={Download}
+                                onClick={handleExportCsv}
+                                title="Unduh Data sebagai CSV"
+                                className="border-blue-300 text-blue-700"
+                            >
+                                <span className="hidden sm:inline">CSV</span>
+                            </Button>
+                        </div>
                     ) : null}
                 </div>
             </div>
@@ -303,31 +409,49 @@ export default function DataTable({
                         ))}
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                        {table.getRowModel().rows.map((row) => (
-                            <tr
-                                key={row.id}
-                                className={`transition-colors ${
-                                    row.getIsSelected() ? 'bg-emerald-50/40' : 'hover:bg-slate-50/70'
-                                }`}
-                            >
-                                {row.getVisibleCells().map((cell) => {
-                                    const isSelectCol = cell.column.id === '_select';
-                                    const metaAlign = cell.column.columnDef.meta?.align === 'right' ? 'text-right' : '';
-                                    return (
-                                        <td
-                                            key={cell.id}
-                                            className={`${isSelectCol ? 'w-11 px-3' : 'px-4'} py-3 ${metaAlign}`}
-                                        >
-                                            {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                                        </td>
-                                    );
-                                })}
-                            </tr>
-                        ))}
+                        {loading
+                            ? Array.from({ length: skeletonRows }).map((_, rowIdx) => (
+                                  <tr key={`skeleton-${rowIdx}`} className="animate-pulse">
+                                      {table.getVisibleLeafColumns().map((column, colIdx) => {
+                                          const isSelectCol = column.id === '_select';
+                                          const widths = ['w-28', 'w-36', 'w-20', 'w-24', 'w-32'];
+                                          return (
+                                              <td key={`sk-${rowIdx}-${column.id}`} className={`${isSelectCol ? 'w-11 px-3' : 'px-4'} py-3.5`}>
+                                                  {isSelectCol ? (
+                                                      <div className="w-4 h-4 mx-auto rounded-sm bg-slate-200/80" />
+                                                  ) : (
+                                                      <div className={`h-3.5 rounded-sm bg-slate-200/80 ${widths[(rowIdx + colIdx) % widths.length]}`} />
+                                                  )}
+                                              </td>
+                                          );
+                                      })}
+                                  </tr>
+                              ))
+                            : table.getRowModel().rows.map((row) => (
+                                  <tr
+                                      key={row.id}
+                                      className={`transition-colors ${
+                                          row.getIsSelected() ? 'bg-emerald-50/40' : 'hover:bg-slate-50/70'
+                                      }`}
+                                  >
+                                      {row.getVisibleCells().map((cell) => {
+                                          const isSelectCol = cell.column.id === '_select';
+                                          const metaAlign = cell.column.columnDef.meta?.align === 'right' ? 'text-right' : '';
+                                          return (
+                                              <td
+                                                  key={cell.id}
+                                                  className={`${isSelectCol ? 'w-11 px-3' : 'px-4'} py-3 ${metaAlign}`}
+                                              >
+                                                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                                              </td>
+                                          );
+                                      })}
+                                  </tr>
+                              ))}
                     </tbody>
                 </table>
 
-                {totalItems === 0 ? (
+                {!loading && totalItems === 0 ? (
                     <div className="p-8 text-center">
                         <div className="w-12 h-12 mx-auto rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mb-3">
                             <Search className="w-5 h-5" />
@@ -341,7 +465,11 @@ export default function DataTable({
                             size="sm"
                             className="mt-3"
                             onClick={() => {
-                                table.setGlobalFilter('');
+                                if (serverSide) {
+                                    serverMeta?.onSearchChange?.('');
+                                } else {
+                                    table.setGlobalFilter('');
+                                }
                                 onResetFilters?.();
                             }}
                         >
@@ -352,20 +480,27 @@ export default function DataTable({
             </div>
 
             {/* Footer Pagination (Image 2 Style) */}
-            {totalItems > 0 ? (
+            {!loading && totalItems > 0 ? (
                 <div className="px-5 py-3.5 border-t border-slate-100 bg-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-slate-500">
                     <div className="flex flex-wrap items-center gap-2.5">
                         <p>
                             Menampilkan <span className="font-semibold text-slate-800">{showingFrom} - {showingTo}</span> dari{' '}
                             <span className="font-semibold text-slate-800">{totalItems}</span> total entri
-                            {globalFilter ? <span className="text-slate-400 italic"> (terfilter)</span> : null}
+                            {(serverSide ? serverMeta?.searchValue : globalFilter) ? <span className="text-slate-400 italic"> (terfilter)</span> : null}
                         </p>
                         <span className="text-slate-200 hidden sm:inline">|</span>
                         <Select
                             inlinePrefix="Baris:"
                             size="sm"
-                            value={pagination.pageSize}
-                            onChange={(e) => table.setPageSize(Number(e.target.value))}
+                            value={activePageSize}
+                            onChange={(e) => {
+                                const nextSize = Number(e.target.value);
+                                if (serverSide) {
+                                    serverMeta?.onPerPageChange?.(nextSize);
+                                } else {
+                                    table.setPageSize(nextSize);
+                                }
+                            }}
                             options={[
                                 { value: 5, label: '5' },
                                 { value: 10, label: '10' },
@@ -383,8 +518,8 @@ export default function DataTable({
 
                         <button
                             type="button"
-                            onClick={() => table.setPageIndex(0)}
-                            disabled={!table.getCanPreviousPage()}
+                            onClick={() => (serverSide ? serverMeta?.onPageChange?.(1) : table.setPageIndex(0))}
+                            disabled={serverSide ? currentPage <= 1 : !table.getCanPreviousPage()}
                             aria-label="Halaman Pertama"
                             title="Halaman Pertama"
                             className="w-7 h-7 inline-flex items-center justify-center rounded-sm border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
@@ -394,8 +529,8 @@ export default function DataTable({
 
                         <button
                             type="button"
-                            onClick={() => table.previousPage()}
-                            disabled={!table.getCanPreviousPage()}
+                            onClick={() => (serverSide ? serverMeta?.onPageChange?.(Math.max(1, currentPage - 1)) : table.previousPage())}
+                            disabled={serverSide ? currentPage <= 1 : !table.getCanPreviousPage()}
                             aria-label="Sebelumnya"
                             title="Sebelumnya"
                             className="w-7 h-7 inline-flex items-center justify-center rounded-sm border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
@@ -412,7 +547,7 @@ export default function DataTable({
                                 <button
                                     key={p}
                                     type="button"
-                                    onClick={() => table.setPageIndex(p - 1)}
+                                    onClick={() => (serverSide ? serverMeta?.onPageChange?.(p) : table.setPageIndex(p - 1))}
                                     className={`min-w-[28px] h-7 px-2 inline-flex items-center justify-center rounded-sm text-xs font-medium transition-colors cursor-pointer ${
                                         currentPage === p
                                             ? 'bg-slate-900 text-white border border-slate-900 font-semibold shadow-2xs'
@@ -426,8 +561,8 @@ export default function DataTable({
 
                         <button
                             type="button"
-                            onClick={() => table.nextPage()}
-                            disabled={!table.getCanNextPage()}
+                            onClick={() => (serverSide ? serverMeta?.onPageChange?.(Math.min(pageCount, currentPage + 1)) : table.nextPage())}
+                            disabled={serverSide ? currentPage >= pageCount : !table.getCanNextPage()}
                             aria-label="Selanjutnya"
                             title="Selanjutnya"
                             className="w-7 h-7 inline-flex items-center justify-center rounded-sm border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
@@ -437,8 +572,8 @@ export default function DataTable({
 
                         <button
                             type="button"
-                            onClick={() => table.setPageIndex(pageCount - 1)}
-                            disabled={!table.getCanNextPage()}
+                            onClick={() => (serverSide ? serverMeta?.onPageChange?.(pageCount) : table.setPageIndex(pageCount - 1))}
+                            disabled={serverSide ? currentPage >= pageCount : !table.getCanNextPage()}
                             aria-label="Halaman Terakhir"
                             title="Halaman Terakhir"
                             className="w-7 h-7 inline-flex items-center justify-center rounded-sm border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"

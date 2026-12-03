@@ -7,6 +7,11 @@ const initialState = {
         active_teachers: 28,
         weekly_schedules: 72,
     },
+    academicYearCache: {
+        pages: {},
+        details: {},
+        summary: null,
+    },
     academicYears: [
         {
             id: 'TA-2026-1',
@@ -360,6 +365,25 @@ const academicSlice = createSlice({
                 status: y.id === targetId ? 'Aktif' : y.status === 'Aktif' ? 'Arsip' : y.status,
             }));
         },
+        setAcademicYearPageCache(state, action) {
+            const { cacheKey, items, meta, summary } = action.payload;
+            state.academicYearCache.pages[cacheKey] = {
+                items,
+                meta,
+                cachedAt: Date.now(),
+            };
+            if (summary) {
+                state.academicYearCache.summary = summary;
+            }
+        },
+        setAcademicYearDetailCache(state, action) {
+            const { id, detail } = action.payload;
+            state.academicYearCache.details[String(id)] = detail;
+        },
+        invalidateAcademicYearCache(state) {
+            state.academicYearCache.pages = {};
+            state.academicYearCache.details = {};
+        },
         addMajor(state, action) {
             state.majors.unshift(action.payload);
         },
@@ -393,6 +417,9 @@ export const {
     removeViolationCategory,
     addAcademicYear,
     activateAcademicYear,
+    setAcademicYearPageCache,
+    setAcademicYearDetailCache,
+    invalidateAcademicYearCache,
     addMajor,
     updateMajor,
     removeMajor,

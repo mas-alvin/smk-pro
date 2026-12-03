@@ -13,7 +13,7 @@ import { sanitizeText, useActionLock } from '../../utils/security';
 
 export default function KesiswaanPerizinan() {
     const dispatch = useDispatch();
-    const { permissions } = useSelector((state) => state.kesiswaan);
+    const { permissions, permissionTypes = [] } = useSelector((state) => state.kesiswaan);
     const { students = [] } = useSelector((state) => state.civitas || {});
     const { classes = [] } = useSelector((state) => state.academic || {});
     const { runLocked } = useActionLock();
@@ -21,6 +21,19 @@ export default function KesiswaanPerizinan() {
     const [statusFilter, setStatusFilter] = useState('all');
     const [selectedItem, setSelectedItem] = useState(null);
     const [showAddModal, setShowAddModal] = useState(false);
+
+    const activeTypeOptions = useMemo(() => {
+        const active = permissionTypes.filter((t) => t.active);
+        if (active.length > 0) {
+            return active.map((t) => ({ value: t.name, label: t.name }));
+        }
+        return [
+            { value: 'Izin Sakit (Surat Dokter / UKS)', label: 'Izin Sakit (Surat Dokter / UKS)' },
+            { value: 'Izin Kepentingan Keluarga', label: 'Izin Kepentingan Keluarga' },
+            { value: 'Tugas Luar / Lomba & Piket', label: 'Tugas Luar / Lomba & Piket' },
+            { value: 'Dispensasi Jam KBM / Praktik', label: 'Dispensasi Jam KBM / Praktik' },
+        ];
+    }, [permissionTypes]);
 
     const studentOptions = useMemo(
         () =>
@@ -35,14 +48,14 @@ export default function KesiswaanPerizinan() {
     const rombelOptions = useMemo(() => {
         const list = classes.length > 0
             ? classes.map((c) => c.name)
-            : ['X RPL 1', 'XI RPL 1', 'XII RPL 1', 'XI TKJ 2', 'X TB 1'];
+            : ['X PPLG 1', 'XI PPLG 1', 'XII PPLG 1', 'XI PPLG 2', 'X TBS 1'];
         return Array.from(new Set(list)).map((name) => ({ value: name, label: name }));
     }, [classes]);
 
     const [form, setForm] = useState({
         student_name: students[0]?.name || 'Randi Pangalila Putra',
-        class: students[0]?.rombel || 'XII RPL 1',
-        type_label: 'Izin Sakit',
+        class: students[0]?.rombel || 'XII PPLG 1',
+        type_label: activeTypeOptions[0]?.value || 'Izin Sakit (Surat Dokter / UKS)',
         start_date: '02 Des 2026',
         end_date: '03 Des 2026',
         reason: '',
@@ -162,13 +175,13 @@ export default function KesiswaanPerizinan() {
 
     return (
         <AppLayout
-            title="E-Perizinan"
-            breadcrumb={[{ label: 'E-Perizinan' }]}
+            title="Perizinan"
+            breadcrumb={[{ label: 'Manajemen Perizinan', href: '/kesiswaan/perizinan' }, { label: 'Perizinan' }]}
         >
             <PageHeader
                 variant="list"
                 icon={FileText}
-                title="E-Perizinan & Tugas Luar"
+                title="Manajemen Perizinan Siswa"
                 description="Pengajuan sakit, izin keluarga, tugas luar, serta dispensasi tap gerbang yang otomatis tersinkron ke absensi mapel."
             />
 
@@ -242,13 +255,15 @@ export default function KesiswaanPerizinan() {
                         <Select
                             label="Jenis Perizinan"
                             value={form.type_label}
-                            onChange={(e) => setForm((p) => ({ ...p, type_label: e.target.value }))}
-                            options={[
-                                { value: 'Izin Sakit', label: 'Izin Sakit (Surat Dokter/Wali)' },
-                                { value: 'Izin Keluarga', label: 'Izin Kepentingan Keluarga' },
-                                { value: 'Tugas Luar / Lomba', label: 'Tugas Luar / Delegasi Lomba' },
-                                { value: 'Dispensasi Sekolah', label: 'Dispensasi Kegiatan Sekolah' },
-                            ]}
+                            onChange={(e) => {
+                                const selectedType = permissionTypes.find((t) => t.name === e.target.value);
+                                setForm((p) => ({
+                                    ...p,
+                                    type_label: e.target.value,
+                                    free_gate: selectedType ? selectedType.free_gate : p.free_gate,
+                                }));
+                            }}
+                            options={activeTypeOptions}
                         />
                     </div>
                     <div className="grid grid-cols-2 gap-3">
