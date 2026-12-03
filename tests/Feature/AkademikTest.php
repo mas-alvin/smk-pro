@@ -26,7 +26,7 @@ class AkademikTest extends TestCase
         $this->assertNotFalse($academicSliceJs);
         $this->assertStringContainsString('Master Matriks Jadwal Mingguan KBM', $jadwalJsx);
         $this->assertStringContainsString('Filter Kelas', $jadwalJsx);
-        $this->assertStringContainsString('Pemrograman Web', $jadwalJsx);
+        $this->assertStringContainsString('Alokasikan Slot', $jadwalJsx);
         $this->assertStringContainsString('Pemrograman Web & Perangkat Bergerak', $academicSliceJs);
         $this->assertStringNotContainsString('Module: Academic 2.0', $jadwalJsx);
     }

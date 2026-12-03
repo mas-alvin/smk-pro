@@ -2,10 +2,12 @@
 
 namespace App\Services;
 
+use App\Models\AcademicSchedule;
 use App\Models\Major;
 use App\Models\Subject;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class SubjectService
 {
@@ -139,6 +141,12 @@ class SubjectService
      */
     public function delete(Subject $subject): array
     {
+        if (AcademicSchedule::query()->where('subject_id', $subject->id)->exists()) {
+            throw ValidationException::withMessages([
+                'subject' => 'Mata pelajaran tidak dapat dihapus karena masih digunakan pada Jadwal KBM.',
+            ]);
+        }
+
         $deletedId = $subject->id;
         $deletedName = $subject->subject_name;
         $subject->delete();

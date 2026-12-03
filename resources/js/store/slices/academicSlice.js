@@ -38,6 +38,12 @@ const initialState = {
         majorOptions: [],
         classOptions: [],
     },
+    scheduleCache: {
+        matrices: {},
+        pages: {},
+        details: {},
+        options: null,
+    },
     academicYears: [
         {
             id: 'TA-2026-1',
@@ -758,6 +764,51 @@ const academicSlice = createSlice({
             state.calendarCache.pages = {};
             state.calendarCache.months = {};
         },
+        setScheduleMatrixCache(state, action) {
+            const { matrixKey, items, options } = action.payload;
+            const merged = items.map((row) => {
+                const key = String(row.id);
+                return Object.hasOwn(state.scheduleCache.details, key)
+                    ? { ...row, notes: state.scheduleCache.details[key] }
+                    : row;
+            });
+            state.scheduleCache.matrices[matrixKey] = { items: merged, cachedAt: Date.now() };
+            if (options) {
+                state.scheduleCache.options = options;
+            }
+        },
+        setSchedulePageCache(state, action) {
+            const { cacheKey, items, meta } = action.payload;
+            const merged = items.map((row) => {
+                const key = String(row.id);
+                return Object.hasOwn(state.scheduleCache.details, key)
+                    ? { ...row, notes: state.scheduleCache.details[key] }
+                    : row;
+            });
+            state.scheduleCache.pages[cacheKey] = { items: merged, meta, cachedAt: Date.now() };
+        },
+        setScheduleDetailCache(state, action) {
+            const { id, notes } = action.payload;
+            const key = String(id);
+            const normalized = notes ?? '';
+            state.scheduleCache.details[key] = normalized;
+            Object.values(state.scheduleCache.matrices).forEach((entry) => {
+                entry.items = entry.items.map((row) => (String(row.id) === key ? { ...row, notes: normalized } : row));
+            });
+            Object.values(state.scheduleCache.pages).forEach((entry) => {
+                entry.items = entry.items.map((row) => (String(row.id) === key ? { ...row, notes: normalized } : row));
+            });
+        },
+        patchScheduleAfterMutation(state, action) {
+            const { item, deletedId } = action.payload;
+            if (deletedId) {
+                delete state.scheduleCache.details[String(deletedId)];
+            } else if (item) {
+                state.scheduleCache.details[String(item.id)] = item.notes ?? '';
+            }
+            state.scheduleCache.matrices = {};
+            state.scheduleCache.pages = {};
+        },
         addMajor(state, action) {
             state.majors.unshift(action.payload);
         },
@@ -818,6 +869,10 @@ export const {
     patchCalendarAfterUpdate,
     patchCalendarAfterCreate,
     patchCalendarAfterDelete,
+    setScheduleMatrixCache,
+    setSchedulePageCache,
+    setScheduleDetailCache,
+    patchScheduleAfterMutation,
     addMajor,
     updateMajor,
     removeMajor,
