@@ -17,6 +17,12 @@ const initialState = {
         details: {},
         summary: null,
     },
+    subjectCache: {
+        pages: {},
+        details: {},
+        summary: null,
+        majorOptions: [],
+    },
     academicYears: [
         {
             id: 'TA-2026-1',
@@ -532,6 +538,73 @@ const academicSlice = createSlice({
             }
             state.majorCache.pages = {};
         },
+        setSubjectPageCache(state, action) {
+            const { cacheKey, items, meta, summary, majorOptions } = action.payload;
+            const mergedItems = items.map((row) => {
+                const key = String(row.id);
+                if (Object.hasOwn(state.subjectCache.details, key)) {
+                    return { ...row, description: state.subjectCache.details[key] };
+                }
+                return row;
+            });
+            state.subjectCache.pages[cacheKey] = {
+                items: mergedItems,
+                meta,
+                cachedAt: Date.now(),
+            };
+            if (summary) {
+                state.subjectCache.summary = summary;
+            }
+            if (Array.isArray(majorOptions)) {
+                state.subjectCache.majorOptions = majorOptions;
+            }
+        },
+        setSubjectDetailCache(state, action) {
+            const { id, description } = action.payload;
+            const key = String(id);
+            const normalized = description ?? '';
+            state.subjectCache.details[key] = normalized;
+            Object.values(state.subjectCache.pages).forEach((pageEntry) => {
+                pageEntry.items = pageEntry.items.map((row) =>
+                    String(row.id) === key ? { ...row, description: normalized } : row,
+                );
+            });
+        },
+        patchSubjectAfterUpdate(state, action) {
+            const { item, summary } = action.payload;
+            const key = String(item.id);
+            const normalized = item.description ?? '';
+            state.subjectCache.details[key] = normalized;
+            if (summary) {
+                state.subjectCache.summary = summary;
+            }
+            Object.keys(state.subjectCache.pages).forEach((pageKey) => {
+                if (!pageKey.startsWith('ALL|')) {
+                    delete state.subjectCache.pages[pageKey];
+                    return;
+                }
+                const pageEntry = state.subjectCache.pages[pageKey];
+                pageEntry.items = pageEntry.items.map((row) =>
+                    String(row.id) === key ? { ...row, ...item, description: normalized } : row,
+                );
+            });
+        },
+        patchSubjectAfterCreate(state, action) {
+            const { item, summary } = action.payload;
+            state.subjectCache.details[String(item.id)] = item.description ?? '';
+            if (summary) {
+                state.subjectCache.summary = summary;
+            }
+            state.subjectCache.pages = {};
+        },
+        patchSubjectAfterDelete(state, action) {
+            const { deletedId, summary } = action.payload;
+            delete state.subjectCache.details[String(deletedId)];
+            if (summary) {
+                state.subjectCache.summary = summary;
+            }
+            state.subjectCache.pages = {};
+        },
         addMajor(state, action) {
             state.majors.unshift(action.payload);
         },
@@ -576,6 +649,11 @@ export const {
     patchMajorAfterUpdate,
     patchMajorAfterCreate,
     patchMajorAfterDelete,
+    setSubjectPageCache,
+    setSubjectDetailCache,
+    patchSubjectAfterUpdate,
+    patchSubjectAfterCreate,
+    patchSubjectAfterDelete,
     addMajor,
     updateMajor,
     removeMajor,
