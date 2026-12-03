@@ -2,6 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\AcademicSchedule;
+use App\Models\ClassPromotion;
+use App\Models\ClassStudent;
+use App\Models\GraduationBatchStudent;
 use App\Models\Major;
 use App\Models\SchoolClass;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -35,6 +39,10 @@ class MajorCrudTest extends TestCase
 
     public function test_records_endpoint_paginates_and_projects_only_required_columns(): void
     {
+        GraduationBatchStudent::query()->delete();
+        ClassPromotion::query()->delete();
+        ClassStudent::query()->delete();
+        AcademicSchedule::query()->delete();
         SchoolClass::query()->delete();
         Major::query()->delete();
 
@@ -68,6 +76,10 @@ class MajorCrudTest extends TestCase
 
     public function test_can_create_lazy_show_update_and_delete_major(): void
     {
+        GraduationBatchStudent::query()->delete();
+        ClassPromotion::query()->delete();
+        ClassStudent::query()->delete();
+        AcademicSchedule::query()->delete();
         SchoolClass::query()->delete();
         Major::query()->delete();
 

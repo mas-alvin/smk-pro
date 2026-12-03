@@ -2,7 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\AcademicSchedule;
 use App\Models\AcademicYear;
+use App\Models\ClassPromotion;
+use App\Models\ClassStudent;
+use App\Models\GraduationBatchStudent;
 use App\Models\SchoolClass;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
@@ -36,6 +40,10 @@ class AcademicYearCrudTest extends TestCase
 
     public function test_records_endpoint_paginates_and_projects_only_required_columns(): void
     {
+        GraduationBatchStudent::query()->delete();
+        ClassPromotion::query()->delete();
+        ClassStudent::query()->delete();
+        AcademicSchedule::query()->delete();
         SchoolClass::query()->delete();
         AcademicYear::query()->delete();
 
@@ -77,6 +85,10 @@ class AcademicYearCrudTest extends TestCase
 
     public function test_records_endpoint_filters_by_status_and_search(): void
     {
+        GraduationBatchStudent::query()->delete();
+        ClassPromotion::query()->delete();
+        ClassStudent::query()->delete();
+        AcademicSchedule::query()->delete();
         SchoolClass::query()->delete();
         AcademicYear::query()->delete();
 
@@ -97,6 +109,10 @@ class AcademicYearCrudTest extends TestCase
 
     public function test_can_create_show_update_activate_and_delete_academic_year(): void
     {
+        GraduationBatchStudent::query()->delete();
+        ClassPromotion::query()->delete();
+        ClassStudent::query()->delete();
+        AcademicSchedule::query()->delete();
         SchoolClass::query()->delete();
         AcademicYear::query()->delete();
 

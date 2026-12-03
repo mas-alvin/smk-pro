@@ -4,6 +4,7 @@ use App\Http\Controllers\AcademicCalendarEventController;
 use App\Http\Controllers\AcademicScheduleController;
 use App\Http\Controllers\AcademicYearController;
 use App\Http\Controllers\MajorController;
+use App\Http\Controllers\PromotionGraduationController;
 use App\Http\Controllers\SchoolClassController;
 use App\Http\Controllers\SubjectController;
 use Illuminate\Support\Facades\Route;
@@ -57,7 +58,12 @@ Route::prefix('akademik')->name('akademik.')->group(function () {
     Route::post('/kalender', [AcademicCalendarEventController::class, 'store'])->name('kalender.store');
     Route::put('/kalender/{calendarEvent}', [AcademicCalendarEventController::class, 'update'])->whereNumber('calendarEvent')->name('kalender.update');
     Route::delete('/kalender/{calendarEvent}', [AcademicCalendarEventController::class, 'destroy'])->whereNumber('calendarEvent')->name('kalender.destroy');
-    Route::inertia('/kenaikan', 'Akademik/KenaikanKelulusan')->name('kenaikan');
+    Route::get('/kenaikan', [PromotionGraduationController::class, 'index'])->name('kenaikan');
+    Route::get('/kenaikan/candidates', [PromotionGraduationController::class, 'candidates'])->name('kenaikan.candidates');
+    Route::get('/kenaikan/history', [PromotionGraduationController::class, 'history'])->name('kenaikan.history');
+    Route::get('/kenaikan/history/{id}', [PromotionGraduationController::class, 'showHistoryDetail'])->whereNumber('id')->name('kenaikan.history.show');
+    Route::post('/kenaikan/promote', [PromotionGraduationController::class, 'promote'])->name('kenaikan.promote');
+    Route::post('/kenaikan/graduate', [PromotionGraduationController::class, 'graduate'])->name('kenaikan.graduate');
     Route::inertia('/sesi', 'Akademik/Jadwal')->name('sesi');
 });
 
@@ -137,5 +143,5 @@ Route::prefix('admin/akademik')->group(function () {
     Route::get('/rombel', [SchoolClassController::class, 'index']);
     Route::get('/mapel', [SubjectController::class, 'index']);
     Route::get('/kalender', [AcademicCalendarEventController::class, 'index']);
-    Route::inertia('/kenaikan', 'Akademik/KenaikanKelulusan');
+    Route::get('/kenaikan', [PromotionGraduationController::class, 'index']);
 });

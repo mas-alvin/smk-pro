@@ -3,10 +3,14 @@
 namespace App\Services;
 
 use App\Models\AcademicYear;
+use App\Models\ClassPromotion;
+use App\Models\ClassStudent;
+use App\Models\GraduationBatchStudent;
 use App\Models\Major;
 use App\Models\SchoolClass;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class SchoolClassService
 {
@@ -169,6 +173,16 @@ class SchoolClassService
      */
     public function delete(SchoolClass $schoolClass): array
     {
+        if (
+            ClassStudent::query()->where('class_id', $schoolClass->id)->exists()
+            || ClassPromotion::query()->where('from_class_id', $schoolClass->id)->orWhere('to_class_id', $schoolClass->id)->exists()
+            || GraduationBatchStudent::query()->where('last_class_id', $schoolClass->id)->exists()
+        ) {
+            throw ValidationException::withMessages([
+                'school_class' => 'Rombel tidak dapat dihapus karena masih memiliki riwayat siswa, kenaikan kelas, atau kelulusan.',
+            ]);
+        }
+
         $deletedId = $schoolClass->id;
         $deletedName = $schoolClass->class_name;
         $schoolClass->delete();
