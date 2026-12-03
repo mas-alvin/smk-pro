@@ -36,6 +36,25 @@ const initialState = {
         activeStudentOptions: [],
         classOptions: [],
     },
+    teacherCache: {
+        pages: {},
+        details: {},
+        summary: null,
+    },
+    teacherAssignmentCache: {
+        pages: {},
+        details: {},
+        summary: null,
+        teacherOptions: [],
+    },
+    waliBkCache: {
+        pages: {},
+        details: {},
+        summary: null,
+        classOptions: [],
+        academicYearOptions: [],
+        teacherOptions: [],
+    },
     stats: {
         total_siswa: 542,
         siswa_putra: 312,
@@ -854,6 +873,67 @@ const civitasSlice = createSlice({
             state.studentCache.pages = {};
             state.studentCache.details = {};
         },
+        setTeacherPageCache(state, action) {
+            const { cacheKey, items, meta, summary } = action.payload;
+            state.teacherCache.pages[cacheKey] = { items, meta, cachedAt: Date.now() };
+            if (summary) state.teacherCache.summary = summary;
+        },
+        setTeacherDetailCache(state, action) {
+            const { key, detail } = action.payload;
+            state.teacherCache.details[String(key)] = detail;
+            if (detail?.id) {
+                state.teacherCache.details[String(detail.id)] = detail;
+            }
+        },
+        patchTeacherAfterMutation(state, action) {
+            const { summary, detail, deletedId } = action.payload;
+            if (summary) state.teacherCache.summary = summary;
+            if (deletedId) {
+                delete state.teacherCache.details[String(deletedId)];
+            } else if (detail?.id) {
+                state.teacherCache.details[String(detail.id)] = detail;
+            }
+            state.teacherCache.pages = {};
+        },
+        setTeacherAssignmentPageCache(state, action) {
+            const { cacheKey, items, meta, summary, teacherOptions } = action.payload;
+            state.teacherAssignmentCache.pages[cacheKey] = { items, meta, cachedAt: Date.now() };
+            if (summary) state.teacherAssignmentCache.summary = summary;
+            if (Array.isArray(teacherOptions)) state.teacherAssignmentCache.teacherOptions = teacherOptions;
+        },
+        setTeacherAssignmentDetailCache(state, action) {
+            const { id, detail } = action.payload;
+            state.teacherAssignmentCache.details[String(id)] = detail;
+        },
+        patchTeacherAssignmentAfterMutation(state, action) {
+            const { summary, detail } = action.payload;
+            if (summary) state.teacherAssignmentCache.summary = summary;
+            if (detail?.id) state.teacherAssignmentCache.details[String(detail.id)] = detail;
+            state.teacherAssignmentCache.pages = {};
+            state.teacherCache.pages = {};
+        },
+        setWaliBkPageCache(state, action) {
+            const { cacheKey, items, meta, summary, classOptions, academicYearOptions, teacherOptions } = action.payload;
+            state.waliBkCache.pages[cacheKey] = { items, meta, cachedAt: Date.now() };
+            if (summary) state.waliBkCache.summary = summary;
+            if (Array.isArray(classOptions)) state.waliBkCache.classOptions = classOptions;
+            if (Array.isArray(academicYearOptions)) state.waliBkCache.academicYearOptions = academicYearOptions;
+            if (Array.isArray(teacherOptions)) state.waliBkCache.teacherOptions = teacherOptions;
+        },
+        setWaliBkDetailCache(state, action) {
+            const { id, detail } = action.payload;
+            state.waliBkCache.details[String(id)] = detail;
+        },
+        patchWaliBkAfterMutation(state, action) {
+            const { summary, detail, deletedId } = action.payload;
+            if (summary) state.waliBkCache.summary = summary;
+            if (deletedId) {
+                delete state.waliBkCache.details[String(deletedId)];
+            } else if (detail?.id) {
+                state.waliBkCache.details[String(detail.id)] = detail;
+            }
+            state.waliBkCache.pages = {};
+        },
     },
 });
 
@@ -885,6 +965,15 @@ export const {
     setMutationPageCache,
     setMutationDetailCache,
     patchMutationAfterMutation,
+    setTeacherPageCache,
+    setTeacherDetailCache,
+    patchTeacherAfterMutation,
+    setTeacherAssignmentPageCache,
+    setTeacherAssignmentDetailCache,
+    patchTeacherAssignmentAfterMutation,
+    setWaliBkPageCache,
+    setWaliBkDetailCache,
+    patchWaliBkAfterMutation,
 } = civitasSlice.actions;
 
 export default civitasSlice.reducer;

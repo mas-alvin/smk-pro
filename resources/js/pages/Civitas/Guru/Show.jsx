@@ -7,58 +7,154 @@ import PageHeader from '../../../components/common/PageHeader';
 import DataTable from '../../../components/tables/DataTable';
 import Modal from '../../../components/common/Modal';
 import { Badge, Button, Input, Select, Tabs } from '../../../components/ui';
-import { updateTeacher } from '../../../store/slices/civitasSlice';
+import {
+    patchTeacherAfterMutation,
+    setTeacherDetailCache,
+} from '../../../store/slices/civitasSlice';
 import { isSafeImageDataUrl, sanitizeText, useActionLock, validateImageFile } from '../../../utils/security';
 
-export default function CivitasGuruShow({ teacherId = 'gur-001' }) {
+function getCsrfToken() {
+    return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+}
+
+export default function CivitasGuruShow({ teacherId = '1' }) {
     const dispatch = useDispatch();
-    const { teachers, teacherAttendanceSample: attendanceLogs } = useSelector((state) => state.civitas);
-    const teacher = useMemo(
-        () => teachers.find((t) => t.id === teacherId) || teachers[0] || {},
-        [teachers, teacherId],
-    );
-    const { runLocked } = useActionLock();
+    const {
+        teacherCache = {},
+        teacherAttendanceSample: attendanceLogs,
+    } = useSelector((state) => state.civitas);
 
-    const teachingSchedule = useMemo(
-        () => [
-            { day: 'Senin', time: '07:30 - 09:45 WIB', subject: teacher.subject, rombel: 'XII RPL 1', campus: teacher.homebase, room: 'Lab Komputer 1' },
-            { day: 'Selasa', time: '10:15 - 12:30 WIB', subject: teacher.subject, rombel: 'XI RPL 1', campus: teacher.cross_campus ? 'SMK Putri' : teacher.homebase, room: 'Lab RPL Terpadu' },
-            { day: 'Kamis', time: '07:30 - 09:00 WIB', subject: 'Bimbingan Proyek Industri', rombel: 'XII RPL 1', campus: teacher.homebase, room: 'Studio Multimedia' },
-        ],
-        [teacher],
-    );
+    const detailsCache = teacherCache.details || {};
+    const cachedDetail = detailsCache[String(teacherId)] || null;
+    const hasCompleteDetail = Boolean(cachedDetail && cachedDetail.full_name && Array.isArray(cachedDetail.teaching_schedules));
 
+    const [teacherData, setTeacherData] = useState(() => cachedDetail || {});
+    const [isLoading, setIsLoading] = useState(!hasCompleteDetail);
     const [activeTab, setActiveTab] = useState('biodata');
-    const [photoPreview, setPhotoPreview] = useState(teacher.photo || null);
+    const [photoPreview, setPhotoPreview] = useState(cachedDetail?.photo || null);
     const [showEditModal, setShowEditModal] = useState(false);
-    const [editForm, setEditForm] = useState({
-        name: teacher.name || '',
-        niy: teacher.niy || '',
-        nip: teacher.nip || '',
-        homebase: teacher.homebase || 'Unit SMK Putra',
-        type: teacher.type || '',
-        subject: teacher.subject || '',
-        role: teacher.role || '',
-        phone: teacher.phone || '',
-        education: teacher.education || '',
-        address: teacher.address || '',
-        sso_account: teacher.sso_account || '',
-    });
+    const [editForm, setEditForm] = useState({});
     const fileInputRef = useRef(null);
+    const seqRef = useRef(0);
+    const { isLocked, runLocked } = useActionLock();
 
     useEffect(() => {
-        setPhotoPreview(teacher.photo || null);
-    }, [teacher.id, teacher.photo]);
+        if (hasCompleteDetail) {
+            setTeacherData(cachedDetail);
+            setPhotoPreview(cachedDetail.photo || null);
+            setIsLoading(false);
+            return;
+        }
 
-    const teacherData = teacher;
+        const controller = new AbortController();
+        const seq = ++seqRef.current;
+        setIsLoading(true);
+
+        fetch(`/civitas/guru/${encodeURIComponent(teacherId)}/detail?include_base=1`, {
+            headers: { Accept: 'application/json' },
+            signal: controller.signal,
+        })
+            .then(async (res) => {
+                if (!res.ok) throw new Error('Gagal memuat profil guru.');
+                return res.json();
+            })
+            .then((json) => {
+                if (seq !== seqRef.current) return;
+                const detail = json.data || {};
+                dispatch(setTeacherDetailCache({ key: teacherId, detail }));
+                setTeacherData(detail);
+                setPhotoPreview(detail.photo || null);
+            })
+            .catch((err) => {
+                if (err.name === 'AbortError') return;
+                toast.error(err.message || 'Gagal memuat profil pendidik.');
+            })
+            .finally(() => {
+                if (seq === seqRef.current) {
+                    setIsLoading(false);
+                }
+            });
+
+        return () => controller.abort();
+    }, [teacherId, hasCompleteDetail, cachedDetail, dispatch]);
+
+    useEffect(() => {
+        setEditForm({
+            full_name: teacherData.full_name || '',
+            identity_number: teacherData.identity_number || '',
+            gender: teacherData.gender || 'L',
+            unit_placement: teacherData.unit_placement || 'Putra',
+            status: teacherData.status || 'ACTIVE',
+            teacher_category: teacherData.teacher_category || 'Guru Produktif Kejuruan',
+            main_subject: teacherData.main_subject || '',
+            role_title: teacherData.role_title || '',
+            phone: teacherData.phone || '',
+            education: teacherData.education || '',
+            address: teacherData.address || '',
+            sso_account: teacherData.sso_account || '',
+        });
+    }, [teacherData]);
 
     const initials = useMemo(() => {
-        const clean = String(teacherData.name || 'Guru').replace(/[.,]/g, '').trim().split(/\s+/);
+        const clean = String(teacherData.full_name || 'Guru').replace(/[.,]/g, '').trim().split(/\s+/);
         return clean
             .slice(0, 2)
             .map((p) => p.charAt(0).toUpperCase())
             .join('');
-    }, [teacherData.name]);
+    }, [teacherData.full_name]);
+
+    const saveTeacherUpdate = (overrideFields = {}, customMessage = null) => {
+        if (!teacherData.id) return;
+        runLocked(async () => {
+            const merged = { ...editForm, ...overrideFields };
+            const payload = {
+                full_name: sanitizeText(merged.full_name, 160) || teacherData.full_name,
+                identity_number: merged.identity_number || teacherData.identity_number,
+                gender: merged.gender || teacherData.gender || 'L',
+                unit_placement: merged.unit_placement || teacherData.unit_placement || 'Putra',
+                status: merged.status || teacherData.status || 'ACTIVE',
+                teacher_category: merged.teacher_category || teacherData.teacher_category || 'Guru Produktif Kejuruan',
+                main_subject: sanitizeText(merged.main_subject, 140) || teacherData.main_subject || '-',
+                role_title: sanitizeText(merged.role_title, 140) || null,
+                phone: sanitizeText(merged.phone, 30) || null,
+                education: sanitizeText(merged.education, 120) || null,
+                address: sanitizeText(merged.address, 255) || null,
+                sso_account: sanitizeText(merged.sso_account, 160) || null,
+                cross_campus: merged.unit_placement === 'Lintas Unit Pa/Pi' ? true : Boolean(teacherData.cross_campus),
+                photo: overrideFields.photo ?? photoPreview ?? null,
+            };
+
+            try {
+                const res = await fetch(`/civitas/guru/${teacherData.id}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Accept: 'application/json',
+                        'X-CSRF-TOKEN': getCsrfToken(),
+                    },
+                    body: JSON.stringify(payload),
+                });
+                const json = await res.json();
+                if (!res.ok) {
+                    const firstErr = Object.values(json.errors || {})[0]?.[0];
+                    throw new Error(firstErr || json.message || 'Gagal memperbarui profil guru.');
+                }
+
+                const combined = {
+                    ...teacherData,
+                    ...json.data,
+                    ...json.detail,
+                };
+                dispatch(patchTeacherAfterMutation({ summary: json.summary, detail: combined }));
+                dispatch(setTeacherDetailCache({ key: teacherId, detail: combined }));
+                setTeacherData(combined);
+                toast.success(customMessage || json.message);
+                setShowEditModal(false);
+            } catch (err) {
+                toast.error(err.message || 'Terjadi kesalahan saat menyimpan profil guru.');
+            }
+        });
+    };
 
     const handlePhotoChange = (e) => {
         const file = e.target.files?.[0];
@@ -70,19 +166,20 @@ export default function CivitasGuruShow({ teacherId = 'gur-001' }) {
         }
         const reader = new FileReader();
         reader.onload = () => {
-            if (isSafeImageDataUrl(reader.result)) {
+            if (isSafeImageDataUrl(reader.result) && teacherData.id) {
                 setPhotoPreview(reader.result);
-                dispatch(updateTeacher({ id: teacherData.id, changes: { photo: reader.result } }));
-                toast.success(`Foto profil ${teacherData.name} diperbarui.`);
+                saveTeacherUpdate({ photo: reader.result }, `Foto profil ${teacherData.full_name} diperbarui.`);
             }
         };
         reader.readAsDataURL(file);
     };
 
+    const teachingSchedule = teacherData.teaching_schedules || [];
+
     const scheduleColumns = useMemo(
         () => [
             { header: 'Hari', accessorKey: 'day', cell: ({ getValue }) => <span className="font-semibold text-slate-900">{getValue()}</span> },
-            { header: 'Jam KBM', accessorKey: 'time', cell: ({ getValue }) => <span className="font-mono text-xs text-slate-700">{getValue()}</span> },
+            { header: 'Jam KBM', accessorKey: 'slot', cell: ({ getValue }) => <span className="font-mono text-xs text-slate-700">{getValue()}</span> },
             { header: 'Mata Pelajaran', accessorKey: 'subject', cell: ({ getValue }) => <span className="font-semibold text-emerald-700">{getValue()}</span> },
             { header: 'Rombel', accessorKey: 'rombel', cell: ({ getValue }) => <Badge tone="slate">{getValue()}</Badge> },
             { header: 'Unit SMK & Ruang', accessorKey: 'room', cell: ({ row }) => <span>{row.original.campus} &bull; {row.original.room}</span> },
@@ -103,225 +200,209 @@ export default function CivitasGuruShow({ teacherId = 'gur-001' }) {
 
     return (
         <AppLayout
-            title={teacherData.name || 'Detail Guru'}
+            title={teacherData.full_name || 'Detail Guru'}
             breadcrumb={[
                 { label: 'Manajemen Guru', href: '/civitas/guru' },
                 { label: 'Data Guru', href: '/civitas/guru' },
-                { label: teacherData.name || 'Profil Guru' },
+                { label: teacherData.full_name || 'Profil Guru' },
             ]}
         >
             <PageHeader
                 variant="detail"
                 backHref="/civitas/guru"
                 backTooltip="Kembali ke Direktori Guru"
-                title={teacherData.name || 'Profil Guru'}
-                description={`Profil 360° Pendidik • ${teacherData.subject} • ${teacherData.homebase}`}
+                title={teacherData.full_name || 'Memuat Profil Guru...'}
+                description={`Profil Pendidik • ${teacherData.main_subject || '-'} • ${teacherData.unit_placement || '-'}`}
             />
 
-            {/* Two-Column Split: Left Portrait Card | Right Folder Tabs */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-                <aside className="lg:col-span-4 bg-white rounded-sm border border-slate-200/90 shadow-2xs overflow-hidden">
-                    <div className="p-5 flex flex-col items-center text-center border-b border-slate-100">
-                        <div className="relative group w-32 h-36 rounded-sm border border-slate-200 bg-slate-50 overflow-hidden flex items-center justify-center shadow-2xs">
-                            {photoPreview ? (
-                                <img src={photoPreview} alt={teacherData.name} className="w-full h-full object-cover" />
-                            ) : (
-                                <div className="w-full h-full bg-emerald-50/70 text-[#044735] flex flex-col items-center justify-center font-bold text-3xl">
-                                    {initials}
-                                </div>
-                            )}
-                            <button
-                                type="button"
-                                onClick={() => fileInputRef.current?.click()}
-                                title="Unggah / Ganti Foto Profil"
-                                className="absolute inset-0 bg-slate-950/55 text-white opacity-0 group-hover:opacity-100 flex flex-col items-center justify-center gap-1 text-xs font-semibold transition-opacity cursor-pointer"
-                            >
-                                <Camera className="w-4 h-4" />
-                                <span>Ganti Foto</span>
-                            </button>
-                            <input ref={fileInputRef} type="file" accept="image/*" onChange={handlePhotoChange} className="hidden" />
-                        </div>
-
-                        <h2 className="mt-4 text-base font-bold text-slate-900 leading-snug">{teacherData.name}</h2>
-                        <p className="text-xs text-slate-500 mt-0.5">{teacherData.role}</p>
-
-                        <div className="flex flex-wrap items-center justify-center gap-1.5 mt-3">
-                            <Badge tone="emerald" dot>{teacherData.status || 'Aktif Mengajar'}</Badge>
-                            <Badge tone={teacherData.cross_campus ? 'purple' : 'blue'}>
-                                {teacherData.homebase}
-                            </Badge>
-                        </div>
-                    </div>
-
-                    <div className="p-5 space-y-2.5 text-xs">
-
-                        <div className="flex justify-between gap-3 py-1 border-b border-slate-100">
-                            <span className="text-slate-500">NIP / NUPTK</span>
-                            <span className="font-mono font-semibold text-slate-800">{teacherData.nip || '-'}</span>
-                        </div>
-                        <div className="flex justify-between gap-3 py-1 border-b border-slate-100">
-                            <span className="text-slate-500">Mapel Utama</span>
-                            <span className="font-semibold text-emerald-700 text-right">{teacherData.subject}</span>
-                        </div>
-                        <div className="flex justify-between gap-3 py-1 border-b border-slate-100">
-                            <span className="text-slate-500">Beban KBM</span>
-                            <span className="font-semibold text-slate-800">{teacherData.weekly_hours ?? 24} JP / Minggu</span>
-                        </div>
-                        <div className="flex justify-between gap-3 py-1 border-b border-slate-100">
-                            <span className="text-slate-500">No. WhatsApp</span>
-                            <span className="font-mono text-slate-800">{teacherData.phone}</span>
-                        </div>
-                        <div className="flex justify-between gap-3 py-1">
-                            <span className="text-slate-500">Akun SSO</span>
-                            <span className="font-mono text-slate-700 truncate max-w-[180px]" title={teacherData.sso_account}>
-                                {teacherData.sso_account}
-                            </span>
-                        </div>
-
-                        <div className="pt-3 border-t border-slate-100">
-                            <Button
-                                variant="primary"
-                                size="sm"
-                                leftIcon={Edit3}
-                                onClick={() => setShowEditModal(true)}
-                                className="w-full justify-center"
-                            >
-                                Edit Profil Guru
-                            </Button>
-                        </div>
-                    </div>
-                </aside>
-
-                <div className="lg:col-span-8">
-                    <Tabs
-                        activeTab={activeTab}
-                        onChange={setActiveTab}
-                        tabs={[
-                            { id: 'biodata', label: 'Biodata & Kepegawaian' },
-                            { id: 'schedule', label: 'Jadwal Mengajar & Mapel', badge: teachingSchedule.length },
-                            { id: 'attendance', label: 'Riwayat Tap Gerbang', badge: attendanceLogs.length },
-                            { id: 'access', label: 'Penugasan & Akun SSO' },
-                        ]}
-                    >
-                        {activeTab === 'biodata' ? (
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
-                                <div className="space-y-3">
-                                    <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
-                                        <User className="w-4 h-4 text-emerald-700" />
-                                        <h3 className="font-bold text-slate-900 text-sm">Identitas Pribadi Pendidik</h3>
-                                    </div>
-                                    <div className="divide-y divide-slate-100">
-                                        <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Nama Lengkap</span><span className="font-semibold text-slate-900 text-right">{teacherData.name}</span></div>
-                                        <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Jenis Kelamin</span><span className="font-semibold text-slate-800">{teacherData.gender === 'P' ? 'Perempuan' : 'Laki-laki'}</span></div>
-                                        <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Tempat, Tgl Lahir</span><span className="font-semibold text-slate-800 text-right">{teacherData.birth_place}, {teacherData.birth_date}</span></div>
-                                        <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Pendidikan</span><span className="font-semibold text-slate-800 text-right">{teacherData.education}</span></div>
-                                        <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Alamat</span><span className="text-slate-800 text-right">{teacherData.address}</span></div>
-                                    </div>
-                                </div>
-
-                                <div className="space-y-3">
-                                    <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
-                                        <Briefcase className="w-4 h-4 text-emerald-700" />
-                                        <h3 className="font-bold text-slate-900 text-sm">Status Kepegawaian</h3>
-                                    </div>
-                                    <div className="divide-y divide-slate-100">
-                                        <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">NIP / NUPTK</span><span className="font-mono font-semibold text-slate-800">{teacherData.nip || "-"}</span></div>
-                                        <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Status Pegawai</span><span className="font-semibold text-slate-900 text-right">{teacherData.employment_status}</span></div>
-                                        <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Rumpun Guru</span><span className="font-semibold text-slate-800 text-right">{teacherData.type}</span></div>
-                                        <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Tahun Bergabung</span><span className="font-semibold text-slate-800">{teacherData.join_year}</span></div>
-                                        <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Amanah Jabatan</span><span className="font-semibold text-emerald-700 text-right">{teacherData.role}</span></div>
-                                    </div>
-                                </div>
-                            </div>
-                        ) : null}
-
-                        {activeTab === 'schedule' ? (
-                            <DataTable
-                                title="Jadwal Mengajar & Mata Pelajaran Diampu"
-                                subtitle="Alokasi jam tatap muka di Unit SMK Putra dan Unit SMK Putri."
-                                countLabel="Sesi"
-                                data={teachingSchedule}
-                                columns={scheduleColumns}
-                            />
-                        ) : null}
-
-                        {activeTab === 'attendance' ? (
-                            <DataTable
-                                title="Log Kehadiran & Tap Gerbang RFID Guru"
-                                subtitle="Rekaman check-in gerbang dan penugasan lintas unit SMK."
-                                countLabel="Log"
-                                data={attendanceLogs}
-                                columns={attendanceColumns}
-                            />
-                        ) : null}
-
-                        {activeTab === 'access' ? (
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
-                                <div className="space-y-2">
-                                    <h3 className="font-bold text-slate-900 text-sm pb-2 border-b border-slate-100 flex items-center gap-2">
-                                        <MapPin className="w-4 h-4 text-emerald-700" /> Penugasan Unit &amp; Lokasi
-                                    </h3>
-                                    <div className="flex justify-between py-2 border-b border-slate-100"><span className="text-slate-500">Penempatan Unit</span><span className="font-semibold text-slate-800">{teacherData.homebase}</span></div>
-                                    <div className="flex justify-between py-2 border-b border-slate-100"><span className="text-slate-500">Izin Lintas Unit Pa/Pi</span><Badge tone={teacherData.cross_campus ? 'purple' : 'slate'}>{teacherData.cross_campus ? 'Diizinkan Putra/Putri' : 'Satu Unit Saja'}</Badge></div>
-                                    <div className="flex justify-between py-2 border-b border-slate-100"><span className="text-slate-500">Mapel Utama</span><span className="font-semibold text-slate-800">{teacherData.subject}</span></div>
-                                </div>
-                                <div className="space-y-2">
-                                    <h3 className="font-bold text-slate-900 text-sm pb-2 border-b border-slate-100 flex items-center gap-2">
-                                        <ShieldCheck className="w-4 h-4 text-emerald-700" /> Kredensial RFID &amp; SSO Portal
-                                    </h3>
-                                    <div className="flex justify-between py-2 border-b border-slate-100"><span className="text-slate-500">UID Kartu RFID Guru</span><span className="font-mono font-bold text-emerald-700">{teacherData.rfid_uid || 'G1:4A:90:12'}</span></div>
-                                    <div className="flex justify-between py-2 border-b border-slate-100"><span className="text-slate-500">Akun SSO Email</span><span className="font-mono text-slate-800 inline-flex items-center gap-1"><Mail className="w-3.5 h-3.5 text-slate-400" /> {teacherData.sso_account}</span></div>
-                                    <div className="flex justify-between py-2 border-b border-slate-100"><span className="text-slate-500">Hak Akses Jurnal KBM</span><Badge tone="emerald" dot>Aktif Penuh</Badge></div>
-                                </div>
-                            </div>
-                        ) : null}
-                    </Tabs>
+            {isLoading ? (
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start animate-pulse">
+                    <div className="lg:col-span-4 bg-white rounded-sm border border-slate-200 h-96" />
+                    <div className="lg:col-span-8 bg-white rounded-sm border border-slate-200 h-96" />
                 </div>
-            </div>
+            ) : (
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                    <aside className="lg:col-span-4 bg-white rounded-sm border border-slate-200/90 shadow-2xs overflow-hidden">
+                        <div className="p-5 flex flex-col items-center text-center border-b border-slate-100">
+                            <div className="relative group w-32 h-36 rounded-sm border border-slate-200 bg-slate-50 overflow-hidden flex items-center justify-center shadow-2xs">
+                                {photoPreview ? (
+                                    <img src={photoPreview} alt={teacherData.full_name} className="w-full h-full object-cover" />
+                                ) : (
+                                    <div className="w-full h-full bg-emerald-50/70 text-[#044735] flex flex-col items-center justify-center font-bold text-3xl">
+                                        {initials}
+                                    </div>
+                                )}
+                                <button
+                                    type="button"
+                                    onClick={() => fileInputRef.current?.click()}
+                                    title="Unggah / Ganti Foto Profil"
+                                    className="absolute inset-0 bg-slate-950/55 text-white opacity-0 group-hover:opacity-100 flex flex-col items-center justify-center gap-1 text-xs font-semibold transition-opacity cursor-pointer"
+                                >
+                                    <Camera className="w-4 h-4" />
+                                    <span>Ganti Foto</span>
+                                </button>
+                                <input ref={fileInputRef} type="file" accept="image/*" onChange={handlePhotoChange} className="hidden" />
+                            </div>
+                            <h2 className="mt-3 text-base font-bold text-slate-900">{teacherData.full_name}</h2>
+                            <p className="text-xs text-slate-500 mt-0.5">{teacherData.role_title || teacherData.main_subject}</p>
+                            <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
+                                <Badge tone={teacherData.cross_campus ? 'purple' : 'blue'}>{teacherData.unit_placement}</Badge>
+                                <Badge tone={teacherData.status === 'ACTIVE' ? 'emerald' : 'amber'} dot>
+                                    {teacherData.status === 'ACTIVE' ? 'Aktif Mengajar' : 'Non-Aktif'}
+                                </Badge>
+                            </div>
+                        </div>
 
-            <Modal open={showEditModal} onClose={() => setShowEditModal(false)} title={`Edit Profil — ${teacherData.name}`} maxWidth="max-w-2xl">
+                        <div className="p-4 space-y-2.5 text-xs">
+                            <div className="flex justify-between gap-2 py-1 border-b border-slate-100">
+                                <span className="text-slate-500">NIP / NUPTK</span>
+                                <span className="font-mono font-semibold text-slate-800">{teacherData.identity_number || '-'}</span>
+                            </div>
+                            <div className="flex justify-between gap-2 py-1 border-b border-slate-100">
+                                <span className="text-slate-500">UID Kartu RFID</span>
+                                <span className="font-mono font-semibold text-emerald-700">{teacherData.rfid_uid || 'BELUM-TAUT'}</span>
+                            </div>
+                            <div className="flex justify-between gap-2 py-1">
+                                <span className="text-slate-500">Akun SSO</span>
+                                <span className="font-mono text-slate-700 truncate max-w-[180px]">{teacherData.sso_account || '-'}</span>
+                            </div>
+
+                            <div className="pt-3 border-t border-slate-100">
+                                <Button
+                                    variant="primary"
+                                    size="sm"
+                                    leftIcon={Edit3}
+                                    onClick={() => setShowEditModal(true)}
+                                    className="w-full justify-center"
+                                >
+                                    Edit Profil Guru
+                                </Button>
+                            </div>
+                        </div>
+                    </aside>
+
+                    <div className="lg:col-span-8">
+                        <Tabs
+                            activeTab={activeTab}
+                            onChange={setActiveTab}
+                            tabs={[
+                                { id: 'biodata', label: 'Biodata & Kepegawaian' },
+                                { id: 'schedule', label: 'Jadwal Mengajar & Mapel', badge: teachingSchedule.length },
+                                { id: 'attendance', label: 'Riwayat Tap Gerbang', badge: attendanceLogs.length },
+                                { id: 'access', label: 'Penugasan & Akun SSO' },
+                            ]}
+                        >
+                            {activeTab === 'biodata' ? (
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
+                                    <div className="space-y-3">
+                                        <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
+                                            <User className="w-4 h-4 text-emerald-700" />
+                                            <h3 className="font-bold text-slate-900 text-sm">Identitas Pribadi Pendidik</h3>
+                                        </div>
+                                        <div className="divide-y divide-slate-100">
+                                            <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Nama Lengkap</span><span className="font-semibold text-slate-900 text-right">{teacherData.full_name}</span></div>
+                                            <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Jenis Kelamin</span><span className="font-semibold text-slate-800">{teacherData.gender === 'P' ? 'Perempuan' : 'Laki-laki'}</span></div>
+                                            <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Tempat, Tgl Lahir</span><span className="font-semibold text-slate-800 text-right">{teacherData.birth_place || '-'}, {teacherData.birth_date || '-'}</span></div>
+                                            <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Pendidikan</span><span className="font-semibold text-slate-800 text-right">{teacherData.education || '-'}</span></div>
+                                            <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Alamat</span><span className="text-slate-800 text-right">{teacherData.address || '-'}</span></div>
+                                        </div>
+                                    </div>
+
+                                    <div className="space-y-3">
+                                        <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
+                                            <Briefcase className="w-4 h-4 text-emerald-700" />
+                                            <h3 className="font-bold text-slate-900 text-sm">Status Kepegawaian</h3>
+                                        </div>
+                                        <div className="divide-y divide-slate-100">
+                                            <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">NIP / NUPTK</span><span className="font-mono font-semibold text-slate-800">{teacherData.identity_number || '-'}</span></div>
+                                            <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Status Pegawai</span><span className="font-semibold text-slate-900 text-right">{teacherData.employment_status || '-'}</span></div>
+                                            <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Rumpun Guru</span><span className="font-semibold text-slate-800 text-right">{teacherData.teacher_category || '-'}</span></div>
+                                            <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Tahun Bergabung</span><span className="font-semibold text-slate-800">{teacherData.join_year || '-'}</span></div>
+                                            <div className="py-2 flex justify-between gap-4"><span className="text-slate-500">Amanah Jabatan</span><span className="font-semibold text-emerald-700 text-right">{teacherData.role_title || '-'}</span></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            ) : null}
+
+                            {activeTab === 'schedule' ? (
+                                <DataTable
+                                    title="Jadwal Mengajar & Mata Pelajaran Diampu"
+                                    subtitle="Alokasi jam tatap muka di Unit SMK Putra dan Unit SMK Putri."
+                                    countLabel="Sesi"
+                                    data={teachingSchedule}
+                                    columns={scheduleColumns}
+                                />
+                            ) : null}
+
+                            {activeTab === 'attendance' ? (
+                                <DataTable
+                                    title="Log Kehadiran & Tap Gerbang RFID Guru"
+                                    subtitle="Rekaman check-in gerbang dan penugasan lintas unit SMK."
+                                    countLabel="Log"
+                                    data={attendanceLogs}
+                                    columns={attendanceColumns}
+                                />
+                            ) : null}
+
+                            {activeTab === 'access' ? (
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
+                                    <div className="space-y-2">
+                                        <h3 className="font-bold text-slate-900 text-sm pb-2 border-b border-slate-100 flex items-center gap-2">
+                                            <MapPin className="w-4 h-4 text-emerald-700" /> Penugasan Unit &amp; Lokasi
+                                        </h3>
+                                        <div className="flex justify-between py-2 border-b border-slate-100"><span className="text-slate-500">Penempatan Unit</span><span className="font-semibold text-slate-800">{teacherData.unit_placement}</span></div>
+                                        <div className="flex justify-between py-2 border-b border-slate-100"><span className="text-slate-500">Izin Lintas Unit Pa/Pi</span><Badge tone={teacherData.cross_campus ? 'purple' : 'slate'}>{teacherData.cross_campus ? 'Diizinkan Putra/Putri' : 'Satu Unit Saja'}</Badge></div>
+                                        <div className="flex justify-between py-2 border-b border-slate-100"><span className="text-slate-500">Mapel Utama</span><span className="font-semibold text-slate-800">{teacherData.main_subject}</span></div>
+                                    </div>
+                                    <div className="space-y-2">
+                                        <h3 className="font-bold text-slate-900 text-sm pb-2 border-b border-slate-100 flex items-center gap-2">
+                                            <ShieldCheck className="w-4 h-4 text-emerald-700" /> Kredensial RFID &amp; SSO Portal
+                                        </h3>
+                                        <div className="flex justify-between py-2 border-b border-slate-100"><span className="text-slate-500">UID Kartu RFID Guru</span><span className="font-mono font-bold text-emerald-700">{teacherData.rfid_uid || 'BELUM-TAUT'}</span></div>
+                                        <div className="flex justify-between py-2 border-b border-slate-100"><span className="text-slate-500">Akun SSO Email</span><span className="font-mono text-slate-800 inline-flex items-center gap-1"><Mail className="w-3.5 h-3.5 text-slate-400" /> {teacherData.sso_account || '-'}</span></div>
+                                        <div className="flex justify-between py-2 border-b border-slate-100"><span className="text-slate-500">Hak Akses Jurnal KBM</span><Badge tone="emerald" dot>Aktif Penuh</Badge></div>
+                                    </div>
+                                </div>
+                            ) : null}
+                        </Tabs>
+                    </div>
+                </div>
+            )}
+
+            <Modal open={showEditModal} onClose={() => setShowEditModal(false)} title={`Edit Profil — ${teacherData.full_name || ''}`} maxWidth="max-w-2xl">
                 <form
                     onSubmit={(e) => {
                         e.preventDefault();
-                        runLocked(() => {
-                            const safeChanges = {
-                                ...editForm,
-                                name: sanitizeText(editForm.name, 120) || teacherData.name,
-                                address: sanitizeText(editForm.address, 255),
-                            };
-                            dispatch(updateTeacher({ id: teacherData.id, changes: safeChanges }));
-                            toast.success(`Profil guru ${safeChanges.name} berhasil diperbarui.`);
-                            setShowEditModal(false);
-                        });
+                        saveTeacherUpdate();
                     }}
                     className="space-y-3.5"
                 >
-                    <Input label="Nama Lengkap & Gelar" required value={editForm.name} onChange={(e) => setEditForm((p) => ({ ...p, name: e.target.value }))} />
+                    <Input label="Nama Lengkap & Gelar" required value={editForm.full_name || ''} onChange={(e) => setEditForm((p) => ({ ...p, full_name: e.target.value }))} />
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <Input label="NIP / NUPTK" value={editForm.nip} onChange={(e) => setEditForm((p) => ({ ...p, nip: e.target.value }))} />
+                        <Input label="NIP / NUPTK" value={editForm.identity_number || ''} onChange={(e) => setEditForm((p) => ({ ...p, identity_number: e.target.value }))} />
                         <Select
                             label="Penempatan Unit"
-                            value={editForm.homebase}
-                            onChange={(e) => setEditForm((p) => ({ ...p, homebase: e.target.value }))}
+                            value={editForm.unit_placement || 'Putra'}
+                            onChange={(e) => setEditForm((p) => ({ ...p, unit_placement: e.target.value }))}
                             options={[
-                                { value: 'Unit SMK Putra', label: 'Unit SMK Putra' },
-                                { value: 'Unit SMK Putri', label: 'Unit SMK Putri' },
+                                { value: 'Putra', label: 'Unit SMK Putra' },
+                                { value: 'Putri', label: 'Unit SMK Putri' },
                                 { value: 'Lintas Unit Pa/Pi', label: 'Lintas Unit Pa/Pi' },
                             ]}
                         />
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <Input label="Mata Pelajaran Utama" value={editForm.subject} onChange={(e) => setEditForm((p) => ({ ...p, subject: e.target.value }))} />
-                        <Input label="Amanah / Tugas Tambahan" value={editForm.role} onChange={(e) => setEditForm((p) => ({ ...p, role: e.target.value }))} />
+                        <Input label="Mata Pelajaran Utama" value={editForm.main_subject || ''} onChange={(e) => setEditForm((p) => ({ ...p, main_subject: e.target.value }))} />
+                        <Input label="Amanah / Tugas Tambahan" value={editForm.role_title || ''} onChange={(e) => setEditForm((p) => ({ ...p, role_title: e.target.value }))} />
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <Input label="No. WhatsApp" value={editForm.phone} onChange={(e) => setEditForm((p) => ({ ...p, phone: e.target.value }))} />
-                        <Input label="Pendidikan Terakhir" value={editForm.education} onChange={(e) => setEditForm((p) => ({ ...p, education: e.target.value }))} />
+                        <Input label="No. WhatsApp" value={editForm.phone || ''} onChange={(e) => setEditForm((p) => ({ ...p, phone: e.target.value }))} />
+                        <Input label="Pendidikan Terakhir" value={editForm.education || ''} onChange={(e) => setEditForm((p) => ({ ...p, education: e.target.value }))} />
                     </div>
-                    <Input label="Alamat Domisili" value={editForm.address} onChange={(e) => setEditForm((p) => ({ ...p, address: e.target.value }))} />
+                    <Input label="Alamat Domisili" value={editForm.address || ''} onChange={(e) => setEditForm((p) => ({ ...p, address: e.target.value }))} />
                     <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">
                         <Button variant="secondary" size="sm" onClick={() => setShowEditModal(false)}>Batal</Button>
-                        <Button type="submit" variant="primary" size="sm">Simpan Perubahan</Button>
+                        <Button type="submit" variant="primary" size="sm" loading={isLocked}>Simpan Perubahan</Button>
                     </div>
                 </form>
             </Modal>
