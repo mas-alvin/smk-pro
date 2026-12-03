@@ -8,6 +8,7 @@ use App\Http\Controllers\MajorController;
 use App\Http\Controllers\PersonCredentialController;
 use App\Http\Controllers\PromotionGraduationController;
 use App\Http\Controllers\SchoolClassController;
+use App\Http\Controllers\StaffController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\StudentMutationController;
 use App\Http\Controllers\SubjectController;
@@ -121,7 +122,12 @@ Route::prefix('civitas')->name('civitas.')->group(function () {
     Route::get('/guru/{id}', [TeacherController::class, 'showPage'])->name('guru.show');
 
     // 3. Pengurus & Staf
-    Route::inertia('/staf', 'Civitas/Staf/Index')->name('staf.index');
+    Route::get('/staf', [StaffController::class, 'index'])->name('staf.index');
+    Route::get('/staf/records', [StaffController::class, 'records'])->name('staf.records');
+    Route::get('/staf/{staff}', [StaffController::class, 'show'])->whereNumber('staff')->name('staf.show');
+    Route::post('/staf', [StaffController::class, 'store'])->name('staf.store');
+    Route::put('/staf/{staff}', [StaffController::class, 'update'])->whereNumber('staff')->name('staf.update');
+    Route::delete('/staf/{staff}', [StaffController::class, 'destroy'])->whereNumber('staff')->name('staf.destroy');
 });
 
 // Modul Kesiswaan & Kedisiplinan (Pure React Redux State)
@@ -170,7 +176,7 @@ Route::prefix('pengaturan')->name('pengaturan.')->group(function () {
 // Direct alias routes for quick navigation
 Route::get('/siswa', [StudentController::class, 'index']);
 Route::get('/guru', [TeacherController::class, 'index']);
-Route::inertia('/staf', 'Civitas/Staf/Index');
+Route::get('/staf', [StaffController::class, 'index']);
 Route::inertia('/setting', 'Pengaturan/Setting');
 
 // Admin Alias Routes

@@ -83,6 +83,29 @@ class Person extends Model
         'notes',
     ];
 
+    /**
+     * Kolom proyeksi minimal untuk daftar Staf & Pengurus.
+     *
+     * @var array<int, string>
+     */
+    public const STAFF_LIST_COLUMNS = [
+        'people.id',
+        'people.full_name',
+        'people.identity_number',
+        'people.unit_placement',
+        'people.status',
+    ];
+
+    /**
+     * Kolom tambahan lazy detail staf.
+     *
+     * @var array<int, string>
+     */
+    public const STAFF_LAZY_DETAIL_COLUMNS = [
+        'id',
+        'notes',
+    ];
+
     protected $table = 'people';
 
     protected $fillable = [
@@ -160,5 +183,10 @@ class Person extends Model
     public function homeroomAssignments(): HasMany
     {
         return $this->hasMany(HomeroomAssignment::class, 'homeroom_person_id');
+    }
+
+    public function staffProfile(): HasOne
+    {
+        return $this->hasOne(StaffProfile::class, 'person_id');
     }
 }
