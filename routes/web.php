@@ -17,12 +17,14 @@ use App\Http\Controllers\PermissionTypeController;
 use App\Http\Controllers\PersonCredentialController;
 use App\Http\Controllers\PointCategoryController;
 use App\Http\Controllers\PromotionGraduationController;
+use App\Http\Controllers\RbacController;
 use App\Http\Controllers\SchoolClassController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\StudentMutationController;
 use App\Http\Controllers\StudentPointController;
 use App\Http\Controllers\SubjectController;
+use App\Http\Controllers\SystemSettingController;
 use App\Http\Controllers\TeacherAssignmentController;
 use App\Http\Controllers\TeacherController;
 use Illuminate\Support\Facades\Route;
@@ -235,20 +237,37 @@ Route::prefix('presensi')->name('presensi.')->group(function () {
     Route::patch('/notifikasi/{log}/resend', [NotificationLogController::class, 'resend'])->whereNumber('log')->name('notifikasi.resend');
 });
 
-// Modul Pengaturan & Master Sistem (Pure React Redux State)
+// Modul Pengaturan & Master Sistem
 Route::prefix('pengaturan')->name('pengaturan.')->group(function () {
-    Route::inertia('/', 'Pengaturan/Setting')->name('index');
-    Route::inertia('/lembaga', 'Pengaturan/Lembaga')->name('lembaga');
-    Route::inertia('/satelit', 'Pengaturan/Satelit')->name('satelit');
-    Route::inertia('/rbac', 'Pengaturan/Rbac')->name('rbac');
-    Route::inertia('/setting', 'Pengaturan/Setting')->name('setting');
+    Route::get('/', [SystemSettingController::class, 'setting'])->name('index');
+
+    Route::get('/lembaga', [SystemSettingController::class, 'lembaga'])->name('lembaga');
+    Route::get('/lembaga/records', [SystemSettingController::class, 'lembagaRecords'])->name('lembaga.records');
+    Route::post('/lembaga', [SystemSettingController::class, 'storeLembaga'])->name('lembaga.store');
+    Route::delete('/lembaga/{unit}', [SystemSettingController::class, 'destroyLembaga'])->whereNumber('unit')->name('lembaga.destroy');
+
+    Route::get('/satelit', [SystemSettingController::class, 'satelit'])->name('satelit');
+    Route::get('/satelit/records', [SystemSettingController::class, 'satelitRecords'])->name('satelit.records');
+    Route::post('/satelit', [SystemSettingController::class, 'storeSatelit'])->name('satelit.store');
+    Route::patch('/satelit/{app}/toggle', [SystemSettingController::class, 'toggleSatelit'])->whereNumber('app')->name('satelit.toggle');
+
+    Route::get('/rbac', [RbacController::class, 'index'])->name('rbac');
+    Route::get('/rbac/records', [RbacController::class, 'records'])->name('rbac.records');
+    Route::get('/rbac/roles/{role}', [RbacController::class, 'showRole'])->whereNumber('role')->name('rbac.roles.show');
+    Route::post('/rbac/roles', [RbacController::class, 'storeRole'])->name('rbac.roles.store');
+    Route::post('/rbac/assign', [RbacController::class, 'assignUser'])->name('rbac.assign');
+    Route::delete('/rbac/assign/{assignment}', [RbacController::class, 'revokeAssignment'])->whereNumber('assignment')->name('rbac.revoke');
+
+    Route::get('/setting', [SystemSettingController::class, 'setting'])->name('setting');
+    Route::get('/setting/records', [SystemSettingController::class, 'settingRecords'])->name('setting.records');
+    Route::put('/setting', [SystemSettingController::class, 'updateSettings'])->name('setting.update');
 });
 
 // Direct alias routes for quick navigation
 Route::get('/siswa', [StudentController::class, 'index']);
 Route::get('/guru', [TeacherController::class, 'index']);
 Route::get('/staf', [StaffController::class, 'index']);
-Route::inertia('/setting', 'Pengaturan/Setting');
+Route::get('/setting', [SystemSettingController::class, 'setting']);
 
 // Admin Alias Routes
 Route::prefix('admin/akademik')->group(function () {
