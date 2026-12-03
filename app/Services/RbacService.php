@@ -59,9 +59,86 @@ class RbacService
             'roles' => $roles,
             'assignments' => $assignments,
             'user_options' => $users,
+            'permission_catalog' => self::getPermissionCatalog(),
             'summary' => [
                 'total_roles' => count($roles),
                 'total_assignments' => count($assignments),
+            ],
+        ];
+    }
+
+    /**
+     * @return array<int, array{group: string, permissions: array<int, array{key: string, label: string}>}>
+     */
+    public static function getPermissionCatalog(): array
+    {
+        return [
+            [
+                'group' => 'Beranda & Profil',
+                'permissions' => [
+                    ['key' => 'dashboard.view', 'label' => 'Lihat Dashboard Analitik'],
+                    ['key' => 'profil.manage', 'label' => 'Kelola Profil Akun'],
+                ],
+            ],
+            [
+                'group' => 'Akademik & Kurikulum',
+                'permissions' => [
+                    ['key' => 'akademik.tahun_ajaran.manage', 'label' => 'Tahun Ajaran'],
+                    ['key' => 'akademik.jurusan.manage', 'label' => 'Jurusan & Kompetensi'],
+                    ['key' => 'akademik.rombel.manage', 'label' => 'Rombel (Kelas)'],
+                    ['key' => 'akademik.mapel.manage', 'label' => 'Mata Pelajaran'],
+                    ['key' => 'akademik.jadwal.manage', 'label' => 'Jadwal Pelajaran'],
+                    ['key' => 'akademik.kalender.manage', 'label' => 'Kalender Akademik'],
+                    ['key' => 'akademik.kenaikan.manage', 'label' => 'Kenaikan & Kelulusan'],
+                ],
+            ],
+            [
+                'group' => 'Civitas (Siswa, Guru & Staf)',
+                'permissions' => [
+                    ['key' => 'civitas.siswa.manage', 'label' => 'Data Siswa & Cetak Kartu'],
+                    ['key' => 'civitas.rfid.manage', 'label' => 'Kartu RFID Siswa'],
+                    ['key' => 'civitas.mutasi.manage', 'label' => 'Mutasi & Alumni'],
+                    ['key' => 'civitas.guru.manage', 'label' => 'Data Guru & Cetak Kartu'],
+                    ['key' => 'civitas.penugasan.manage', 'label' => 'Penugasan Lintas Unit'],
+                    ['key' => 'civitas.wali_bk.manage', 'label' => 'Plotting Wali Kelas & BK'],
+                    ['key' => 'civitas.staf.manage', 'label' => 'Pengurus & Staf'],
+                ],
+            ],
+            [
+                'group' => 'Kesiswaan & Disiplin',
+                'permissions' => [
+                    ['key' => 'kesiswaan.perizinan.manage', 'label' => 'Perizinan Siswa'],
+                    ['key' => 'kesiswaan.perizinan_jenis.manage', 'label' => 'Jenis Perizinan'],
+                    ['key' => 'kesiswaan.prestasi.manage', 'label' => 'Prestasi & Poin Positif'],
+                    ['key' => 'kesiswaan.pelanggaran.manage', 'label' => 'Pelanggaran & Akumulasi'],
+                    ['key' => 'kesiswaan.takzir.manage', 'label' => 'Takzir & Pembinaan'],
+                    ['key' => 'kesiswaan.asrama.manage', 'label' => 'Asrama / Pondok'],
+                ],
+            ],
+            [
+                'group' => 'Presensi & Gerbang RFID',
+                'permissions' => [
+                    ['key' => 'presensi.monitoring.view', 'label' => 'Monitoring Presensi'],
+                    ['key' => 'presensi.rekap_bk.manage', 'label' => 'Rekap Presensi (BK)'],
+                    ['key' => 'presensi.siswa.manage', 'label' => 'Presensi Harian Siswa'],
+                    ['key' => 'presensi.guru.manage', 'label' => 'Presensi Guru & Staf'],
+                    ['key' => 'presensi.mapel.manage', 'label' => 'Absensi & Jurnal Mapel'],
+                    ['key' => 'presensi.rfid.manage', 'label' => 'Presensi RFID Gerbang'],
+                    ['key' => 'presensi.gate.manage', 'label' => 'Terminal Gerbang'],
+                    ['key' => 'presensi.otomatis.manage', 'label' => 'Presensi Otomatis (Piket)'],
+                    ['key' => 'presensi.jadwal.manage', 'label' => 'Jadwal Presensi & Cronjob'],
+                    ['key' => 'presensi.notifikasi.manage', 'label' => 'Notifikasi Wali'],
+                ],
+            ],
+            [
+                'group' => 'Pengaturan Sistem',
+                'permissions' => [
+                    ['key' => 'pengaturan.lembaga.manage', 'label' => 'Identitas & Unit Lembaga'],
+                    ['key' => 'pengaturan.satelit.manage', 'label' => 'Aplikasi Satelit / SSO'],
+                    ['key' => 'pengaturan.rbac.manage', 'label' => 'Role & Hak Akses'],
+                    ['key' => 'pengaturan.kartu.manage', 'label' => 'Manajemen Kartu'],
+                    ['key' => 'pengaturan.setting.manage', 'label' => 'Pengaturan Sistem'],
+                ],
             ],
         ];
     }
@@ -83,9 +160,23 @@ class RbacService
             'role_code' => $data['role_code'],
             'role_name' => $data['role_name'],
             'scope_label' => $data['scope_label'],
-            'permissions_json' => $data['permissions_json'],
+            'permissions_json' => array_values(array_unique($data['permissions_json'])),
             'description' => $data['description'] ?? null,
         ]));
+    }
+
+    public function updateRole(RbacRole $role, array $data): RbacRole
+    {
+        return DB::transaction(function () use ($role, $data): RbacRole {
+            $role->update([
+                'role_name' => $data['role_name'],
+                'scope_label' => $data['scope_label'],
+                'permissions_json' => array_values(array_unique($data['permissions_json'])),
+                'description' => $data['description'] ?? null,
+            ]);
+
+            return $role->fresh();
+        });
     }
 
     public function assignUserRole(array $data): RbacUserRole

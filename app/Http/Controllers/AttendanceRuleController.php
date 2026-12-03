@@ -68,4 +68,22 @@ class AttendanceRuleController extends Controller
             'summary' => $result['summary'],
         ]);
     }
+
+    public function runCron(Request $request, ?AttendanceRule $rule = null): JsonResponse
+    {
+        $force = $request->boolean('force', true);
+        $result = $this->service->runCronJobs($rule, $force);
+
+        return response()->json([
+            'message' => sprintf(
+                'Cronjob dijalankan (%d aturan): %d piket AUTO, %d cutoff ALPA, %d notifikasi wali.',
+                $result['processed_rules'],
+                $result['auto_marked'],
+                $result['alpha_marked'],
+                $result['notifications_queued'],
+            ),
+            'result' => $result,
+            'summary' => $result['summary'],
+        ]);
+    }
 }

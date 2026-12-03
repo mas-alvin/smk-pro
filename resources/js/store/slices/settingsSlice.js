@@ -3,7 +3,7 @@ import { createSlice } from '@reduxjs/toolkit';
 const initialState = {
     institutionCache: { loaded: false, campuses: [], units: [] },
     satelliteCache: { pages: {} },
-    rbacCache: { loaded: false, roles: [], assignments: [], userOptions: [], summary: {}, roleDetails: {} },
+    rbacCache: { loaded: false, roles: [], assignments: [], userOptions: [], permissionCatalog: [], summary: {}, roleDetails: {} },
     systemSettingCache: { loaded: false, items: [] },
     cardTemplateCache: { pages: {}, details: {}, summary: {} },
     campuses: [
@@ -128,6 +128,7 @@ const settingsSlice = createSlice({
                 roles: action.payload.roles || [],
                 assignments: action.payload.assignments || [],
                 userOptions: action.payload.user_options || [],
+                permissionCatalog: action.payload.permission_catalog || [],
                 summary: action.payload.summary || {},
             };
         },
@@ -137,6 +138,7 @@ const settingsSlice = createSlice({
         },
         invalidateRbacCache(state) {
             state.rbacCache.loaded = false;
+            state.rbacCache.roleDetails = {};
         },
         setSystemSettingCache(state, action) {
             state.systemSettingCache = {

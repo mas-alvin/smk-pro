@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\AssignRbacUserRoleRequest;
 use App\Http\Requests\StoreRbacRoleRequest;
+use App\Http\Requests\UpdateRbacRoleRequest;
 use App\Models\RbacRole;
 use App\Models\RbacUserRole;
 use App\Services\RbacService;
@@ -40,6 +41,16 @@ class RbacController extends Controller
             'message' => "Role \"{$role->role_name}\" berhasil ditambahkan.",
             'data' => $role,
         ], 201);
+    }
+
+    public function updateRole(UpdateRbacRoleRequest $request, RbacRole $role): JsonResponse
+    {
+        $updated = $this->service->updateRole($role, $request->validated());
+
+        return response()->json([
+            'message' => "Hak akses role \"{$updated->role_name}\" berhasil diperbarui.",
+            'data' => $updated,
+        ]);
     }
 
     public function assignUser(AssignRbacUserRoleRequest $request): JsonResponse

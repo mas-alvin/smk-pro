@@ -7,7 +7,7 @@ import PageHeader from '../../components/common/PageHeader';
 import StatCard from '../../components/common/StatCard';
 import DataTable from '../../components/tables/DataTable';
 import Modal from '../../components/common/Modal';
-import { Badge, Button, Checkbox, Input, Select, Textarea } from '../../components/ui';
+import { Badge, Button, Checkbox, Combobox, Input, Select, Textarea } from '../../components/ui';
 import { invalidateAutoRuleCache, setAutoRuleDetailCache, setAutoRulePageCache } from '../../store/slices/attendanceSlice';
 import { useActionLock } from '../../utils/security';
 
@@ -369,17 +369,19 @@ export default function PresensiOtomatis() {
                             { value: 'PRESENT', label: 'PRESENT (Hadir)' },
                         ]}
                     />
-                    <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">Peserta ({form.person_ids.length} dipilih)</label>
-                        <div className="max-h-32 overflow-y-auto rounded-sm border border-slate-200 p-2 space-y-1">
-                            {personOptions.map((p) => (
-                                <label key={p.id} className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
-                                    <input type="checkbox" checked={form.person_ids.includes(p.id)} onChange={() => togglePerson(p.id)} />
-                                    <span>{p.full_name} ({p.person_type})</span>
-                                </label>
-                            ))}
-                        </div>
-                    </div>
+                    <Combobox
+                        label={`Peserta (${form.person_ids.length} dipilih)`}
+                        multiple
+                        placeholder="Cari & pilih siswa atau guru..."
+                        searchPlaceholder="Ketik nama civitas..."
+                        value={form.person_ids}
+                        onChange={(vals) => setForm((f) => ({ ...f, person_ids: vals }))}
+                        options={personOptions.map((p) => ({
+                            value: p.id,
+                            label: p.full_name,
+                            description: p.person_type,
+                        }))}
+                    />
                     <Textarea label="Catatan" rows={2} value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} />
                     <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">
                         <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>Batal</Button>

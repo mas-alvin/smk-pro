@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { CheckCircle2, Clock, Edit3, Plus, ShieldCheck, Trash2 } from 'lucide-react';
+import { CheckCircle2, Clock, Edit3, Play, Plus, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import AppLayout from '../../layouts/AppLayout';
 import PageHeader from '../../components/common/PageHeader';
 import StatCard from '../../components/common/StatCard';
 import DataTable from '../../components/tables/DataTable';
 import Modal from '../../components/common/Modal';
-import { Badge, Button, Input, Select } from '../../components/ui';
+import { Badge, Button, Checkbox, Input, Select } from '../../components/ui';
 import { invalidateRuleCache, setRulePageCache } from '../../store/slices/attendanceSlice';
 import { useActionLock } from '../../utils/security';
 
@@ -38,6 +38,11 @@ export default function PresensiJadwal() {
         night_curfew: '21:00',
         debounce_seconds: 15,
         status: 'ACTIVE',
+        auto_alpha_enabled: true,
+        auto_alpha_cron: '45 7 * * 1-6',
+        curfew_check_enabled: false,
+        curfew_cron: '15 21 * * *',
+        notify_guardian_on_alpha: true,
     });
 
     const abortRef = useRef(null);
@@ -126,6 +131,11 @@ export default function PresensiJadwal() {
             night_curfew: '21:00',
             debounce_seconds: 15,
             status: 'ACTIVE',
+            auto_alpha_enabled: true,
+            auto_alpha_cron: '45 7 * * 1-6',
+            curfew_check_enabled: false,
+            curfew_cron: '15 21 * * *',
+            notify_guardian_on_alpha: true,
         });
         setModalOpen(true);
     };
@@ -143,6 +153,11 @@ export default function PresensiJadwal() {
             night_curfew: row.night_curfew ? row.night_curfew.slice(0, 5) : '',
             debounce_seconds: row.debounce_seconds ?? 15,
             status: row.status || 'ACTIVE',
+            auto_alpha_enabled: Boolean(row.auto_alpha_enabled ?? true),
+            auto_alpha_cron: row.auto_alpha_cron || '45 7 * * 1-6',
+            curfew_check_enabled: Boolean(row.curfew_check_enabled ?? false),
+            curfew_cron: row.curfew_cron || '15 21 * * *',
+            notify_guardian_on_alpha: Boolean(row.notify_guardian_on_alpha ?? true),
         });
         setModalOpen(true);
     };
@@ -196,6 +211,30 @@ export default function PresensiJadwal() {
         });
     };
 
+    const handleRunCron = (rule = null) => {
+        runLocked(async () => {
+            const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+            const url = rule ? `/presensi/jadwal/${rule.id}/run-cron` : '/presensi/jadwal/run-cron';
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': csrf,
+                },
+                body: JSON.stringify({ force: true }),
+            });
+            const json = await res.json();
+            if (!res.ok) {
+                toast.error(json.message || 'Gagal menjalankan cronjob presensi.');
+                return;
+            }
+            dispatch(invalidateRuleCache({ summary: json.summary }));
+            toast.success(json.message || 'Cronjob presensi selesai dijalankan.');
+            fetchRules(true);
+        });
+    };
+
     const columns = useMemo(
         () => [
             {
@@ -227,6 +266,25 @@ export default function PresensiJadwal() {
                 ),
             },
             {
+                header: 'Aturan Cronjob',
+                accessorKey: 'auto_alpha_cron',
+                cell: ({ row }) => (
+                    <div className="space-y-1 text-[11px]">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                            <Badge tone={row.original.auto_alpha_enabled ? 'emerald' : 'slate'}>
+                                Alpa: {row.original.auto_alpha_enabled ? row.original.auto_alpha_cron || '45 7 * * 1-6' : 'Off'}
+                            </Badge>
+                            {row.original.curfew_check_enabled ? (
+                                <Badge tone="purple">Malam: {row.original.curfew_cron || '15 21 * * *'}</Badge>
+                            ) : null}
+                        </div>
+                        {row.original.last_cron_summary ? (
+                            <p className="text-[10px] text-slate-400 font-mono">{row.original.last_cron_summary}</p>
+                        ) : null}
+                    </div>
+                ),
+            },
+            {
                 header: 'Debounce',
                 accessorKey: 'debounce_seconds',
                 cell: ({ getValue }) => <span className="text-xs font-semibold text-slate-600">{getValue()} detik</span>,
@@ -243,6 +301,9 @@ export default function PresensiJadwal() {
                 enableSorting: false,
                 cell: ({ row }) => (
                     <div className="flex items-center justify-end gap-1">
+                        <Button variant="ghost" size="xs" leftIcon={Play} onClick={() => handleRunCron(row.original)}>
+                            Jalankan
+                        </Button>
                         <Button variant="ghost" size="xs" leftIcon={Edit3} onClick={() => openEdit(row.original)}>
                             Ubah
                         </Button>
@@ -334,9 +395,14 @@ export default function PresensiJadwal() {
                     />
                 )}
                 actions={(
-                    <Button variant="primary" size="sm" leftIcon={Plus} onClick={openCreate}>
-                        Tambah Aturan Jam
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Button variant="secondary" size="sm" leftIcon={RefreshCw} onClick={() => handleRunCron(null)}>
+                            Jalankan Semua Cron
+                        </Button>
+                        <Button variant="primary" size="sm" leftIcon={Plus} onClick={openCreate}>
+                            Tambah Aturan Jam
+                        </Button>
+                    </div>
                 )}
                 onResetFilters={() => {
                     setPersonTypeFilter('all');
@@ -368,7 +434,55 @@ export default function PresensiJadwal() {
                     <div className="grid grid-cols-3 gap-3">
                         <Input label="Min Check-Out" type="time" required value={form.min_check_out} onChange={(e) => setForm((f) => ({ ...f, min_check_out: e.target.value }))} />
                         <Input label="Max Check-Out" type="time" required value={form.max_check_out} onChange={(e) => setForm((f) => ({ ...f, max_check_out: e.target.value }))} />
+                        <Input label="Jam Malam" type="time" value={form.night_curfew} onChange={(e) => setForm((f) => ({ ...f, night_curfew: e.target.value }))} />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
                         <Input label="Debounce (dtk)" type="number" min="1" required value={form.debounce_seconds} onChange={(e) => setForm((f) => ({ ...f, debounce_seconds: e.target.value }))} />
+                        <Select
+                            label="Status Aturan"
+                            value={form.status}
+                            onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}
+                            options={[
+                                { value: 'ACTIVE', label: 'ACTIVE' },
+                                { value: 'INACTIVE', label: 'INACTIVE' },
+                            ]}
+                        />
+                    </div>
+                    <div className="rounded-sm border border-slate-200 bg-slate-50/70 p-3 space-y-3">
+                        <p className="text-[11px] font-bold text-slate-800 uppercase tracking-wider">
+                            Otomatisasi Cronjob (Artisan Schedule: <span className="font-mono text-emerald-700">presensi:run-cron</span>)
+                        </p>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+                            <Checkbox
+                                label="Cutoff ALPA Otomatis"
+                                checked={form.auto_alpha_enabled}
+                                onChange={(e) => setForm((f) => ({ ...f, auto_alpha_enabled: e.target.checked }))}
+                            />
+                            <Input
+                                label="Ekspresi Cron Cutoff Alpa"
+                                value={form.auto_alpha_cron}
+                                onChange={(e) => setForm((f) => ({ ...f, auto_alpha_cron: e.target.value }))}
+                                placeholder="45 7 * * 1-6"
+                            />
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+                            <Checkbox
+                                label="Cek Jam Malam Asrama"
+                                checked={form.curfew_check_enabled}
+                                onChange={(e) => setForm((f) => ({ ...f, curfew_check_enabled: e.target.checked }))}
+                            />
+                            <Input
+                                label="Ekspresi Cron Jam Malam"
+                                value={form.curfew_cron}
+                                onChange={(e) => setForm((f) => ({ ...f, curfew_cron: e.target.value }))}
+                                placeholder="15 21 * * *"
+                            />
+                        </div>
+                        <Checkbox
+                            label="Antrekan Notifikasi WhatsApp Wali saat Cutoff Alpa"
+                            checked={form.notify_guardian_on_alpha}
+                            onChange={(e) => setForm((f) => ({ ...f, notify_guardian_on_alpha: e.target.checked }))}
+                        />
                     </div>
                     <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">
                         <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>Batal</Button>

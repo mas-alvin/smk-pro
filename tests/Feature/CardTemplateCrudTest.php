@@ -83,6 +83,11 @@ class CardTemplateCrudTest extends TestCase
             ->assertJsonPath('data.is_active', true);
 
         $this->actingAs($user)
+            ->getJson('/pengaturan/kartu/aktif?target_type=STUDENT')
+            ->assertOk()
+            ->assertJsonStructure(['data']);
+
+        $this->actingAs($user)
             ->deleteJson("/pengaturan/kartu/{$templateId}")
             ->assertOk()
             ->assertJsonPath('deleted_id', $templateId);
