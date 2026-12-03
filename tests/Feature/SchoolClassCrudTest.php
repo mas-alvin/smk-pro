@@ -2,7 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\AcademicSchedule;
 use App\Models\AcademicYear;
+use App\Models\ClassPromotion;
+use App\Models\ClassStudent;
+use App\Models\GraduationBatchStudent;
 use App\Models\Major;
 use App\Models\SchoolClass;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -36,6 +40,10 @@ class SchoolClassCrudTest extends TestCase
 
     public function test_records_endpoint_paginates_and_projects_only_required_columns(): void
     {
+        GraduationBatchStudent::query()->delete();
+        ClassPromotion::query()->delete();
+        ClassStudent::query()->delete();
+        AcademicSchedule::query()->delete();
         SchoolClass::query()->delete();
 
         $year = AcademicYear::factory()->active()->create(['name' => '2035/2036']);
@@ -76,6 +84,10 @@ class SchoolClassCrudTest extends TestCase
 
     public function test_can_create_lazy_show_update_and_delete_school_class(): void
     {
+        GraduationBatchStudent::query()->delete();
+        ClassPromotion::query()->delete();
+        ClassStudent::query()->delete();
+        AcademicSchedule::query()->delete();
         SchoolClass::query()->delete();
 
         $year = AcademicYear::factory()->active()->create(['name' => '2036/2037']);

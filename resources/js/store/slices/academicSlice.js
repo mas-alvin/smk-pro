@@ -44,6 +44,15 @@ const initialState = {
         details: {},
         options: null,
     },
+    promotionGraduationCache: {
+        candidatesPages: {},
+        historyPages: {},
+        historyDetails: {},
+        summary: null,
+        classOptions: [],
+        majorOptions: [],
+        grade12Ids: [],
+    },
     academicYears: [
         {
             id: 'TA-2026-1',
@@ -809,6 +818,45 @@ const academicSlice = createSlice({
             state.scheduleCache.matrices = {};
             state.scheduleCache.pages = {};
         },
+        setPromotionCandidatesPageCache(state, action) {
+            const { cacheKey, items, meta, summary, classOptions, majorOptions, grade12Ids } = action.payload;
+            state.promotionGraduationCache.candidatesPages[cacheKey] = {
+                items,
+                meta,
+                cachedAt: Date.now(),
+            };
+            if (summary) state.promotionGraduationCache.summary = summary;
+            if (Array.isArray(classOptions) && classOptions.length > 0) {
+                state.promotionGraduationCache.classOptions = classOptions;
+            }
+            if (Array.isArray(majorOptions) && majorOptions.length > 0) {
+                state.promotionGraduationCache.majorOptions = majorOptions;
+            }
+            if (Array.isArray(grade12Ids)) {
+                state.promotionGraduationCache.grade12Ids = grade12Ids;
+            }
+        },
+        setPromotionHistoryPageCache(state, action) {
+            const { cacheKey, items, meta } = action.payload;
+            state.promotionGraduationCache.historyPages[cacheKey] = {
+                items,
+                meta,
+                cachedAt: Date.now(),
+            };
+        },
+        setPromotionHistoryDetailCache(state, action) {
+            const { cacheKey, detail } = action.payload;
+            state.promotionGraduationCache.historyDetails[cacheKey] = detail;
+        },
+        patchPromotionGraduationAfterMutation(state, action) {
+            const { summary } = action.payload;
+            if (summary) {
+                state.promotionGraduationCache.summary = summary;
+            }
+            state.promotionGraduationCache.candidatesPages = {};
+            state.promotionGraduationCache.historyPages = {};
+            state.promotionGraduationCache.historyDetails = {};
+        },
         addMajor(state, action) {
             state.majors.unshift(action.payload);
         },
@@ -873,6 +921,10 @@ export const {
     setSchedulePageCache,
     setScheduleDetailCache,
     patchScheduleAfterMutation,
+    setPromotionCandidatesPageCache,
+    setPromotionHistoryPageCache,
+    setPromotionHistoryDetailCache,
+    patchPromotionGraduationAfterMutation,
     addMajor,
     updateMajor,
     removeMajor,
