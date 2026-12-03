@@ -8,7 +8,6 @@ import PageHeader from '../../components/common/PageHeader';
 import StatCard from '../../components/common/StatCard';
 import DataTable from '../../components/tables/DataTable';
 import Modal from '../../components/common/Modal';
-import { Select } from '../../components/ui';
 import { invalidateDailyAttendanceCache, invalidateGateEventCache, setGateEventPageCache } from '../../store/slices/attendanceSlice';
 
 export default function PresensiRfidGerbang() {
