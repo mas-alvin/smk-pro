@@ -2,11 +2,25 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class DashboardTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        if (! extension_loaded('pdo_sqlite')) {
+            config([
+                'database.default' => 'mysql',
+                'database.connections.mysql.database' => 'belajar-laravel',
+            ]);
+            DB::purge('mysql');
+        }
+    }
+
     /**
      * Test that the home page loads the Inertia dashboard shell with Redux-driven data.
      */
@@ -54,5 +68,24 @@ class DashboardTest extends TestCase
         $this->assertStringContainsString('Integrasi Gerbang &amp; Akademik Terpadu', $dashboardJsx);
         $this->assertStringNotContainsString('T.A. 2026/2027', $dashboardJsx);
         $this->assertStringNotContainsString('Lainnya', $dashboardJsx);
+    }
+
+    public function test_dashboard_summary_endpoint_returns_live_metrics(): void
+    {
+        $this->getJson('/admin/dashboard/summary')
+            ->assertOk()
+            ->assertJsonStructure([
+                'metrics' => [
+                    'total_students',
+                    'boarders_count',
+                    'day_students_count',
+                    'attendance_rate',
+                    'gate_taps_today',
+                    'active_classes',
+                    'active_permits',
+                ],
+                'recentActivities',
+                'recentStudents',
+            ]);
     }
 }

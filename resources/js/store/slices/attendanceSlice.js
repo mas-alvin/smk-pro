@@ -9,6 +9,7 @@ const initialState = {
     lessonScheduleCache: { pages: {}, summary: {} },
     lessonMeetingCache: { bySubject: {}, meetingDetail: {} },
     bkFollowUpCache: { pages: {}, details: {}, summary: {}, studentOptions: [] },
+    dashboardLiveCache: { loaded: false, metrics: null, recentActivities: null, recentStudents: null },
     dashboardMetrics: {
         total_students: 108,
         boarders_count: 86,
@@ -787,6 +788,14 @@ const attendanceSlice = createSlice({
             state.bkFollowUpCache.pages = {};
             if (action.payload?.summary) state.bkFollowUpCache.summary = action.payload.summary;
         },
+        setDashboardLiveCache(state, action) {
+            state.dashboardLiveCache = {
+                loaded: true,
+                metrics: action.payload.metrics || null,
+                recentActivities: action.payload.recentActivities || [],
+                recentStudents: action.payload.recentStudents || [],
+            };
+        },
     },
 });
 
@@ -822,5 +831,6 @@ export const {
     setBkFollowUpPageCache,
     setBkFollowUpDetailCache,
     invalidateBkFollowUpCache,
+    setDashboardLiveCache,
 } = attendanceSlice.actions;
 export default attendanceSlice.reducer;

@@ -68,9 +68,27 @@ export default function DataTable({
     preferenceKey = null,
     persistColumns = true,
 }) {
-    const allowedColumnIds = useMemo(
-        () => columns.map((col) => col.id || col.accessorKey).filter(Boolean),
+    const normalizedColumns = useMemo(
+        () =>
+            (columns || []).map((col, idx) => {
+                if (col.accessorKey || col.id) {
+                    return col;
+                }
+                const colKey = col.key || `col_${idx}`;
+                return {
+                    ...col,
+                    id: colKey,
+                    accessorKey: colKey,
+                    header: col.header ?? col.label ?? colKey,
+                    cell: col.cell ?? (col.render ? ({ row }) => col.render(row.original) : undefined),
+                };
+            }),
         [columns],
+    );
+
+    const allowedColumnIds = useMemo(
+        () => normalizedColumns.map((col) => col.id || col.accessorKey).filter(Boolean),
+        [normalizedColumns],
     );
     const colStorageKey = useMemo(() => {
         if (!persistColumns) return null;
@@ -113,7 +131,7 @@ export default function DataTable({
     }, []);
 
     const enhancedColumns = useMemo(() => {
-        if (!selectable) return columns;
+        if (!selectable) return normalizedColumns;
         const selectionColumn = {
             id: '_select',
             enableSorting: false,
@@ -137,8 +155,8 @@ export default function DataTable({
                 </div>
             ),
         };
-        return [selectionColumn, ...columns];
-    }, [columns, selectable]);
+        return [selectionColumn, ...normalizedColumns];
+    }, [normalizedColumns, selectable]);
 
     const table = useLegacyTable({
         data,

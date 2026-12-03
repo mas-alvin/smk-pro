@@ -1,14 +1,24 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
+import { Bell, Clock, Globe, Shield } from 'lucide-react';
 import AppLayout from '../../layouts/AppLayout';
 import PageHeader from '../../components/common/PageHeader';
+import { Button, Input, Select } from '../../components/ui';
 import { setSystemSettingCache } from '../../store/slices/settingsSlice';
+
+const GROUPS = [
+    { key: 'GENERAL', label: 'Umum & Akademik', icon: Globe },
+    { key: 'ATTENDANCE', label: 'Gerbang RFID & Presensi', icon: Clock },
+    { key: 'NOTIFICATION', label: 'Notifikasi WhatsApp Wali', icon: Bell },
+    { key: 'SECURITY', label: 'Keamanan & Sinkronisasi', icon: Shield },
+];
 
 export default function PengaturanSetting() {
     const dispatch = useDispatch();
     const { loaded, items } = useSelector((state) => state.settings.systemSettingCache);
 
+    const [activeGroup, setActiveGroup] = useState('GENERAL');
     const [draft, setDraft] = useState([]);
     const [isLoading, setIsLoading] = useState(false);
     const [saving, setSaving] = useState(false);
@@ -40,6 +50,11 @@ export default function PengaturanSetting() {
         setDraft((prev) => prev.map((row) => (row.setting_key === key ? { ...row, setting_value: value } : row)));
     };
 
+    const visibleItems = useMemo(
+        () => draft.filter((row) => row.setting_group === activeGroup),
+        [draft, activeGroup],
+    );
+
     const handleSave = async (e) => {
         e.preventDefault();
         setSaving(true);
@@ -66,7 +81,7 @@ export default function PengaturanSetting() {
             }
             dispatch(setSystemSettingCache(json.data || draft));
             setDraft(json.data || draft);
-            toast.success(json.message || 'Pengaturan disimpan.');
+            toast.success(json.message || 'Pengaturan sistem berhasil disimpan.');
         } finally {
             setSaving(false);
         }
@@ -77,52 +92,88 @@ export default function PengaturanSetting() {
             <PageHeader
                 variant="list"
                 title="Pengaturan Sistem Terpadu"
-                description="Konfigurasi parameter global aplikasi, presensi otomatis, dan gateway notifikasi."
+                description="Konfigurasi operasional lembaga, batas jam gerbang RFID, gateway WhatsApp wali, dan keamanan sinkronisasi."
             />
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                {isLoading && !loaded ? (
-                    <div className="space-y-4">
-                        {Array.from({ length: 4 }).map((_, idx) => (
-                            <div key={idx} className="h-14 animate-pulse rounded-xl bg-slate-100" />
-                        ))}
-                    </div>
-                ) : (
-                    <form onSubmit={handleSave} className="space-y-4">
-                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                            {draft.map((row) => (
-                                <div key={row.setting_key} className="rounded-xl border border-slate-200 p-4">
-                                    <div className="flex items-center justify-between">
-                                        <label className="text-xs font-bold text-slate-700">{row.label}</label>
-                                        <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[10px] text-slate-500">{row.setting_group}</span>
-                                    </div>
-                                    {row.value_type === 'boolean' ? (
-                                        <select
-                                            value={row.setting_value || 'false'}
-                                            onChange={(e) => handleChange(row.setting_key, e.target.value)}
-                                            className="mt-2 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                                        >
-                                            <option value="true">Aktif</option>
-                                            <option value="false">Nonaktif</option>
-                                        </select>
-                                    ) : (
-                                        <input
-                                            type="text"
-                                            value={row.setting_value || ''}
-                                            onChange={(e) => handleChange(row.setting_key, e.target.value)}
-                                            className="mt-2 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                                        />
-                                    )}
-                                </div>
+            <div className="bg-white rounded-sm border border-slate-200/90 shadow-2xs">
+                <div className="flex flex-wrap border-b border-slate-200 bg-slate-50/70 px-3 pt-2 gap-1">
+                    {GROUPS.map((grp) => {
+                        const Icon = grp.icon;
+                        const isActive = activeGroup === grp.key;
+                        return (
+                            <button
+                                key={grp.key}
+                                type="button"
+                                onClick={() => setActiveGroup(grp.key)}
+                                className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold border-b-2 transition ${
+                                    isActive
+                                        ? 'border-teal-600 text-teal-700 bg-white rounded-t-sm'
+                                        : 'border-transparent text-slate-600 hover:text-slate-900'
+                                }`}
+                            >
+                                <Icon className="w-3.5 h-3.5" />
+                                {grp.label}
+                            </button>
+                        );
+                    })}
+                </div>
+
+                <div className="p-5">
+                    {isLoading && !loaded ? (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {Array.from({ length: 4 }).map((_, idx) => (
+                                <div key={idx} className="h-16 animate-pulse rounded-sm bg-slate-100" />
                             ))}
                         </div>
-                        <div className="flex justify-end pt-2">
-                            <button type="submit" disabled={saving} className="rounded-xl bg-teal-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50">
-                                {saving ? 'Menyimpan...' : 'Simpan Pengaturan'}
-                            </button>
-                        </div>
-                    </form>
-                )}
+                    ) : (
+                        <form onSubmit={handleSave} className="space-y-5">
+                            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                                {visibleItems.map((row) => (
+                                    <div key={row.setting_key} className="rounded-sm border border-slate-200 bg-slate-50/40 p-3.5">
+                                        <div className="flex items-center justify-between mb-1.5">
+                                            <label className="text-xs font-semibold text-slate-800">{row.label}</label>
+                                            <span className="font-mono text-[10px] text-slate-400">{row.setting_key}</span>
+                                        </div>
+                                        {row.value_type === 'boolean' ? (
+                                            <Select
+                                                value={row.setting_value || 'false'}
+                                                onChange={(e) => handleChange(row.setting_key, e.target.value)}
+                                            >
+                                                <option value="true">Aktif</option>
+                                                <option value="false">Nonaktif</option>
+                                            </Select>
+                                        ) : row.value_type === 'time' ? (
+                                            <Input
+                                                type="time"
+                                                value={row.setting_value || ''}
+                                                onChange={(e) => handleChange(row.setting_key, e.target.value)}
+                                            />
+                                        ) : row.value_type === 'integer' ? (
+                                            <Input
+                                                type="number"
+                                                min="0"
+                                                value={row.setting_value || '0'}
+                                                onChange={(e) => handleChange(row.setting_key, e.target.value)}
+                                            />
+                                        ) : (
+                                            <Input
+                                                type="text"
+                                                value={row.setting_value || ''}
+                                                onChange={(e) => handleChange(row.setting_key, e.target.value)}
+                                            />
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                            <div className="flex items-center justify-between border-t border-slate-200 pt-4">
+                                <span className="text-xs text-slate-500">Perubahan berlaku langsung untuk seluruh modul terkait.</span>
+                                <Button type="submit" disabled={saving}>
+                                    {saving ? 'Menyimpan...' : 'Simpan Pengaturan'}
+                                </Button>
+                            </div>
+                        </form>
+                    )}
+                </div>
             </div>
         </AppLayout>
     );
