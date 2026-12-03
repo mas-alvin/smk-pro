@@ -43,6 +43,15 @@ class CardTemplateController extends Controller
         ]);
     }
 
+    public function activeTemplates(Request $request): JsonResponse
+    {
+        $targetType = $request->string('target_type', 'STUDENT')->toString();
+
+        return response()->json([
+            'data' => $this->service->getForPrinting($targetType),
+        ]);
+    }
+
     public function store(StoreCardTemplateRequest $request): JsonResponse
     {
         $result = $this->service->create($request->validated(), $request->file('background_image'));

@@ -28,6 +28,11 @@ class StoreAttendanceRuleRequest extends FormRequest
             'night_curfew' => ['nullable', 'string', 'max:8'],
             'debounce_seconds' => ['required', 'integer', 'min:1', 'max:300'],
             'status' => ['nullable', Rule::in(['ACTIVE', 'INACTIVE'])],
+            'auto_alpha_enabled' => ['nullable', 'boolean'],
+            'auto_alpha_cron' => ['nullable', 'string', 'max:60'],
+            'curfew_check_enabled' => ['nullable', 'boolean'],
+            'curfew_cron' => ['nullable', 'string', 'max:60'],
+            'notify_guardian_on_alpha' => ['nullable', 'boolean'],
         ];
     }
 }

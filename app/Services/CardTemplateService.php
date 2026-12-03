@@ -41,6 +41,23 @@ class CardTemplateService
     }
 
     /**
+     * @return array<int, CardTemplate>
+     */
+    public function getForPrinting(string $targetType = 'STUDENT'): array
+    {
+        $normalized = in_array(strtoupper($targetType), ['STUDENT', 'TEACHER', 'STAFF'], true)
+            ? strtoupper($targetType)
+            : 'STUDENT';
+
+        return CardTemplate::query()
+            ->whereIn('target_type', [$normalized, 'ALL'])
+            ->orderByDesc('is_active')
+            ->orderByDesc('id')
+            ->get()
+            ->all();
+    }
+
+    /**
      * @return array<string, int>
      */
     public function getSummary(): array

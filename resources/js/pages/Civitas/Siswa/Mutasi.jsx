@@ -8,6 +8,7 @@ import StatCard from '../../../components/common/StatCard';
 import DataTable from '../../../components/tables/DataTable';
 import Modal from '../../../components/common/Modal';
 import Button from '../../../components/ui/Button';
+import Combobox from '../../../components/ui/Combobox';
 import Input from '../../../components/ui/Input';
 import Select from '../../../components/ui/Select';
 import Textarea from '../../../components/ui/Textarea';
@@ -488,14 +489,17 @@ export default function CivitasSiswaMutasi() {
                         </>
                     ) : (
                         <>
-                            <Select
+                            <Combobox
                                 label="Pilih Siswa Aktif"
                                 required
+                                placeholder="Cari nama siswa atau kelas..."
+                                searchPlaceholder="Ketik nama siswa atau rombel..."
                                 value={form.person_id}
-                                onChange={(e) => setForm((p) => ({ ...p, person_id: e.target.value }))}
+                                onChange={(val) => setForm((p) => ({ ...p, person_id: val }))}
                                 options={activeStudents.map((s) => ({
                                     value: String(s.id),
-                                    label: `${s.full_name} — ${s.class_name} (Unit SMK ${s.unit_placement})`,
+                                    label: s.full_name,
+                                    description: `${s.class_name || '-'} • Unit SMK ${s.unit_placement || '-'}`,
                                 }))}
                             />
                             {form.mutation_type === 'MUTATION_OUT' ? (

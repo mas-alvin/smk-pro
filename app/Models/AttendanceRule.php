@@ -21,12 +21,23 @@ class AttendanceRule extends Model
         'night_curfew',
         'debounce_seconds',
         'status',
+        'auto_alpha_enabled',
+        'auto_alpha_cron',
+        'curfew_check_enabled',
+        'curfew_cron',
+        'notify_guardian_on_alpha',
+        'last_cron_run_at',
+        'last_cron_summary',
     ];
 
     protected function casts(): array
     {
         return [
             'debounce_seconds' => 'integer',
+            'auto_alpha_enabled' => 'boolean',
+            'curfew_check_enabled' => 'boolean',
+            'notify_guardian_on_alpha' => 'boolean',
+            'last_cron_run_at' => 'datetime',
         ];
     }
 }

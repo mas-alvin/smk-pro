@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { Briefcase, Camera, Edit3, Mail, MapPin, ShieldCheck, User } from 'lucide-react';
+import { Briefcase, Camera, Edit3, Mail, MapPin, Printer, ShieldCheck, User } from 'lucide-react';
 import { toast } from 'react-toastify';
 import AppLayout from '../../../layouts/AppLayout';
 import PageHeader from '../../../components/common/PageHeader';
 import DataTable from '../../../components/tables/DataTable';
 import Modal from '../../../components/common/Modal';
+import CardPrintModal from '../../../components/common/CardPrintModal';
 import { Badge, Button, Input, Select, Tabs } from '../../../components/ui';
 import {
     patchTeacherAfterMutation,
@@ -33,6 +34,7 @@ export default function CivitasGuruShow({ teacherId = '1' }) {
     const [activeTab, setActiveTab] = useState('biodata');
     const [photoPreview, setPhotoPreview] = useState(cachedDetail?.photo || null);
     const [showEditModal, setShowEditModal] = useState(false);
+    const [showPrintModal, setShowPrintModal] = useState(false);
     const [editForm, setEditForm] = useState({});
     const fileInputRef = useRef(null);
     const seqRef = useRef(0);
@@ -225,13 +227,14 @@ export default function CivitasGuruShow({ teacherId = '1' }) {
                     <aside className="lg:col-span-4 bg-white rounded-sm border border-slate-200/90 shadow-2xs overflow-hidden">
                         <div className="p-5 flex flex-col items-center text-center border-b border-slate-100">
                             <div className="relative group w-32 h-36 rounded-sm border border-slate-200 bg-slate-50 overflow-hidden flex items-center justify-center shadow-2xs">
-                                {photoPreview ? (
-                                    <img src={photoPreview} alt={teacherData.full_name} className="w-full h-full object-cover" />
-                                ) : (
-                                    <div className="w-full h-full bg-emerald-50/70 text-[#044735] flex flex-col items-center justify-center font-bold text-3xl">
-                                        {initials}
-                                    </div>
-                                )}
+                                <img
+                                    src={photoPreview || '/images/default-avatar.svg'}
+                                    alt={teacherData.full_name}
+                                    onError={(e) => {
+                                        e.currentTarget.src = '/images/default-avatar.svg';
+                                    }}
+                                    className="w-full h-full object-cover"
+                                />
                                 <button
                                     type="button"
                                     onClick={() => fileInputRef.current?.click()}
@@ -267,7 +270,7 @@ export default function CivitasGuruShow({ teacherId = '1' }) {
                                 <span className="font-mono text-slate-700 truncate max-w-[180px]">{teacherData.sso_account || '-'}</span>
                             </div>
 
-                            <div className="pt-3 border-t border-slate-100">
+                            <div className="pt-3 grid grid-cols-1 gap-2 border-t border-slate-100">
                                 <Button
                                     variant="primary"
                                     size="sm"
@@ -276,6 +279,15 @@ export default function CivitasGuruShow({ teacherId = '1' }) {
                                     className="w-full justify-center"
                                 >
                                     Edit Profil Guru
+                                </Button>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    leftIcon={Printer}
+                                    onClick={() => setShowPrintModal(true)}
+                                    className="w-full justify-center"
+                                >
+                                    Cetak Kartu Guru
                                 </Button>
                             </div>
                         </div>
@@ -406,6 +418,13 @@ export default function CivitasGuruShow({ teacherId = '1' }) {
                     </div>
                 </form>
             </Modal>
+
+            <CardPrintModal
+                open={showPrintModal}
+                onClose={() => setShowPrintModal(false)}
+                person={{ ...teacherData, photo: photoPreview }}
+                targetType="TEACHER"
+            />
         </AppLayout>
     );
 }

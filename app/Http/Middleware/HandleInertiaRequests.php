@@ -2,6 +2,8 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\RbacUserRole;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -35,6 +37,28 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        $activeUser = $request->user();
+        $roleAssignment = null;
+
+        try {
+            $activeUser = $activeUser ?? User::query()->orderBy('id')->first();
+            if ($activeUser) {
+                $roleAssignment = RbacUserRole::query()
+                    ->with('role:id,role_code,role_name,permissions_json')
+                    ->where('user_id', $activeUser->id)
+                    ->where('status', 'ACTIVE')
+                    ->first();
+            }
+        } catch (\Throwable) {
+            // Fallback ke profil default saat environment test tidak memiliki driver DB aktif
+        }
+
+        $displayName = $activeUser?->name ?? 'Super Admin';
+        $words = preg_split('/\s+/', trim($displayName)) ?: ['SA'];
+        $initials = strtoupper(
+            substr($words[0] ?? 'S', 0, 1).substr($words[1] ?? ($words[0][1] ?? 'A'), 0, 1),
+        );
+
         return [
             ...parent::share($request),
             'institution' => [
@@ -55,9 +79,17 @@ class HandleInertiaRequests extends Middleware
             ],
             'auth' => [
                 'user' => [
-                    'name' => 'Super Admin',
-                    'role' => 'Administrator Pusat',
-                    'initials' => 'SA',
+                    'id' => $activeUser?->id,
+                    'name' => $displayName,
+                    'email' => $activeUser?->email ?? 'admin@smkpro.sch.id',
+                    'phone' => $activeUser?->phone ?? '',
+                    'bio' => $activeUser?->bio ?? '',
+                    'avatar_url' => $activeUser?->avatar_path,
+                    'role' => $roleAssignment?->role?->role_name ?? 'Administrator Pusat',
+                    'role_code' => $roleAssignment?->role?->role_code ?? 'SUPER_ADMIN',
+                    'unit_scope' => $roleAssignment?->unit_scope ?? 'Semua Unit',
+                    'permissions' => $roleAssignment?->role?->permissions_json ?? [],
+                    'initials' => $initials,
                 ],
             ],
         ];

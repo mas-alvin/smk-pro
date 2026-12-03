@@ -18,6 +18,7 @@ use App\Http\Controllers\NotificationLogController;
 use App\Http\Controllers\PermissionTypeController;
 use App\Http\Controllers\PersonCredentialController;
 use App\Http\Controllers\PointCategoryController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PromotionGraduationController;
 use App\Http\Controllers\RbacController;
 use App\Http\Controllers\SchoolClassController;
@@ -35,6 +36,9 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [AnalyticsDashboardController::class, 'index'])->name('home');
 Route::get('/admin/dashboard', [AnalyticsDashboardController::class, 'index'])->name('admin.dashboard');
 Route::get('/admin/dashboard/summary', [AnalyticsDashboardController::class, 'summary'])->name('admin.dashboard.summary');
+Route::get('/profil', [ProfileController::class, 'index'])->name('profil');
+Route::post('/profil', [ProfileController::class, 'update'])->name('profil.update');
+Route::put('/profil/password', [ProfileController::class, 'updatePassword'])->name('profil.password');
 
 // Modul SMK Akademik & Kurikulum (Pure React Redux State)
 Route::prefix('akademik')->name('akademik.')->group(function () {
@@ -235,6 +239,8 @@ Route::prefix('presensi')->name('presensi.')->group(function () {
     Route::post('/jadwal', [AttendanceRuleController::class, 'store'])->name('jadwal.store');
     Route::put('/jadwal/{rule}', [AttendanceRuleController::class, 'update'])->whereNumber('rule')->name('jadwal.update');
     Route::delete('/jadwal/{rule}', [AttendanceRuleController::class, 'destroy'])->whereNumber('rule')->name('jadwal.destroy');
+    Route::post('/jadwal/run-cron', [AttendanceRuleController::class, 'runCron'])->name('jadwal.run-cron');
+    Route::post('/jadwal/{rule}/run-cron', [AttendanceRuleController::class, 'runCron'])->whereNumber('rule')->name('jadwal.rule.run-cron');
 
     Route::get('/notifikasi', [NotificationLogController::class, 'index'])->name('notifikasi');
     Route::get('/notifikasi/records', [NotificationLogController::class, 'records'])->name('notifikasi.records');
@@ -260,6 +266,7 @@ Route::prefix('pengaturan')->name('pengaturan.')->group(function () {
     Route::get('/rbac/records', [RbacController::class, 'records'])->name('rbac.records');
     Route::get('/rbac/roles/{role}', [RbacController::class, 'showRole'])->whereNumber('role')->name('rbac.roles.show');
     Route::post('/rbac/roles', [RbacController::class, 'storeRole'])->name('rbac.roles.store');
+    Route::put('/rbac/roles/{role}', [RbacController::class, 'updateRole'])->whereNumber('role')->name('rbac.roles.update');
     Route::post('/rbac/assign', [RbacController::class, 'assignUser'])->name('rbac.assign');
     Route::delete('/rbac/assign/{assignment}', [RbacController::class, 'revokeAssignment'])->whereNumber('assignment')->name('rbac.revoke');
 
@@ -269,6 +276,7 @@ Route::prefix('pengaturan')->name('pengaturan.')->group(function () {
 
     Route::get('/kartu', [CardTemplateController::class, 'index'])->name('kartu');
     Route::get('/kartu/records', [CardTemplateController::class, 'records'])->name('kartu.records');
+    Route::get('/kartu/aktif', [CardTemplateController::class, 'activeTemplates'])->name('kartu.aktif');
     Route::get('/kartu/{template}', [CardTemplateController::class, 'show'])->whereNumber('template')->name('kartu.show');
     Route::post('/kartu', [CardTemplateController::class, 'store'])->name('kartu.store');
     Route::post('/kartu/{template}', [CardTemplateController::class, 'update'])->whereNumber('template')->name('kartu.update');

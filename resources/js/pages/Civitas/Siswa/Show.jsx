@@ -8,6 +8,7 @@ import {
     IdCard,
     MapPin,
     Phone,
+    Printer,
     ShieldCheck,
     User,
 } from 'lucide-react';
@@ -16,6 +17,7 @@ import AppLayout from '../../../layouts/AppLayout';
 import PageHeader from '../../../components/common/PageHeader';
 import DataTable from '../../../components/tables/DataTable';
 import Modal from '../../../components/common/Modal';
+import CardPrintModal from '../../../components/common/CardPrintModal';
 import { Badge, Button, Input, Select, Tabs } from '../../../components/ui';
 import {
     patchStudentAfterMutation,
@@ -58,6 +60,7 @@ export default function CivitasSiswaShow({ studentId = '1' }) {
     const [activeTab, setActiveTab] = useState('biodata');
     const [photoPreview, setPhotoPreview] = useState(cachedDetail?.photo || null);
     const [showEditModal, setShowEditModal] = useState(false);
+    const [showPrintModal, setShowPrintModal] = useState(false);
     const [profileForm, setProfileForm] = useState({});
     const fileInputRef = useRef(null);
     const seqRef = useRef(0);
@@ -277,12 +280,15 @@ export default function CivitasSiswaShow({ studentId = '1' }) {
                     <aside className="lg:col-span-4 bg-white rounded-sm border border-slate-200/90 shadow-2xs overflow-hidden">
                         <div className="p-5 text-center border-b border-slate-100 bg-slate-50/60">
                             <div className="relative inline-block">
-                                <div className="w-24 h-24 rounded-full bg-emerald-700 text-white text-2xl font-bold flex items-center justify-center overflow-hidden mx-auto border-4 border-white shadow-sm">
-                                    {photoPreview ? (
-                                        <img src={photoPreview} alt={studentData.full_name} className="w-full h-full object-cover" />
-                                    ) : (
-                                        initials
-                                    )}
+                                <div className="w-24 h-24 rounded-full bg-slate-100 flex items-center justify-center overflow-hidden mx-auto border-4 border-white shadow-sm">
+                                    <img
+                                        src={photoPreview || '/images/default-avatar.svg'}
+                                        alt={studentData.full_name}
+                                        onError={(e) => {
+                                            e.currentTarget.src = '/images/default-avatar.svg';
+                                        }}
+                                        className="w-full h-full object-cover"
+                                    />
                                 </div>
                                 <button
                                     type="button"
@@ -343,6 +349,15 @@ export default function CivitasSiswaShow({ studentId = '1' }) {
                                     className="w-full justify-center"
                                 >
                                     Edit Biodata
+                                </Button>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    leftIcon={Printer}
+                                    onClick={() => setShowPrintModal(true)}
+                                    className="col-span-2 w-full justify-center"
+                                >
+                                    Cetak Kartu Siswa
                                 </Button>
                             </div>
                         </div>
@@ -488,6 +503,13 @@ export default function CivitasSiswaShow({ studentId = '1' }) {
                     </div>
                 </form>
             </Modal>
+
+            <CardPrintModal
+                open={showPrintModal}
+                onClose={() => setShowPrintModal(false)}
+                person={{ ...studentData, photo: photoPreview }}
+                targetType="STUDENT"
+            />
         </AppLayout>
     );
 }

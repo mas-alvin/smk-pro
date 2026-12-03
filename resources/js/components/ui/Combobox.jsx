@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Check, ChevronsUpDown, Search, X } from 'lucide-react';
 
 export default function Combobox({
@@ -20,11 +21,42 @@ export default function Combobox({
 }) {
     const [open, setOpen] = useState(false);
     const [query, setQuery] = useState('');
+    const [menuPos, setMenuPos] = useState({ top: 0, left: 0, width: 280, openUp: false });
     const rootRef = useRef(null);
+    const triggerRef = useRef(null);
+    const menuRef = useRef(null);
+
+    const updateMenuPosition = useCallback(() => {
+        if (!triggerRef.current || typeof window === 'undefined') return;
+        const rect = triggerRef.current.getBoundingClientRect();
+        const estimatedHeight = 280;
+        const spaceBelow = window.innerHeight - rect.bottom;
+        const spaceAbove = rect.top;
+        const openUp = spaceBelow < estimatedHeight && spaceAbove > spaceBelow;
+        setMenuPos({
+            top: openUp ? Math.max(8, rect.top - 4) : Math.min(window.innerHeight - 8, rect.bottom + 4),
+            left: Math.max(8, rect.left),
+            width: Math.max(220, rect.width),
+            openUp,
+        });
+    }, []);
+
+    useEffect(() => {
+        if (!open) return undefined;
+        updateMenuPosition();
+        window.addEventListener('resize', updateMenuPosition);
+        window.addEventListener('scroll', updateMenuPosition, true);
+        return () => {
+            window.removeEventListener('resize', updateMenuPosition);
+            window.removeEventListener('scroll', updateMenuPosition, true);
+        };
+    }, [open, updateMenuPosition]);
 
     useEffect(() => {
         const handleOutsideClick = (event) => {
-            if (rootRef.current && !rootRef.current.contains(event.target)) {
+            const inRoot = rootRef.current && rootRef.current.contains(event.target);
+            const inMenu = menuRef.current && menuRef.current.contains(event.target);
+            if (!inRoot && !inMenu) {
                 setOpen(false);
             }
         };
@@ -103,6 +135,7 @@ export default function Combobox({
             ) : null}
 
             <button
+                ref={triggerRef}
                 type="button"
                 disabled={disabled}
                 onClick={() => !disabled && setOpen((prev) => !prev)}
@@ -150,51 +183,64 @@ export default function Combobox({
                 </div>
             </button>
 
-            {open ? (
-                <div className="absolute left-0 right-0 z-40 mt-1 rounded-sm border border-slate-200 bg-white shadow-lg overflow-hidden">
-                    <div className="flex items-center gap-2 px-3 py-2 border-b border-slate-100 bg-slate-50/70">
-                        <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                        <input
-                            type="text"
-                            autoFocus
-                            value={query}
-                            onChange={(e) => setQuery(e.target.value)}
-                            placeholder={searchPlaceholder}
-                            className="w-full bg-transparent text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none"
-                        />
-                    </div>
+            {open && typeof document !== 'undefined'
+                ? createPortal(
+                      <div
+                          ref={menuRef}
+                          style={{
+                              position: 'fixed',
+                              top: `${menuPos.top}px`,
+                              left: `${menuPos.left}px`,
+                              width: `${menuPos.width}px`,
+                              transform: menuPos.openUp ? 'translateY(-100%)' : undefined,
+                          }}
+                          className="z-[9999] rounded-sm border border-slate-200 bg-white shadow-xl overflow-hidden"
+                      >
+                          <div className="flex items-center gap-2 px-3 py-2 border-b border-slate-100 bg-slate-50/70">
+                              <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                              <input
+                                  type="text"
+                                  autoFocus
+                                  value={query}
+                                  onChange={(e) => setQuery(e.target.value)}
+                                  placeholder={searchPlaceholder}
+                                  className="w-full bg-transparent text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none"
+                              />
+                          </div>
 
-                    <div className="max-h-56 overflow-y-auto p-1 space-y-0.5">
-                        {filteredOptions.length === 0 ? (
-                            <p className="px-3 py-4 text-center text-xs text-slate-400">{emptyText}</p>
-                        ) : (
-                            filteredOptions.map((opt) => {
-                                const isSelected = selectedValues.includes(opt.value);
-                                return (
-                                    <button
-                                        key={String(opt.value)}
-                                        type="button"
-                                        onClick={() => handleSelect(opt.value)}
-                                        className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-sm text-left text-xs transition-colors cursor-pointer ${
-                                            isSelected
-                                                ? 'bg-emerald-50 text-emerald-800 font-semibold'
-                                                : 'text-slate-700 hover:bg-slate-50'
-                                        }`}
-                                    >
-                                        <div className="min-w-0">
-                                            <p className="truncate">{opt.label}</p>
-                                            {opt.description ? (
-                                                <p className="text-[10px] text-slate-400 truncate">{opt.description}</p>
-                                            ) : null}
-                                        </div>
-                                        {isSelected ? <Check className="w-3.5 h-3.5 text-emerald-700 shrink-0" /> : null}
-                                    </button>
-                                );
-                            })
-                        )}
-                    </div>
-                </div>
-            ) : null}
+                          <div className="max-h-56 overflow-y-auto p-1 space-y-0.5">
+                              {filteredOptions.length === 0 ? (
+                                  <p className="px-3 py-4 text-center text-xs text-slate-400">{emptyText}</p>
+                              ) : (
+                                  filteredOptions.map((opt) => {
+                                      const isSelected = selectedValues.includes(opt.value);
+                                      return (
+                                          <button
+                                              key={String(opt.value)}
+                                              type="button"
+                                              onClick={() => handleSelect(opt.value)}
+                                              className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-sm text-left text-xs transition-colors cursor-pointer ${
+                                                  isSelected
+                                                      ? 'bg-emerald-50 text-emerald-800 font-semibold'
+                                                      : 'text-slate-700 hover:bg-slate-50'
+                                              }`}
+                                          >
+                                              <div className="min-w-0">
+                                                  <p className="truncate">{opt.label}</p>
+                                                  {opt.description ? (
+                                                      <p className="text-[10px] text-slate-400 truncate">{opt.description}</p>
+                                                  ) : null}
+                                              </div>
+                                              {isSelected ? <Check className="w-3.5 h-3.5 text-emerald-700 shrink-0" /> : null}
+                                          </button>
+                                      );
+                                  })
+                              )}
+                          </div>
+                      </div>,
+                      document.body,
+                  )
+                : null}
 
             {error ? (
                 <p className="text-[11px] font-medium text-rose-600">{error}</p>

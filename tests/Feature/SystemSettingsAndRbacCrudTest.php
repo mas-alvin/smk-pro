@@ -94,6 +94,17 @@ class SystemSettingsAndRbacCrudTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.description', 'Role khusus pengujian sistem.');
 
+        $this->actingAs($admin)
+            ->putJson("/pengaturan/rbac/roles/{$roleId}", [
+                'role_name' => 'Petugas Uji Diperbarui',
+                'scope_label' => 'Semua Unit',
+                'permissions_json' => ['dashboard.view', 'civitas.siswa.manage', 'presensi.monitoring.view'],
+                'description' => 'Deskripsi diperbarui untuk pengujian.',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.role_name', 'Petugas Uji Diperbarui')
+            ->assertJsonCount(3, 'data.permissions_json');
+
         $assignRes = $this->actingAs($admin)->postJson('/pengaturan/rbac/assign', [
             'user_id' => $targetUser->id,
             'rbac_role_id' => $roleId,
@@ -106,7 +117,7 @@ class SystemSettingsAndRbacCrudTest extends TestCase
         $this->actingAs($admin)
             ->getJson('/pengaturan/rbac/records')
             ->assertOk()
-            ->assertJsonStructure(['roles', 'assignments', 'user_options', 'summary']);
+            ->assertJsonStructure(['roles', 'assignments', 'user_options', 'permission_catalog', 'summary']);
 
         $this->actingAs($admin)
             ->deleteJson("/pengaturan/rbac/assign/{$assignmentId}")

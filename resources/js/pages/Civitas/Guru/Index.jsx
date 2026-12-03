@@ -1,13 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, usePage } from '@inertiajs/react';
 import { useDispatch, useSelector } from 'react-redux';
-import { Award, BookOpen, Camera, Edit3, Eye, GitBranch, Plus, ShieldCheck, Trash2, Users } from 'lucide-react';
+import { Award, BookOpen, Camera, Edit3, Eye, GitBranch, Plus, Printer, ShieldCheck, Trash2, Users } from 'lucide-react';
 import { toast } from 'react-toastify';
 import AppLayout from '../../../layouts/AppLayout';
 import PageHeader from '../../../components/common/PageHeader';
 import StatCard from '../../../components/common/StatCard';
 import DataTable from '../../../components/tables/DataTable';
 import Modal from '../../../components/common/Modal';
+import CardPrintModal from '../../../components/common/CardPrintModal';
 import { Badge, Button, Input, Select, Tabs } from '../../../components/ui';
 import {
     patchTeacherAfterMutation,
@@ -71,6 +72,7 @@ export default function CivitasGuruIndex() {
     const [isTableLoading, setIsTableLoading] = useState(true);
 
     const [showModal, setShowModal] = useState(false);
+    const [printTeacher, setPrintTeacher] = useState(null);
     const [isEditLoading, setIsEditLoading] = useState(false);
     const [editingId, setEditingId] = useState(null);
     const [formTab, setFormTab] = useState('personal');
@@ -332,9 +334,14 @@ export default function CivitasGuruIndex() {
                 accessorKey: 'full_name',
                 cell: ({ row }) => (
                     <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-emerald-50 border border-emerald-200/70 text-[#044735] text-xs font-bold flex items-center justify-center shrink-0">
-                            {row.original.full_name?.charAt(0) || 'G'}
-                        </div>
+                        <img
+                            src={detailsCache[String(row.original.id)]?.photo || '/images/default-avatar.svg'}
+                            alt={row.original.full_name}
+                            onError={(e) => {
+                                e.currentTarget.src = '/images/default-avatar.svg';
+                            }}
+                            className="w-8 h-8 rounded-full object-cover bg-slate-100 border border-emerald-200/70 shrink-0"
+                        />
                         <div>
                             <Link href={`/civitas/guru/${row.original.id}`} className="font-semibold text-slate-900 hover:text-emerald-700">
                                 {row.original.full_name}
@@ -400,6 +407,14 @@ export default function CivitasGuruIndex() {
                 enableSorting: false,
                 cell: ({ row }) => (
                     <div className="inline-flex items-center justify-end gap-1">
+                        <button
+                            type="button"
+                            title="Cetak Kartu Guru"
+                            onClick={() => setPrintTeacher(row.original)}
+                            className="p-1.5 rounded-sm text-slate-400 hover:text-purple-700 hover:bg-purple-50 transition-colors cursor-pointer"
+                        >
+                            <Printer className="w-3.5 h-3.5" />
+                        </button>
                         <Link
                             href={`/civitas/guru/${row.original.id}`}
                             title="Detail Guru"
@@ -544,11 +559,14 @@ export default function CivitasGuruIndex() {
                                 <div className="space-y-3.5">
                                     <div className="flex items-center gap-4 pb-3 border-b border-slate-100">
                                         <div className="w-16 h-16 rounded-sm border border-slate-200 bg-slate-50 flex items-center justify-center overflow-hidden shrink-0">
-                                            {formData.photo ? (
-                                                <img src={formData.photo} alt="Preview" className="w-full h-full object-cover" />
-                                            ) : (
-                                                <span className="text-lg font-bold text-slate-400">{formData.full_name?.charAt(0) || 'G'}</span>
-                                            )}
+                                            <img
+                                                src={formData.photo || '/images/default-avatar.svg'}
+                                                alt="Preview"
+                                                onError={(e) => {
+                                                    e.currentTarget.src = '/images/default-avatar.svg';
+                                                }}
+                                                className="w-full h-full object-cover"
+                                            />
                                         </div>
                                         <div>
                                             <p className="text-xs font-semibold text-slate-800">Foto Profil Pendidik</p>
@@ -703,6 +721,13 @@ export default function CivitasGuruIndex() {
                     </form>
                 )}
             </Modal>
+
+            <CardPrintModal
+                open={Boolean(printTeacher)}
+                onClose={() => setPrintTeacher(null)}
+                person={printTeacher}
+                targetType="TEACHER"
+            />
         </AppLayout>
     );
 }

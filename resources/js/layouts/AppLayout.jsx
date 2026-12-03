@@ -26,6 +26,7 @@ import {
     Settings,
     ShieldAlert,
     Trophy,
+    User,
     UserCheck,
     Users,
     X,
@@ -192,7 +193,7 @@ function SidebarContent({ mobile = false }) {
         isPath('/presensi/notifikasi');
     const isLembagaActive = isPath('/pengaturan/lembaga') || isPath('/pengaturan/satelit');
     const isSistemActive =
-        isPath('/pengaturan/rbac') || isPath('/pengaturan/setting') || isPath('/pengaturan/kartu') || isExact('/pengaturan') || isExact('/setting');
+        isPath('/pengaturan/rbac') || isPath('/pengaturan/setting') || isPath('/pengaturan/kartu') || isPath('/profil') || isExact('/pengaturan') || isExact('/setting');
 
     return (
         <aside className="w-full bg-[#044735] border-r border-emerald-950/30 text-white flex flex-col h-screen shrink-0 overflow-hidden select-none">
@@ -484,17 +485,25 @@ function SidebarContent({ mobile = false }) {
                     >
                         Pengaturan Sistem
                     </SidebarSubItem>
+                    <SidebarSubItem href="/profil" active={isPath('/profil')} onClick={closeMobile}>
+                        Profil Akun Saya
+                    </SidebarSubItem>
                 </SidebarNavGroup>
             </div>
 
             {/* Dark Sidebar Profile Footer */}
             <div className="p-3 border-t border-white/15 shrink-0 bg-black/15">
                 <div className="desktop-sidebar-profile-wrap flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5 min-w-0">
+                    <Link href="/profil" onClick={closeMobile} className="flex items-center gap-2.5 min-w-0 hover:opacity-90 transition-opacity">
                         <div className="relative shrink-0">
-                            <div className="w-8 h-8 rounded-full bg-white/15 text-white border border-white/25 font-bold flex items-center justify-center text-xs">
-                                {user.initials}
-                            </div>
+                            <img
+                                src={user.avatar_url || '/images/default-avatar.svg'}
+                                alt={user.name}
+                                onError={(e) => {
+                                    e.currentTarget.src = '/images/default-avatar.svg';
+                                }}
+                                className="w-8 h-8 rounded-full object-cover bg-white/15 border border-white/25"
+                            />
                             <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-lime-400 border-2 border-[#044735] rounded-full" />
                         </div>
 
@@ -504,7 +513,7 @@ function SidebarContent({ mobile = false }) {
                                 {user.role}
                             </p>
                         </div>
-                    </div>
+                    </Link>
 
                     <Link
                         href="/"
@@ -537,6 +546,7 @@ const QUICK_LINKS = [
     { label: 'Notifikasi Wali & Pesan', desc: 'WhatsApp & Aplikasi Pesan Wali Mandiri', href: '/presensi/notifikasi', icon: MessageSquare },
     { label: 'Role & Hak Akses', desc: 'RBAC multi-role lintas modul', href: '/pengaturan/rbac', icon: Lock },
     { label: 'Manajemen Kartu', desc: 'Upload template kartu & atur posisi layout', href: '/pengaturan/kartu', icon: CreditCard },
+    { label: 'Profil Akun Saya', desc: 'Ubah data profil, foto, dan kata sandi akun aktif', href: '/profil', icon: User },
 ];
 
 export default function AppLayout({ title, breadcrumb = [], children }) {
@@ -709,10 +719,19 @@ export default function AppLayout({ title, breadcrumb = [], children }) {
                             ) : null}
                         </div>
 
-                        <div className="hidden sm:flex items-center gap-2 pl-2.5 border-l border-slate-200">
-                            <div className="w-7 h-7 rounded-full bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-bold flex items-center justify-center shrink-0">
-                                {user.initials}
-                            </div>
+                        <Link
+                            href="/profil"
+                            title="Buka Profil Akun"
+                            className="hidden sm:flex items-center gap-2 pl-2.5 border-l border-slate-200 hover:opacity-85 transition-opacity"
+                        >
+                            <img
+                                src={user.avatar_url || '/images/default-avatar.svg'}
+                                alt={user.name}
+                                onError={(e) => {
+                                    e.currentTarget.src = '/images/default-avatar.svg';
+                                }}
+                                className="w-7 h-7 rounded-full object-cover bg-slate-100 border border-slate-200 shrink-0"
+                            />
                             <div className="leading-tight hidden lg:block">
                                 <p className="text-xs font-semibold text-slate-800 truncate max-w-[160px]">{user.name}</p>
                                 <p className="text-[10px] font-medium text-emerald-700 flex items-center gap-1">
@@ -720,7 +739,7 @@ export default function AppLayout({ title, breadcrumb = [], children }) {
                                     SSO Aktif ({user.role})
                                 </p>
                             </div>
-                        </div>
+                        </Link>
                     </div>
                 </header>
 
