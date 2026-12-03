@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AcademicCalendarEventController;
 use App\Http\Controllers\AcademicYearController;
 use App\Http\Controllers\MajorController;
 use App\Http\Controllers\SchoolClassController;
@@ -52,7 +53,13 @@ Route::prefix('akademik')->name('akademik.')->group(function () {
     Route::post('/mapel', [SubjectController::class, 'store'])->name('mapel.store');
     Route::put('/mapel/{subject}', [SubjectController::class, 'update'])->whereNumber('subject')->name('mapel.update');
     Route::delete('/mapel/{subject}', [SubjectController::class, 'destroy'])->whereNumber('subject')->name('mapel.destroy');
-    Route::inertia('/kalender', 'Akademik/Kalender')->name('kalender');
+    Route::get('/kalender', [AcademicCalendarEventController::class, 'index'])->name('kalender');
+    Route::get('/kalender/records', [AcademicCalendarEventController::class, 'records'])->name('kalender.records');
+    Route::get('/kalender/month', [AcademicCalendarEventController::class, 'month'])->name('kalender.month');
+    Route::get('/kalender/{calendarEvent}', [AcademicCalendarEventController::class, 'show'])->whereNumber('calendarEvent')->name('kalender.show');
+    Route::post('/kalender', [AcademicCalendarEventController::class, 'store'])->name('kalender.store');
+    Route::put('/kalender/{calendarEvent}', [AcademicCalendarEventController::class, 'update'])->whereNumber('calendarEvent')->name('kalender.update');
+    Route::delete('/kalender/{calendarEvent}', [AcademicCalendarEventController::class, 'destroy'])->whereNumber('calendarEvent')->name('kalender.destroy');
     Route::inertia('/kenaikan', 'Akademik/KenaikanKelulusan')->name('kenaikan');
     Route::inertia('/sesi', 'Akademik/Jadwal')->name('sesi');
 });
@@ -132,6 +139,6 @@ Route::prefix('admin/akademik')->group(function () {
     Route::get('/jurusan', [MajorController::class, 'index']);
     Route::get('/rombel', [SchoolClassController::class, 'index']);
     Route::get('/mapel', [SubjectController::class, 'index']);
-    Route::inertia('/kalender', 'Akademik/Kalender');
+    Route::get('/kalender', [AcademicCalendarEventController::class, 'index']);
     Route::inertia('/kenaikan', 'Akademik/KenaikanKelulusan');
 });
