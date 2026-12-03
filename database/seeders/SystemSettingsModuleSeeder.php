@@ -113,10 +113,26 @@ class SystemSettingsModuleSeeder extends Seeder
         }
 
         $defaults = [
-            ['setting_key' => 'school_name', 'setting_group' => 'GENERAL', 'label' => 'Nama Lembaga', 'setting_value' => "SMK Al-Mujtama' Pro", 'value_type' => 'string'],
-            ['setting_key' => 'wa_gateway_enabled', 'setting_group' => 'NOTIFICATION', 'label' => 'Aktifkan Gateway WhatsApp Wali', 'setting_value' => 'true', 'value_type' => 'boolean'],
-            ['setting_key' => 'auto_absent_cutoff', 'setting_group' => 'ATTENDANCE', 'label' => 'Batas Waktu Cutoff Alpa Harian', 'setting_value' => '08:30', 'value_type' => 'string'],
+            ['setting_key' => 'school_name', 'setting_group' => 'GENERAL', 'label' => 'Nama Resmi Lembaga', 'setting_value' => "SMK Al-Mujtama' Pro", 'value_type' => 'string'],
+            ['setting_key' => 'academic_year_label', 'setting_group' => 'GENERAL', 'label' => 'Tahun Ajaran Aktif', 'setting_value' => '2026/2027', 'value_type' => 'string'],
+            ['setting_key' => 'active_semester', 'setting_group' => 'GENERAL', 'label' => 'Semester Aktif', 'setting_value' => 'GANJIL', 'value_type' => 'string'],
+            ['setting_key' => 'maintenance_mode', 'setting_group' => 'GENERAL', 'label' => 'Mode Pemeliharaan Sistem', 'setting_value' => 'false', 'value_type' => 'boolean'],
+
+            ['setting_key' => 'gate_open_time', 'setting_group' => 'ATTENDANCE', 'label' => 'Jam Buka Gerbang Pagi', 'setting_value' => '05:30', 'value_type' => 'time'],
+            ['setting_key' => 'gate_ontime_limit', 'setting_group' => 'ATTENDANCE', 'label' => 'Batas Jam Tepat Waktu', 'setting_value' => '07:00', 'value_type' => 'time'],
+            ['setting_key' => 'gate_tolerance_minutes', 'setting_group' => 'ATTENDANCE', 'label' => 'Toleransi Keterlambatan (Menit)', 'setting_value' => '15', 'value_type' => 'integer'],
+            ['setting_key' => 'auto_absent_cutoff', 'setting_group' => 'ATTENDANCE', 'label' => 'Batas Waktu Cutoff Alpa Harian', 'setting_value' => '08:30', 'value_type' => 'time'],
+            ['setting_key' => 'gate_night_curfew', 'setting_group' => 'ATTENDANCE', 'label' => 'Batas Jam Malam Asrama', 'setting_value' => '21:30', 'value_type' => 'time'],
             ['setting_key' => 'rfid_debounce_seconds', 'setting_group' => 'ATTENDANCE', 'label' => 'Jeda Anti-Duplikasi Tap RFID (Detik)', 'setting_value' => '15', 'value_type' => 'integer'],
+
+            ['setting_key' => 'wa_gateway_enabled', 'setting_group' => 'NOTIFICATION', 'label' => 'Aktifkan Gateway WhatsApp Wali', 'setting_value' => 'true', 'value_type' => 'boolean'],
+            ['setting_key' => 'wa_notify_late', 'setting_group' => 'NOTIFICATION', 'label' => 'Kirim Notifikasi Saat Siswa Terlambat', 'setting_value' => 'true', 'value_type' => 'boolean'],
+            ['setting_key' => 'wa_notify_absent_cutoff', 'setting_group' => 'NOTIFICATION', 'label' => 'Kirim Notifikasi Saat Cutoff Alpa', 'setting_value' => 'true', 'value_type' => 'boolean'],
+            ['setting_key' => 'wa_sender_label', 'setting_group' => 'NOTIFICATION', 'label' => 'Nama Pengirim / Header Pesan WA', 'setting_value' => 'KESISWAAN SMK AMT', 'value_type' => 'string'],
+
+            ['setting_key' => 'api_rate_limit', 'setting_group' => 'SECURITY', 'label' => 'Batas Rate Limit API Satelit', 'setting_value' => '60 req/minute', 'value_type' => 'string'],
+            ['setting_key' => 'dapodik_sync_schedule', 'setting_group' => 'SECURITY', 'label' => 'Jadwal Sinkronisasi Dapodik', 'setting_value' => '02:00 WIB', 'value_type' => 'string'],
+            ['setting_key' => 'backup_retention_days', 'setting_group' => 'SECURITY', 'label' => 'Retensi Backup Database (Hari)', 'setting_value' => '30', 'value_type' => 'integer'],
         ];
 
         foreach ($defaults as $row) {

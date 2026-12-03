@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, usePage } from '@inertiajs/react';
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import {
     ArrowLeftRight,
     ArrowRight,
@@ -18,6 +18,7 @@ import StatCard from '../../components/common/StatCard';
 import ProgramBarChart from '../../components/charts/ProgramBarChart';
 import CompositionDonutChart from '../../components/charts/CompositionDonutChart';
 import { Badge, Button, Select } from '../../components/ui';
+import { setDashboardLiveCache } from '../../store/slices/attendanceSlice';
 
 const HISTORY_TONES = {
     PRESENSI: 'emerald',
@@ -28,15 +29,41 @@ const HISTORY_TONES = {
 };
 
 export default function DashboardIndex() {
+    const dispatch = useDispatch();
     const { institution } = usePage().props;
     const {
-        dashboardMetrics: metrics,
+        dashboardLiveCache,
+        dashboardMetrics: fallbackMetrics,
         rombelObservations,
         programDistribution,
         attendanceBreakdown,
-        recentActivities,
-        recentStudents,
+        recentActivities: fallbackActivities,
+        recentStudents: fallbackStudents,
     } = useSelector((state) => state.attendance);
+
+    useEffect(() => {
+        if (dashboardLiveCache?.loaded) return;
+        let cancelled = false;
+        fetch('/admin/dashboard/summary', { headers: { Accept: 'application/json' } })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((json) => {
+                if (!cancelled && json) {
+                    dispatch(setDashboardLiveCache(json));
+                }
+            })
+            .catch(() => {});
+        return () => {
+            cancelled = true;
+        };
+    }, [dashboardLiveCache?.loaded, dispatch]);
+
+    const metrics = dashboardLiveCache?.metrics || fallbackMetrics;
+    const recentActivities = (dashboardLiveCache?.recentActivities && dashboardLiveCache.recentActivities.length > 0)
+        ? dashboardLiveCache.recentActivities
+        : fallbackActivities;
+    const recentStudents = (dashboardLiveCache?.recentStudents && dashboardLiveCache.recentStudents.length > 0)
+        ? dashboardLiveCache.recentStudents
+        : fallbackStudents;
     const terms = institution?.terms || {};
     const studentSingular = terms.student || 'Siswa';
     const [historyFilter, setHistoryFilter] = useState('all');

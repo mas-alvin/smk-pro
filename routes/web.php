@@ -3,6 +3,7 @@
 use App\Http\Controllers\AcademicCalendarEventController;
 use App\Http\Controllers\AcademicScheduleController;
 use App\Http\Controllers\AcademicYearController;
+use App\Http\Controllers\AnalyticsDashboardController;
 use App\Http\Controllers\AttendancePermissionController;
 use App\Http\Controllers\AttendanceRuleController;
 use App\Http\Controllers\AutomaticAttendanceController;
@@ -30,8 +31,9 @@ use App\Http\Controllers\TeacherController;
 use Illuminate\Support\Facades\Route;
 
 // Dashboard Utama (Pure React Redux State)
-Route::inertia('/', 'Dashboard/Index')->name('home');
-Route::inertia('/admin/dashboard', 'Dashboard/Index')->name('admin.dashboard');
+Route::get('/', [AnalyticsDashboardController::class, 'index'])->name('home');
+Route::get('/admin/dashboard', [AnalyticsDashboardController::class, 'index'])->name('admin.dashboard');
+Route::get('/admin/dashboard/summary', [AnalyticsDashboardController::class, 'summary'])->name('admin.dashboard.summary');
 
 // Modul SMK Akademik & Kurikulum (Pure React Redux State)
 Route::prefix('akademik')->name('akademik.')->group(function () {

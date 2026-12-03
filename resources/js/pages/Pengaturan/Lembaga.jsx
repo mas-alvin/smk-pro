@@ -5,6 +5,7 @@ import { Building2, School } from 'lucide-react';
 import AppLayout from '../../layouts/AppLayout';
 import PageHeader from '../../components/common/PageHeader';
 import StatCard from '../../components/common/StatCard';
+import { Button, Input, Select } from '../../components/ui';
 import { invalidateInstitutionCache, setInstitutionCache } from '../../store/slices/settingsSlice';
 
 export default function PengaturanLembaga() {
@@ -94,9 +95,9 @@ export default function PengaturanLembaga() {
                 title="Lembaga & Unit Kerja"
                 description="Profil lembaga, pembagian lokasi unit SMK Putra & Putri terintegrasi."
                 actions={
-                    <button type="button" onClick={() => setModalOpen(true)} className="rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700">
+                    <Button type="button" onClick={() => setModalOpen(true)}>
                         + Tambah Unit / Kampus
-                    </button>
+                    </Button>
                 }
             />
 
@@ -108,7 +109,7 @@ export default function PengaturanLembaga() {
             {isLoading && !loaded ? (
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                     {Array.from({ length: 4 }).map((_, idx) => (
-                        <div key={idx} className="h-28 animate-pulse rounded-xl bg-slate-100" />
+                        <div key={idx} className="h-28 animate-pulse rounded-sm bg-slate-100" />
                     ))}
                 </div>
             ) : (
@@ -117,9 +118,9 @@ export default function PengaturanLembaga() {
                         {campuses.map((c) => (
                             <div key={c.id} className="bg-white rounded-sm border border-slate-200/90 p-5 shadow-2xs space-y-2 text-xs">
                                 <div className="flex items-center justify-between">
-                                    <span className="font-mono font-bold text-[10px] px-2 py-0.5 rounded bg-slate-100 text-slate-700">{c.code}</span>
+                                    <span className="font-mono font-bold text-[10px] px-2 py-0.5 rounded-sm bg-slate-100 text-slate-700">{c.code}</span>
                                     <div className="flex items-center gap-2">
-                                        <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-semibold border border-emerald-200">{c.status}</span>
+                                        <span className="px-2 py-0.5 rounded-sm bg-emerald-50 text-emerald-700 text-[10px] font-semibold border border-emerald-200">{c.status}</span>
                                         <button type="button" onClick={() => handleDelete(c.id, c.name)} className="text-[10px] font-semibold text-rose-600 hover:underline">
                                             Hapus
                                         </button>
@@ -138,7 +139,7 @@ export default function PengaturanLembaga() {
                         {units.map((u) => (
                             <div key={u.id} className="bg-white rounded-sm border border-slate-200/90 p-5 shadow-2xs space-y-2 text-xs">
                                 <div className="flex items-center justify-between">
-                                    <span className="font-mono font-bold text-[10px] px-2 py-0.5 rounded bg-blue-50 text-blue-700">
+                                    <span className="font-mono font-bold text-[10px] px-2 py-0.5 rounded-sm bg-blue-50 text-blue-700">
                                         {u.code} &bull; NPSN {u.npsn || '-'}
                                     </span>
                                     <button type="button" onClick={() => handleDelete(u.id, u.name)} className="text-[10px] font-semibold text-rose-600 hover:underline">
@@ -158,43 +159,43 @@ export default function PengaturanLembaga() {
 
             {modalOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-                    <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
-                        <h3 className="text-lg font-bold text-slate-800">Tambah Unit / Kampus</h3>
-                        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+                    <div className="w-full max-w-lg rounded-sm border border-slate-200 bg-white p-6 shadow-xl">
+                        <h3 className="text-base font-bold text-slate-800">Tambah Unit / Kampus</h3>
+                        <form onSubmit={handleSubmit} className="mt-4 space-y-3">
                             <div className="grid grid-cols-2 gap-3">
                                 <div>
-                                    <label className="block text-xs font-semibold text-slate-600">Kode</label>
-                                    <input type="text" required value={form.code} onChange={(e) => setForm((f) => ({ ...f, code: e.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+                                    <label className="block text-xs font-semibold text-slate-600 mb-1">Kode</label>
+                                    <Input type="text" required value={form.code} onChange={(e) => setForm((f) => ({ ...f, code: e.target.value }))} />
                                 </div>
                                 <div>
-                                    <label className="block text-xs font-semibold text-slate-600">Jenis</label>
-                                    <select value={form.kind} onChange={(e) => setForm((f) => ({ ...f, kind: e.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm">
+                                    <label className="block text-xs font-semibold text-slate-600 mb-1">Jenis</label>
+                                    <Select value={form.kind} onChange={(e) => setForm((f) => ({ ...f, kind: e.target.value }))}>
                                         <option value="CAMPUS">Lokasi Kampus</option>
                                         <option value="UNIT">Unit Pendidikan</option>
-                                    </select>
+                                    </Select>
                                 </div>
                             </div>
                             <div>
-                                <label className="block text-xs font-semibold text-slate-600">Nama</label>
-                                <input type="text" required value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+                                <label className="block text-xs font-semibold text-slate-600 mb-1">Nama</label>
+                                <Input type="text" required value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
                             </div>
                             <div className="grid grid-cols-2 gap-3">
                                 <div>
-                                    <label className="block text-xs font-semibold text-slate-600">Pimpinan</label>
-                                    <input type="text" value={form.leader} onChange={(e) => setForm((f) => ({ ...f, leader: e.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+                                    <label className="block text-xs font-semibold text-slate-600 mb-1">Pimpinan</label>
+                                    <Input type="text" value={form.leader} onChange={(e) => setForm((f) => ({ ...f, leader: e.target.value }))} />
                                 </div>
                                 <div>
-                                    <label className="block text-xs font-semibold text-slate-600">NPSN</label>
-                                    <input type="text" value={form.npsn} onChange={(e) => setForm((f) => ({ ...f, npsn: e.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+                                    <label className="block text-xs font-semibold text-slate-600 mb-1">NPSN</label>
+                                    <Input type="text" value={form.npsn} onChange={(e) => setForm((f) => ({ ...f, npsn: e.target.value }))} />
                                 </div>
                             </div>
                             <div>
-                                <label className="block text-xs font-semibold text-slate-600">Alamat / Jenjang</label>
-                                <input type="text" value={form.address} onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+                                <label className="block text-xs font-semibold text-slate-600 mb-1">Alamat / Jenjang</label>
+                                <Input type="text" value={form.address} onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))} />
                             </div>
-                            <div className="flex justify-end gap-2 pt-2">
-                                <button type="button" onClick={() => setModalOpen(false)} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600">Batal</button>
-                                <button type="submit" className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white">Simpan</button>
+                            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                                <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>Batal</Button>
+                                <Button type="submit">Simpan</Button>
                             </div>
                         </form>
                     </div>
