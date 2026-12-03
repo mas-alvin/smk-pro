@@ -4,15 +4,18 @@ use App\Http\Controllers\AcademicCalendarEventController;
 use App\Http\Controllers\AcademicScheduleController;
 use App\Http\Controllers\AcademicYearController;
 use App\Http\Controllers\AttendancePermissionController;
+use App\Http\Controllers\DormitoryController;
 use App\Http\Controllers\HomeroomAssignmentController;
 use App\Http\Controllers\MajorController;
 use App\Http\Controllers\PermissionTypeController;
 use App\Http\Controllers\PersonCredentialController;
+use App\Http\Controllers\PointCategoryController;
 use App\Http\Controllers\PromotionGraduationController;
 use App\Http\Controllers\SchoolClassController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\StudentMutationController;
+use App\Http\Controllers\StudentPointController;
 use App\Http\Controllers\SubjectController;
 use App\Http\Controllers\TeacherAssignmentController;
 use App\Http\Controllers\TeacherController;
@@ -147,14 +150,36 @@ Route::prefix('kesiswaan')->name('kesiswaan.')->group(function () {
     Route::post('/perizinan/jenis', [PermissionTypeController::class, 'store'])->name('perizinan.jenis.store');
     Route::patch('/perizinan/jenis/{permissionType}/toggle', [PermissionTypeController::class, 'toggleActive'])->whereNumber('permissionType')->name('perizinan.jenis.toggle');
     Route::delete('/perizinan/jenis/{permissionType}', [PermissionTypeController::class, 'destroy'])->whereNumber('permissionType')->name('perizinan.jenis.destroy');
-    Route::inertia('/prestasi', 'Kesiswaan/Prestasi')->name('prestasi');
-    Route::inertia('/prestasi/kategori', 'Kesiswaan/PrestasiKategori')->name('prestasi.kategori');
-    Route::inertia('/prestasi/peringkat', 'Kesiswaan/PrestasiPeringkat')->name('prestasi.peringkat');
-    Route::inertia('/pelanggaran', 'Kesiswaan/Pelanggaran')->name('pelanggaran');
-    Route::inertia('/pelanggaran/kategori', 'Kesiswaan/PelanggaranKategori')->name('pelanggaran.kategori');
-    Route::inertia('/pelanggaran/akumulasi', 'Kesiswaan/PelanggaranAkumulasi')->name('pelanggaran.akumulasi');
-    Route::inertia('/takzir', 'Kesiswaan/Takzir')->name('takzir');
-    Route::inertia('/asrama', 'Kesiswaan/Asrama')->name('asrama');
+    Route::get('/prestasi', [StudentPointController::class, 'prestasiIndex'])->name('prestasi');
+    Route::get('/prestasi/kategori', [PointCategoryController::class, 'achievementIndex'])->name('prestasi.kategori');
+    Route::get('/prestasi/kategori/records', [PointCategoryController::class, 'achievementRecords'])->name('prestasi.kategori.records');
+    Route::get('/prestasi/kategori/{category}', [PointCategoryController::class, 'showAchievement'])->whereNumber('category')->name('prestasi.kategori.show');
+    Route::post('/prestasi/kategori', [PointCategoryController::class, 'storeAchievement'])->name('prestasi.kategori.store');
+    Route::delete('/prestasi/kategori/{category}', [PointCategoryController::class, 'destroyAchievement'])->whereNumber('category')->name('prestasi.kategori.destroy');
+    Route::get('/prestasi/peringkat', [StudentPointController::class, 'prestasiPeringkat'])->name('prestasi.peringkat');
+
+    Route::get('/pelanggaran', [StudentPointController::class, 'pelanggaranIndex'])->name('pelanggaran');
+    Route::get('/pelanggaran/kategori', [PointCategoryController::class, 'violationIndex'])->name('pelanggaran.kategori');
+    Route::get('/pelanggaran/kategori/records', [PointCategoryController::class, 'violationRecords'])->name('pelanggaran.kategori.records');
+    Route::get('/pelanggaran/kategori/{category}', [PointCategoryController::class, 'showViolation'])->whereNumber('category')->name('pelanggaran.kategori.show');
+    Route::post('/pelanggaran/kategori', [PointCategoryController::class, 'storeViolation'])->name('pelanggaran.kategori.store');
+    Route::delete('/pelanggaran/kategori/{category}', [PointCategoryController::class, 'destroyViolation'])->whereNumber('category')->name('pelanggaran.kategori.destroy');
+    Route::get('/pelanggaran/akumulasi', [StudentPointController::class, 'pelanggaranAkumulasi'])->name('pelanggaran.akumulasi');
+
+    Route::get('/takzir', [StudentPointController::class, 'takzirIndex'])->name('takzir');
+
+    Route::get('/poin/records', [StudentPointController::class, 'records'])->name('poin.records');
+    Route::get('/poin/leaderboard', [StudentPointController::class, 'leaderboard'])->name('poin.leaderboard');
+    Route::get('/poin/{transaction}', [StudentPointController::class, 'show'])->whereNumber('transaction')->name('poin.show');
+    Route::post('/poin', [StudentPointController::class, 'store'])->name('poin.store');
+    Route::patch('/poin/{transaction}/toggle-status', [StudentPointController::class, 'toggleStatus'])->whereNumber('transaction')->name('poin.toggle-status');
+    Route::delete('/poin/{transaction}', [StudentPointController::class, 'destroy'])->whereNumber('transaction')->name('poin.destroy');
+
+    Route::get('/asrama', [DormitoryController::class, 'index'])->name('asrama');
+    Route::get('/asrama/records', [DormitoryController::class, 'records'])->name('asrama.records');
+    Route::get('/asrama/{dormitory}', [DormitoryController::class, 'show'])->whereNumber('dormitory')->name('asrama.show');
+    Route::post('/asrama', [DormitoryController::class, 'store'])->name('asrama.store');
+    Route::delete('/asrama/{dormitory}', [DormitoryController::class, 'destroy'])->whereNumber('dormitory')->name('asrama.destroy');
 });
 
 // Modul Presensi Terpadu, RFID Gerbang & Otomatisasi (Pure React Redux State)
