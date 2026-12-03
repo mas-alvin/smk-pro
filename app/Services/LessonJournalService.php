@@ -31,11 +31,13 @@ class LessonJournalService
                 'campus_unit',
                 'day_name',
                 'time_range',
+                'jp_count',
                 'room_name',
             ])
             ->with([
-                'schoolClass:id,class_name',
-                'subject:id,subject_code,subject_name',
+                'schoolClass:id,class_name,students_count,major_id',
+                'schoolClass.major:id,code,name',
+                'subject:id,subject_code,subject_name,subject_type,weekly_hours',
             ])
             ->withCount('lessonMeetings')
             ->when($campus !== 'all', fn ($q) => $q->where('campus_unit', $campus))
@@ -94,6 +96,116 @@ class LessonJournalService
                 'total_meetings' => LessonMeeting::query()->whereIn('schedule_id', $scheduleIds)->count(),
                 'finalized_count' => LessonMeeting::query()->whereIn('schedule_id', $scheduleIds)->where('status', 'FINALIZED')->count(),
             ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function getSubjectMatrix(string $subjectCode): array
+    {
+        $schedule = AcademicSchedule::query()
+            ->select(['id', 'academic_year_id', 'class_id', 'subject_id', 'teacher_name', 'campus_unit', 'day_name', 'time_range', 'jp_count', 'room_name'])
+            ->with([
+                'academicYear:id,name',
+                'schoolClass:id,class_name,major_id',
+                'schoolClass.major:id,code,name',
+                'subject:id,subject_code,subject_name,weekly_hours',
+            ])
+            ->whereHas('subject', fn ($q) => $q->where('subject_code', $subjectCode))
+            ->first();
+
+        if (! $schedule) {
+            return [
+                'subject_info' => [
+                    'code' => $subjectCode,
+                    'name' => $subjectCode,
+                    'major' => '-',
+                    'cohort' => '-',
+                    'academicYear' => '2026/2027 • Ganjil',
+                    'className' => '-',
+                    'room' => '-',
+                    'teacher' => '-',
+                    'dayTime' => '-',
+                    'jp' => 2,
+                    'scheduleId' => null,
+                ],
+                'meetings' => [],
+                'roster' => [],
+            ];
+        }
+
+        $meetings = LessonMeeting::query()
+            ->select(['id', 'meeting_number', 'meeting_date', 'journal_topic', 'status'])
+            ->where('schedule_id', $schedule->id)
+            ->orderBy('meeting_number')
+            ->get();
+
+        $meetingMap = $meetings->keyBy('meeting_number');
+
+        $students = ClassStudent::query()
+            ->select(['id', 'class_id', 'person_id'])
+            ->with(['person:id,full_name,identity_number'])
+            ->where('class_id', $schedule->class_id)
+            ->orderBy('id')
+            ->get();
+
+        $attendanceEntries = JournalAttendance::query()
+            ->select(['id', 'lesson_meeting_id', 'person_id', 'final_status'])
+            ->whereIn('lesson_meeting_id', $meetings->pluck('id')->all())
+            ->get();
+
+        $entryLookup = [];
+        foreach ($attendanceEntries as $entry) {
+            $entryLookup[$entry->person_id][$entry->lesson_meeting_id] = match ($entry->final_status) {
+                'HADIR' => '✓',
+                'IZIN' => 'I',
+                'SAKIT' => 'S',
+                'ALPA' => 'A',
+                default => '-',
+            };
+        }
+
+        $roster = $students->map(function (ClassStudent $cs) use ($meetingMap, $entryLookup): array {
+            $marks = [];
+            for ($num = 1; $num <= 16; $num++) {
+                $m = $meetingMap->get($num);
+                $marks[] = $m ? ($entryLookup[$cs->person_id][$m->id] ?? '-') : '-';
+            }
+
+            return [
+                'person_id' => $cs->person_id,
+                'nisn' => $cs->person?->identity_number ?? '-',
+                'name' => mb_strtoupper((string) ($cs->person?->full_name ?? '-')),
+                'marks' => $marks,
+            ];
+        })->values()->all();
+
+        $meetingList = $meetings->map(fn (LessonMeeting $m): array => [
+            'id' => $m->id,
+            'num' => $m->meeting_number,
+            'shortDate' => $m->meeting_date?->format('d-m') ?? '-',
+            'fullDate' => $m->meeting_date?->translatedFormat('d M Y') ?? '-',
+            'topic' => $m->journal_topic,
+            'status' => $m->status,
+        ])->values()->all();
+
+        return [
+            'subject_info' => [
+                'code' => $schedule->subject?->subject_code ?? $subjectCode,
+                'name' => mb_strtoupper((string) ($schedule->subject?->subject_name ?? $subjectCode)),
+                'major' => $schedule->schoolClass?->major ? "{$schedule->schoolClass->major->name} ({$schedule->schoolClass->major->code})" : 'Umum',
+                'cohort' => $schedule->academicYear?->name ?? '2026/2027',
+                'academicYear' => ($schedule->academicYear?->name ?? '2026/2027').' • Semester Ganjil',
+                'className' => $schedule->schoolClass?->class_name ?? '-',
+                'room' => $schedule->room_name ?? '-',
+                'teacher' => mb_strtoupper((string) ($schedule->teacher_name ?? '-')),
+                'dayTime' => "{$schedule->day_name} / {$schedule->time_range} WIB",
+                'jp' => $schedule->subject?->weekly_hours ?? $schedule->jp_count ?? 2,
+                'scheduleId' => $schedule->id,
+            ],
+            'meetings' => $meetingList,
+            'roster' => $roster,
         ];
     }
 
@@ -170,9 +282,69 @@ class LessonJournalService
             ->first();
 
         if (! $meeting) {
+            $schedule = AcademicSchedule::query()
+                ->with(['schoolClass:id,class_name', 'subject:id,subject_code,subject_name'])
+                ->whereHas('subject', fn ($q) => $q->where('subject_code', $subjectCode))
+                ->first();
+
+            if (! $schedule) {
+                return [
+                    'meeting' => null,
+                    'entries' => [],
+                ];
+            }
+
+            $today = now()->toDateString();
+            $students = ClassStudent::query()
+                ->select(['id', 'class_id', 'person_id'])
+                ->with(['person:id,full_name,identity_number'])
+                ->where('class_id', $schedule->class_id)
+                ->orderBy('id')
+                ->get();
+
+            $dailyByPerson = Attendance::query()
+                ->whereDate('attendance_date', $today)
+                ->whereIn('person_id', $students->pluck('person_id')->all())
+                ->get()
+                ->keyBy('person_id');
+
+            $entries = $students->map(function (ClassStudent $cs) use ($dailyByPerson): array {
+                $daily = $dailyByPerson->get($cs->person_id);
+                $recommended = $daily?->attendance_status ?? 'ABSENT';
+                $final = match ($recommended) {
+                    'PRESENT', 'LATE', 'AUTO', 'OFFICIAL_DUTY' => 'HADIR',
+                    'SICK' => 'SAKIT',
+                    'LEAVE', 'EXCUSED' => 'IZIN',
+                    default => 'ALPA',
+                };
+
+                return [
+                    'id' => null,
+                    'person_id' => $cs->person_id,
+                    'student_name' => $cs->person?->full_name,
+                    'identity_number' => $cs->person?->identity_number,
+                    'recommended_status' => $recommended,
+                    'final_status' => $final,
+                    'is_overridden' => false,
+                    'override_reason' => '',
+                ];
+            })->values()->all();
+
             return [
-                'meeting' => null,
-                'entries' => [],
+                'meeting' => [
+                    'id' => null,
+                    'schedule_id' => $schedule->id,
+                    'meeting_number' => $meetingNumber,
+                    'meeting_date' => $today,
+                    'journal_topic' => '',
+                    'learning_objective' => '',
+                    'status' => 'DRAFT',
+                    'class_name' => $schedule->schoolClass?->class_name,
+                    'subject_name' => $schedule->subject?->subject_name,
+                    'subject_code' => $schedule->subject?->subject_code,
+                    'teacher_name' => $schedule->teacher_name,
+                ],
+                'entries' => $entries,
             ];
         }
 
@@ -257,6 +429,89 @@ class LessonJournalService
 
         return [
             'status' => $meeting->fresh()->status,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function saveOrCreateMeetingAttendance(string $subjectCode, int $meetingNumber, array $data): array
+    {
+        $meeting = DB::transaction(function () use ($subjectCode, $meetingNumber, $data): LessonMeeting {
+            $schedule = ! empty($data['schedule_id'])
+                ? AcademicSchedule::query()->findOrFail((int) $data['schedule_id'])
+                : AcademicSchedule::query()
+                    ->whereHas('subject', fn ($q) => $q->where('subject_code', $subjectCode))
+                    ->firstOrFail();
+
+            $teacher = Person::query()
+                ->where('person_type', 'TEACHER')
+                ->where('status', 'ACTIVE')
+                ->firstOrFail();
+
+            $meeting = LessonMeeting::query()->firstOrCreate(
+                [
+                    'schedule_id' => $schedule->id,
+                    'meeting_number' => $meetingNumber,
+                ],
+                [
+                    'meeting_uuid' => (string) Str::uuid(),
+                    'class_id' => $schedule->class_id,
+                    'subject_id' => $schedule->subject_id,
+                    'teacher_person_id' => $teacher->id,
+                    'meeting_date' => $data['meeting_date'] ?? now()->toDateString(),
+                    'journal_topic' => $data['journal_topic'] ?: "Pertemuan ke-{$meetingNumber}",
+                    'learning_objective' => $data['learning_objective'] ?? null,
+                    'status' => ! empty($data['finalize']) ? 'FINALIZED' : 'DRAFT',
+                ],
+            );
+
+            $meeting->update([
+                'journal_topic' => $data['journal_topic'] ?: $meeting->journal_topic,
+                'learning_objective' => $data['learning_objective'] ?? $meeting->learning_objective,
+                'status' => ! empty($data['finalize']) ? 'FINALIZED' : $meeting->status,
+            ]);
+
+            $dailyByPerson = Attendance::query()
+                ->whereDate('attendance_date', $meeting->meeting_date)
+                ->whereIn('person_id', collect($data['entries'])->pluck('person_id')->all())
+                ->get()
+                ->keyBy('person_id');
+
+            foreach ($data['entries'] as $entry) {
+                $personId = (int) $entry['person_id'];
+                $daily = $dailyByPerson->get($personId);
+                $recommended = $daily?->attendance_status ?? 'ABSENT';
+                $recommendedFinal = match ($recommended) {
+                    'PRESENT', 'LATE', 'AUTO', 'OFFICIAL_DUTY' => 'HADIR',
+                    'SICK' => 'SAKIT',
+                    'LEAVE', 'EXCUSED' => 'IZIN',
+                    default => 'ALPA',
+                };
+
+                JournalAttendance::query()->updateOrCreate(
+                    [
+                        'lesson_meeting_id' => $meeting->id,
+                        'person_id' => $personId,
+                    ],
+                    [
+                        'attendance_id' => $daily?->id,
+                        'recommended_status' => $recommended,
+                        'final_status' => $entry['final_status'],
+                        'is_overridden' => $entry['final_status'] !== $recommendedFinal,
+                        'override_reason' => $entry['override_reason'] ?? null,
+                        'verified_by_person_id' => $meeting->teacher_person_id,
+                        'verified_at' => now(),
+                    ],
+                );
+            }
+
+            return $meeting->fresh();
+        });
+
+        return [
+            'meeting_id' => $meeting->id,
+            'status' => $meeting->status,
         ];
     }
 }

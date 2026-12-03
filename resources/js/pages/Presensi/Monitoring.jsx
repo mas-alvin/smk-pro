@@ -1,28 +1,36 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
+import { CheckCircle2, Clock, FileCheck, Plus, ShieldCheck } from 'lucide-react';
 import { toast } from 'react-toastify';
 import AppLayout from '../../layouts/AppLayout';
 import PageHeader from '../../components/common/PageHeader';
+import StatCard from '../../components/common/StatCard';
 import DataTable from '../../components/tables/DataTable';
-import { invalidateDailyAttendanceCache, setDailyAttendanceDetailCache, setDailyAttendancePageCache } from '../../store/slices/attendanceSlice';
+import Modal from '../../components/common/Modal';
+import { Badge, Button, Combobox, Input, Select, Textarea } from '../../components/ui';
+import {
+    invalidateDailyAttendanceCache,
+    setDailyAttendanceDetailCache,
+    setDailyAttendancePageCache,
+} from '../../store/slices/attendanceSlice';
+import { useActionLock } from '../../utils/security';
 
-export default function Monitoring() {
+export default function PresensiMonitoring() {
     const dispatch = useDispatch();
+    const { runLocked } = useActionLock();
     const cachedPages = useSelector((state) => state.attendance?.dailyAttendanceCache?.pages || {});
     const detailCache = useSelector((state) => state.attendance?.dailyAttendanceCache?.details || {});
     const summary = useSelector((state) => state.attendance?.dailyAttendanceCache?.summaryByScope?.all || {});
     const personOptions = useSelector((state) => state.attendance?.dailyAttendanceCache?.personOptions || []);
 
     const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
-    const [search, setSearch] = useState('');
-    const [debouncedSearch, setDebouncedSearch] = useState('');
-    const [statusFilter, setStatusFilter] = useState('all');
     const [campusFilter, setCampusFilter] = useState('all');
+    const [statusFilter, setStatusFilter] = useState('all');
     const [page, setPage] = useState(1);
     const [perPage] = useState(10);
     const [isLoading, setIsLoading] = useState(false);
 
-    const [modalOpen, setModalOpen] = useState(false);
+    const [showInputModal, setShowInputModal] = useState(false);
     const [detailModalOpen, setDetailModalOpen] = useState(false);
     const [selectedItem, setSelectedItem] = useState(null);
     const [detailData, setDetailData] = useState(null);
@@ -38,15 +46,10 @@ export default function Monitoring() {
     const abortRef = useRef(null);
     const seqRef = useRef(0);
 
-    useEffect(() => {
-        const t = setTimeout(() => {
-            setDebouncedSearch(search.trim());
-            setPage(1);
-        }, 300);
-        return () => clearTimeout(t);
-    }, [search]);
-
-    const cacheKey = useMemo(() => `MON|${date}|${campusFilter}|${statusFilter}|${page}|${perPage}|${debouncedSearch}`, [date, campusFilter, statusFilter, page, perPage, debouncedSearch]);
+    const cacheKey = useMemo(
+        () => `MON|${date}|${campusFilter}|${statusFilter}|${page}|${perPage}|`,
+        [date, campusFilter, statusFilter, page, perPage],
+    );
     const activePageData = cachedPages[cacheKey];
     const items = activePageData?.items || [];
     const meta = activePageData?.meta || { current_page: 1, last_page: 1, per_page: perPage, total: 0 };
@@ -68,7 +71,6 @@ export default function Monitoring() {
                 page: String(page),
                 per_page: String(perPage),
             });
-            if (debouncedSearch) params.set('search', debouncedSearch);
             const res = await fetch(`/presensi/harian/records?${params.toString()}`, {
                 headers: { Accept: 'application/json' },
                 signal: controller.signal,
@@ -91,7 +93,7 @@ export default function Monitoring() {
         } finally {
             if (seq === seqRef.current) setIsLoading(false);
         }
-    }, [cacheKey, cachedPages, date, campusFilter, statusFilter, page, perPage, debouncedSearch, dispatch]);
+    }, [cacheKey, cachedPages, date, campusFilter, statusFilter, page, perPage, dispatch]);
 
     useEffect(() => {
         fetchDaily(false);
@@ -100,30 +102,36 @@ export default function Monitoring() {
         };
     }, [fetchDaily]);
 
-    const handleSubmitManual = async (e) => {
+    const handleSaveManual = (e) => {
         e.preventDefault();
-        const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
-        const res = await fetch('/presensi/harian', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                Accept: 'application/json',
-                'X-CSRF-TOKEN': csrf,
-            },
-            body: JSON.stringify({
-                ...form,
-                person_id: Number(form.person_id),
-            }),
-        });
-        const json = await res.json();
-        if (!res.ok) {
-            toast.error(json.message || 'Gagal menyimpan presensi.');
+        if (!form.person_id) {
+            toast.error('Nama siswa atau guru wajib dipilih.');
             return;
         }
-        toast.success(json.message || 'Presensi disimpan.');
-        setModalOpen(false);
-        dispatch(invalidateDailyAttendanceCache());
-        fetchDaily(true);
+        runLocked(async () => {
+            const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+            const res = await fetch('/presensi/harian', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': csrf,
+                },
+                body: JSON.stringify({
+                    ...form,
+                    person_id: Number(form.person_id),
+                }),
+            });
+            const json = await res.json();
+            if (!res.ok) {
+                toast.error(json.message || 'Gagal menyimpan presensi.');
+                return;
+            }
+            toast.success(json.message || 'Presensi manual berhasil disimpan.');
+            setShowInputModal(false);
+            dispatch(invalidateDailyAttendanceCache());
+            fetchDaily(true);
+        });
     };
 
     const handleOpenDetail = async (row) => {
@@ -148,193 +156,226 @@ export default function Monitoring() {
         }
     };
 
-    const columns = [
-        {
-            key: 'full_name',
-            label: 'Nama & Peran',
-            render: (row) => (
-                <div>
-                    <div className="font-semibold text-slate-800">{row.full_name}</div>
-                    <div className="text-xs text-slate-500">{row.person_type} • {row.class_name || row.unit_placement || '-'}</div>
-                </div>
-            ),
-        },
-        { key: 'first_check_in_at', label: 'Masuk', render: (row) => <span className="font-mono text-xs text-slate-700">{row.first_check_in_at || '-'}</span> },
-        { key: 'last_check_out_at', label: 'Pulang', render: (row) => <span className="font-mono text-xs text-slate-700">{row.last_check_out_at || '-'}</span> },
-        {
-            key: 'attendance_status',
-            label: 'Status',
-            render: (row) => {
-                const tone =
-                    row.attendance_status === 'LATE'
-                        ? 'bg-amber-100 text-amber-700'
-                        : row.attendance_status === 'ABSENT'
-                          ? 'bg-rose-100 text-rose-700'
-                          : 'bg-emerald-100 text-emerald-700';
-                return <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${tone}`}>{row.attendance_status}</span>;
+    const columns = useMemo(
+        () => [
+            {
+                header: 'Nama & Identitas',
+                accessorKey: 'full_name',
+                cell: ({ row }) => (
+                    <div>
+                        <div className="font-semibold text-slate-900">{row.original.full_name}</div>
+                        <div className="text-[11px] text-slate-400">
+                            {row.original.identity_number || '-'} &bull; {row.original.person_type}
+                        </div>
+                    </div>
+                ),
             },
-        },
-        {
-            key: 'actions',
-            label: 'Aksi',
-            render: (row) => (
-                <button type="button" onClick={() => handleOpenDetail(row)} className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50">
-                    Catatan
-                </button>
-            ),
-        },
-    ];
+            {
+                header: 'Kelas / Unit',
+                accessorKey: 'class_name',
+                cell: ({ row }) => (
+                    <div>
+                        <div className="font-medium text-slate-700">{row.original.class_name || '-'}</div>
+                        <div className="text-[11px] text-slate-400">Unit SMK {row.original.unit_placement || '-'}</div>
+                    </div>
+                ),
+            },
+            {
+                header: 'Tap Masuk / Keluar',
+                accessorKey: 'first_check_in_at',
+                cell: ({ row }) => (
+                    <span className="font-mono text-slate-700">
+                        {row.original.first_check_in_at || '-'} / {row.original.last_check_out_at || '-'}
+                    </span>
+                ),
+            },
+            {
+                header: 'Status',
+                accessorKey: 'attendance_status',
+                cell: ({ row }) => {
+                    const st = row.original.attendance_status;
+                    const tone = st === 'LATE' ? 'amber' : st === 'ABSENT' ? 'rose' : 'emerald';
+                    return (
+                        <Badge tone={tone} dot>
+                            {st}
+                        </Badge>
+                    );
+                },
+            },
+            {
+                id: 'actions',
+                header: 'Catatan',
+                meta: { align: 'right' },
+                enableSorting: false,
+                cell: ({ row }) => (
+                    <button type="button" onClick={() => handleOpenDetail(row.original)} className="text-emerald-700 font-semibold text-xs cursor-pointer">
+                        Detail &rarr;
+                    </button>
+                ),
+            },
+        ],
+        [],
+    );
+
+    const comboboxPeople = useMemo(
+        () =>
+            personOptions.map((p) => ({
+                value: String(p.id),
+                label: p.full_name,
+                description: `${p.person_type} • ${p.unit_placement || '-'}`,
+            })),
+        [personOptions],
+    );
 
     return (
-        <AppLayout>
-            <div className="space-y-6">
-                <PageHeader
-                    title="Monitoring Presensi Harian Terpadu"
-                    subtitle="Pemantauan kehadiran siswa, guru, dan staf secara real-time"
-                    breadcrumbs={[{ label: 'Presensi', href: '/presensi' }, { label: 'Monitoring' }]}
-                    actions={
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setForm({
-                                    person_id: personOptions[0]?.id ? String(personOptions[0].id) : '',
-                                    attendance_date: date,
-                                    attendance_status: 'PRESENT',
-                                    notes: '',
-                                });
-                                setModalOpen(true);
-                            }}
-                            className="rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-teal-700"
-                        >
-                            + Input Manual
-                        </button>
-                    }
-                />
+        <AppLayout title="Monitoring Presensi" breadcrumb={[{ label: 'Presensi Harian & Mapel', href: '/presensi' }, { label: 'Monitoring Harian' }]}>
+            <PageHeader
+                variant="list"
+                icon={ShieldCheck}
+                title="Monitoring Presensi Harian Terpadu"
+                description="Pemantauan kehadiran siswa, guru, dan staf secara real-time melalui gerbang RFID maupun input manual."
+            />
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                        <div className="text-xs font-medium text-slate-500">Total Tercatat</div>
-                        <div className="mt-1 text-2xl font-bold text-slate-800">{summary.total_records ?? 0}</div>
-                    </div>
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                        <div className="text-xs font-medium text-slate-500">Hadir / Otomatis</div>
-                        <div className="mt-1 text-2xl font-bold text-emerald-600">{summary.present_count ?? 0}</div>
-                    </div>
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                        <div className="text-xs font-medium text-slate-500">Terlambat</div>
-                        <div className="mt-1 text-2xl font-bold text-amber-600">{summary.late_count ?? 0}</div>
-                    </div>
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                        <div className="text-xs font-medium text-slate-500">Izin / Sakit / Alpa</div>
-                        <div className="mt-1 text-2xl font-bold text-rose-600">{summary.absent_count ?? 0}</div>
-                    </div>
-                </div>
-
-                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                    <div className="mb-4 flex flex-wrap items-center gap-2">
-                        <input type="date" value={date} onChange={(e) => { setDate(e.target.value); setPage(1); }} className="rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-                        <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cari nama..." className="w-60 rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-                        <select value={campusFilter} onChange={(e) => { setCampusFilter(e.target.value); setPage(1); }} className="rounded-xl border border-slate-200 px-3 py-2 text-sm">
-                            <option value="all">Semua Kampus</option>
-                            <option value="Putra">Putra</option>
-                            <option value="Putri">Putri</option>
-                        </select>
-                        <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }} className="rounded-xl border border-slate-200 px-3 py-2 text-sm">
-                            <option value="all">Semua Status</option>
-                            <option value="PRESENT">PRESENT</option>
-                            <option value="LATE">LATE</option>
-                            <option value="AUTO">AUTO</option>
-                            <option value="SICK">SICK</option>
-                            <option value="LEAVE">LEAVE</option>
-                            <option value="ABSENT">ABSENT</option>
-                        </select>
-                    </div>
-
-                    {isLoading && !activePageData ? (
-                        <div className="space-y-3 py-4">
-                            {Array.from({ length: 5 }).map((_, idx) => (
-                                <div key={idx} className="h-12 animate-pulse rounded-xl bg-slate-100" />
-                            ))}
-                        </div>
-                    ) : (
-                        <DataTable columns={columns} data={items} preferenceKey="presensi_monitoring_columns" persistColumns emptyMessage="Belum ada data presensi pada tanggal ini." />
-                    )}
-
-                    <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
-                        <span>Menampilkan {items.length} dari {meta.total} data</span>
-                        <div className="flex items-center gap-2">
-                            <button type="button" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="rounded-lg border border-slate-200 px-3 py-1.5 font-medium text-slate-600 disabled:opacity-50">
-                                Sebelumnya
-                            </button>
-                            <span className="font-semibold text-slate-700">{meta.current_page} / {meta.last_page}</span>
-                            <button type="button" disabled={page >= meta.last_page} onClick={() => setPage((p) => Math.min(meta.last_page, p + 1))} className="rounded-lg border border-slate-200 px-3 py-1.5 font-medium text-slate-600 disabled:opacity-50">
-                                Berikutnya
-                            </button>
-                        </div>
-                    </div>
-                </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <StatCard title="TOTAL TERDATA" value={summary.total_records ?? 0} unit="Orang" subtitle={`Tanggal ${date}`} color="blue" icon={ShieldCheck} />
+                <StatCard title="HADIR / OTOMATIS" value={summary.present_count ?? 0} unit="Orang" subtitle="Tepat waktu & tugas resmi" color="emerald" icon={CheckCircle2} />
+                <StatCard title="TERLAMBAT" value={summary.late_count ?? 0} unit="Orang" subtitle="Melewati batas check-in" color="orange" icon={Clock} />
+                <StatCard title="IZIN / SAKIT / ALPA" value={summary.absent_count ?? 0} unit="Orang" subtitle="Perlu konfirmasi" color="purple" icon={FileCheck} />
             </div>
 
-            {modalOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-                    <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
-                        <h3 className="text-lg font-bold text-slate-800">Input Manual Presensi</h3>
-                        <form onSubmit={handleSubmitManual} className="mt-4 space-y-4">
-                            <div>
-                                <label className="block text-xs font-semibold text-slate-600">Nama</label>
-                                <select required value={form.person_id} onChange={(e) => setForm((f) => ({ ...f, person_id: e.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm">
-                                    <option value="">Pilih...</option>
-                                    {personOptions.map((p) => (
-                                        <option key={p.id} value={p.id}>{p.full_name} ({p.person_type})</option>
-                                    ))}
-                                </select>
-                            </div>
-                            <div>
-                                <label className="block text-xs font-semibold text-slate-600">Status</label>
-                                <select value={form.attendance_status} onChange={(e) => setForm((f) => ({ ...f, attendance_status: e.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm">
-                                    <option value="PRESENT">PRESENT</option>
-                                    <option value="LATE">LATE</option>
-                                    <option value="SICK">SICK</option>
-                                    <option value="LEAVE">LEAVE</option>
-                                    <option value="OFFICIAL_DUTY">OFFICIAL_DUTY</option>
-                                    <option value="ABSENT">ABSENT</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label className="block text-xs font-semibold text-slate-600">Catatan</label>
-                                <textarea rows={2} value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-                            </div>
-                            <div className="flex justify-end gap-2 pt-2">
-                                <button type="button" onClick={() => setModalOpen(false)} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600">Batal</button>
-                                <button type="submit" className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white">Simpan</button>
-                            </div>
-                        </form>
+            <DataTable
+                title="Log Monitoring Kehadiran Harian"
+                subtitle="Rekap kehadiran harian siswa, guru, dan staf."
+                searchPlaceholder="Cari nama atau nomor identitas..."
+                data={items}
+                columns={columns}
+                loading={isLoading && !activePageData}
+                serverSide
+                serverMeta={{
+                    currentPage: meta.current_page,
+                    lastPage: meta.last_page,
+                    perPage: meta.per_page,
+                    total: meta.total,
+                    onPageChange: (next) => setPage(next),
+                }}
+                preferenceKey="presensi_monitoring_columns"
+                persistColumns
+                exportFilename="monitoring-presensi-harian.csv"
+                filters={(
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Input
+                            type="date"
+                            value={date}
+                            onChange={(e) => {
+                                setDate(e.target.value);
+                                setPage(1);
+                            }}
+                            className="w-36"
+                        />
+                        <Select
+                            inlinePrefix="Kampus:"
+                            size="sm"
+                            value={campusFilter}
+                            onChange={(e) => {
+                                setCampusFilter(e.target.value);
+                                setPage(1);
+                            }}
+                            options={[
+                                { value: 'all', label: 'Semua' },
+                                { value: 'Putra', label: 'Putra' },
+                                { value: 'Putri', label: 'Putri' },
+                            ]}
+                        />
+                        <Select
+                            inlinePrefix="Status:"
+                            size="sm"
+                            value={statusFilter}
+                            onChange={(e) => {
+                                setStatusFilter(e.target.value);
+                                setPage(1);
+                            }}
+                            options={[
+                                { value: 'all', label: 'Semua' },
+                                { value: 'PRESENT', label: 'PRESENT' },
+                                { value: 'LATE', label: 'LATE' },
+                                { value: 'AUTO', label: 'AUTO' },
+                                { value: 'SICK', label: 'SICK' },
+                                { value: 'LEAVE', label: 'LEAVE' },
+                                { value: 'ABSENT', label: 'ABSENT' },
+                            ]}
+                        />
                     </div>
-                </div>
-            )}
+                )}
+                actions={(
+                    <Button
+                        variant="primary"
+                        size="sm"
+                        leftIcon={Plus}
+                        onClick={() => {
+                            setForm({
+                                person_id: personOptions[0]?.id ? String(personOptions[0].id) : '',
+                                attendance_date: date,
+                                attendance_status: 'PRESENT',
+                                notes: '',
+                            });
+                            setShowInputModal(true);
+                        }}
+                    >
+                        Input Manual
+                    </Button>
+                )}
+                onResetFilters={() => {
+                    setCampusFilter('all');
+                    setStatusFilter('all');
+                    setPage(1);
+                }}
+            />
 
-            {detailModalOpen && selectedItem && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-                    <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
-                        <h3 className="text-lg font-bold text-slate-800">Catatan Kehadiran</h3>
-                        <div className="mt-3 space-y-2 text-sm text-slate-600">
-                            <div><span className="font-semibold text-slate-700">Nama:</span> {selectedItem.full_name}</div>
-                            <div><span className="font-semibold text-slate-700">Status:</span> {selectedItem.attendance_status}</div>
-                            <div className="pt-2">
-                                <span className="block font-semibold text-slate-700">Keterangan:</span>
-                                {isLoadingDetail ? (
-                                    <div className="mt-1 h-16 animate-pulse rounded-xl bg-slate-100" />
-                                ) : (
-                                    <p className="mt-1 rounded-xl bg-slate-50 p-3 text-slate-700">{detailData?.notes || 'Tidak ada catatan tambahan.'}</p>
-                                )}
-                            </div>
-                        </div>
-                        <div className="mt-5 flex justify-end">
-                            <button type="button" onClick={() => setDetailModalOpen(false)} className="rounded-xl bg-slate-800 px-4 py-2 text-sm font-semibold text-white">Tutup</button>
+            <Modal open={showInputModal} onClose={() => setShowInputModal(false)} title="Input Presensi Manual">
+                <form onSubmit={handleSaveManual} className="space-y-3.5">
+                    <Combobox
+                        label="Pilih Civitas"
+                        value={form.person_id}
+                        onChange={(val) => setForm((f) => ({ ...f, person_id: val }))}
+                        options={comboboxPeople}
+                    />
+                    <Select
+                        label="Status Kehadiran"
+                        value={form.attendance_status}
+                        onChange={(e) => setForm((f) => ({ ...f, attendance_status: e.target.value }))}
+                        options={[
+                            { value: 'PRESENT', label: 'Hadir (Manual)' },
+                            { value: 'LATE', label: 'Terlambat' },
+                            { value: 'SICK', label: 'Sakit' },
+                            { value: 'LEAVE', label: 'Izin' },
+                            { value: 'OFFICIAL_DUTY', label: 'Tugas Dinas' },
+                            { value: 'ABSENT', label: 'Alpa' },
+                        ]}
+                    />
+                    <Textarea label="Catatan" rows={2} value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} />
+                    <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">
+                        <Button type="button" variant="outline" onClick={() => setShowInputModal(false)}>Batal</Button>
+                        <Button type="submit">Simpan Presensi</Button>
+                    </div>
+                </form>
+            </Modal>
+
+            <Modal open={detailModalOpen} onClose={() => setDetailModalOpen(false)} title="Catatan Kehadiran">
+                {selectedItem && (
+                    <div className="space-y-3 text-xs text-slate-600">
+                        <div><strong className="text-slate-800">Nama:</strong> {selectedItem.full_name}</div>
+                        <div><strong className="text-slate-800">Status:</strong> {selectedItem.attendance_status}</div>
+                        <div>
+                            <strong className="text-slate-800 block mb-1">Keterangan:</strong>
+                            {isLoadingDetail ? (
+                                <div className="h-14 animate-pulse rounded-sm bg-slate-100" />
+                            ) : (
+                                <p className="rounded-sm border border-slate-200 bg-slate-50 p-3 text-slate-700">{detailData?.notes || 'Tidak ada catatan tambahan.'}</p>
+                            )}
                         </div>
                     </div>
-                </div>
-            )}
+                )}
+            </Modal>
         </AppLayout>
     );
 }

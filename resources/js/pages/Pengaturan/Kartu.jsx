@@ -1,0 +1,535 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { CheckCircle2, CreditCard, Edit3, Layout, Plus, Trash2, Upload } from 'lucide-react';
+import { toast } from 'react-toastify';
+import AppLayout from '../../layouts/AppLayout';
+import PageHeader from '../../components/common/PageHeader';
+import StatCard from '../../components/common/StatCard';
+import DataTable from '../../components/tables/DataTable';
+import Modal from '../../components/common/Modal';
+import { Badge, Button, Checkbox, Input, Select, Textarea } from '../../components/ui';
+import {
+    invalidateCardTemplateCache,
+    setCardTemplateDetailCache,
+    setCardTemplatePageCache,
+} from '../../store/slices/settingsSlice';
+import { useActionLock } from '../../utils/security';
+
+const DEFAULT_LAYOUTS = {
+    PORTRAIT: {
+        photo: { label: 'Foto Profil', x: 30, y: 20, fontSize: 12, color: '#0f172a', visible: true, sample: 'FOTO' },
+        full_name: { label: 'Nama Lengkap', x: 12, y: 56, fontSize: 14, color: '#0f172a', visible: true, sample: 'Ahmad Raziqin' },
+        identity_number: { label: 'NIS / NIP', x: 12, y: 65, fontSize: 11, color: '#334155', visible: true, sample: 'NIS 2026001' },
+        class_or_unit: { label: 'Kelas / Unit', x: 12, y: 73, fontSize: 11, color: '#047857', visible: true, sample: 'XII PPLG 1 • Putra' },
+        rfid_uid: { label: 'UID Kartu RFID', x: 12, y: 82, fontSize: 10, color: '#475569', visible: true, sample: 'RFID-SMK-001' },
+        qr_code: { label: 'QR Code', x: 70, y: 76, fontSize: 10, color: '#0f172a', visible: true, sample: 'QR' },
+    },
+    LANDSCAPE: {
+        photo: { label: 'Foto Profil', x: 7, y: 26, fontSize: 12, color: '#0f172a', visible: true, sample: 'FOTO' },
+        full_name: { label: 'Nama Lengkap', x: 35, y: 28, fontSize: 15, color: '#0f172a', visible: true, sample: 'Ahmad Raziqin' },
+        identity_number: { label: 'NIS / NIP', x: 35, y: 42, fontSize: 11, color: '#334155', visible: true, sample: 'NIS 2026001' },
+        class_or_unit: { label: 'Kelas / Unit', x: 35, y: 54, fontSize: 11, color: '#047857', visible: true, sample: 'XII PPLG 1 • Putra' },
+        rfid_uid: { label: 'UID Kartu RFID', x: 35, y: 68, fontSize: 10, color: '#475569', visible: true, sample: 'RFID-SMK-001' },
+        qr_code: { label: 'QR Code', x: 78, y: 58, fontSize: 10, color: '#0f172a', visible: true, sample: 'QR' },
+    },
+};
+
+export default function PengaturanKartu() {
+    const dispatch = useDispatch();
+    const { runLocked } = useActionLock();
+    const cachedPages = useSelector((state) => state.settings?.cardTemplateCache?.pages || {});
+    const detailCache = useSelector((state) => state.settings?.cardTemplateCache?.details || {});
+    const summary = useSelector((state) => state.settings?.cardTemplateCache?.summary || {});
+
+    const [orientationFilter, setOrientationFilter] = useState('all');
+    const [page, setPage] = useState(1);
+    const [perPage] = useState(10);
+    const [isLoading, setIsLoading] = useState(false);
+
+    const [modalOpen, setModalOpen] = useState(false);
+    const [editingItem, setEditingItem] = useState(null);
+    const [name, setName] = useState('');
+    const [orientation, setOrientation] = useState('LANDSCAPE');
+    const [targetType, setTargetType] = useState('STUDENT');
+    const [isActive, setIsActive] = useState(true);
+    const [notes, setNotes] = useState('');
+    const [imageFile, setImageFile] = useState(null);
+    const [previewUrl, setPreviewUrl] = useState('');
+    const [layoutConfig, setLayoutConfig] = useState(DEFAULT_LAYOUTS.LANDSCAPE);
+    const [selectedField, setSelectedField] = useState('full_name');
+
+    const abortRef = useRef(null);
+    const seqRef = useRef(0);
+
+    const cacheKey = useMemo(() => `KARTU|${orientationFilter}|${page}|${perPage}|`, [orientationFilter, page, perPage]);
+    const activePageData = cachedPages[cacheKey];
+    const items = activePageData?.items || [];
+    const meta = activePageData?.meta || { current_page: 1, last_page: 1, per_page: perPage, total: 0 };
+
+    const fetchTemplates = useCallback(async (force = false) => {
+        if (!force && cachedPages[cacheKey]) return;
+        if (abortRef.current) abortRef.current.abort();
+        const controller = new AbortController();
+        abortRef.current = controller;
+        const seq = ++seqRef.current;
+
+        setIsLoading(true);
+        try {
+            const params = new URLSearchParams({
+                orientation: orientationFilter,
+                page: String(page),
+                per_page: String(perPage),
+            });
+            const res = await fetch(`/pengaturan/kartu/records?${params.toString()}`, {
+                headers: { Accept: 'application/json' },
+                signal: controller.signal,
+            });
+            if (!res.ok) throw new Error('Gagal memuat template kartu.');
+            const json = await res.json();
+            if (seq !== seqRef.current) return;
+            dispatch(
+                setCardTemplatePageCache({
+                    cacheKey,
+                    items: json.data || [],
+                    meta: json.meta || { current_page: page, last_page: 1, per_page: perPage, total: 0 },
+                    summary: json.summary || {},
+                }),
+            );
+        } catch (err) {
+            if (err.name !== 'AbortError') toast.error(err.message || 'Gagal memuat data.');
+        } finally {
+            if (seq === seqRef.current) setIsLoading(false);
+        }
+    }, [cacheKey, cachedPages, orientationFilter, page, perPage, dispatch]);
+
+    useEffect(() => {
+        fetchTemplates(false);
+        return () => {
+            if (abortRef.current) abortRef.current.abort();
+        };
+    }, [fetchTemplates]);
+
+    const openCreateModal = () => {
+        setEditingItem(null);
+        setName('');
+        setOrientation('LANDSCAPE');
+        setTargetType('STUDENT');
+        setIsActive(true);
+        setNotes('');
+        setImageFile(null);
+        setPreviewUrl('');
+        setLayoutConfig(DEFAULT_LAYOUTS.LANDSCAPE);
+        setSelectedField('full_name');
+        setModalOpen(true);
+    };
+
+    const openEditModal = async (row) => {
+        setEditingItem(row);
+        setName(row.name);
+        setOrientation(row.orientation);
+        setTargetType(row.target_type);
+        setIsActive(Boolean(row.is_active));
+        setImageFile(null);
+        setPreviewUrl(row.background_image_path || '');
+        setModalOpen(true);
+
+        if (detailCache[row.id]) {
+            setLayoutConfig(detailCache[row.id].layout_config_json || DEFAULT_LAYOUTS[row.orientation]);
+            setNotes(detailCache[row.id].notes || '');
+            return;
+        }
+
+        try {
+            const res = await fetch(`/pengaturan/kartu/${row.id}`, { headers: { Accept: 'application/json' } });
+            if (res.ok) {
+                const json = await res.json();
+                dispatch(setCardTemplateDetailCache({ id: row.id, detail: json.data }));
+                setLayoutConfig(json.data.layout_config_json || DEFAULT_LAYOUTS[row.orientation]);
+                setNotes(json.data.notes || '');
+            }
+        } catch {
+            setLayoutConfig(DEFAULT_LAYOUTS[row.orientation]);
+        }
+    };
+
+    const handleOrientationChange = (nextOrientation) => {
+        setOrientation(nextOrientation);
+        if (!editingItem) {
+            setLayoutConfig(DEFAULT_LAYOUTS[nextOrientation]);
+        }
+    };
+
+    const handleFileChange = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        setImageFile(file);
+        setPreviewUrl(URL.createObjectURL(file));
+    };
+
+    const updateFieldProp = (fieldKey, prop, value) => {
+        setLayoutConfig((prev) => ({
+            ...prev,
+            [fieldKey]: {
+                ...prev[fieldKey],
+                [prop]: value,
+            },
+        }));
+    };
+
+    const handleSubmit = (e) => {
+        e.preventDefault();
+        if (!name.trim()) {
+            toast.error('Nama template kartu wajib diisi.');
+            return;
+        }
+        runLocked(async () => {
+            const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+            const formData = new FormData();
+            formData.append('name', name.trim());
+            formData.append('orientation', orientation);
+            formData.append('target_type', targetType);
+            formData.append('is_active', isActive ? '1' : '0');
+            formData.append('notes', notes);
+            formData.append('layout_config_json', JSON.stringify(layoutConfig));
+            if (imageFile) {
+                formData.append('background_image', imageFile);
+            }
+
+            const url = editingItem ? `/pengaturan/kartu/${editingItem.id}` : '/pengaturan/kartu';
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: {
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': csrf,
+                },
+                body: formData,
+            });
+            const json = await res.json();
+            if (!res.ok) {
+                toast.error(json.message || 'Gagal menyimpan template kartu.');
+                return;
+            }
+            toast.success(json.message || 'Template kartu disimpan.');
+            setModalOpen(false);
+            dispatch(invalidateCardTemplateCache({ summary: json.summary }));
+            fetchTemplates(true);
+        });
+    };
+
+    const handleActivate = (row) => {
+        runLocked(async () => {
+            const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+            const res = await fetch(`/pengaturan/kartu/${row.id}/activate`, {
+                method: 'PATCH',
+                headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf },
+            });
+            const json = await res.json();
+            if (!res.ok) {
+                toast.error(json.message || 'Gagal mengaktifkan template.');
+                return;
+            }
+            toast.success(json.message || 'Template diaktifkan.');
+            dispatch(invalidateCardTemplateCache({ summary: json.summary }));
+            fetchTemplates(true);
+        });
+    };
+
+    const handleDelete = (row) => {
+        runLocked(async () => {
+            const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+            const res = await fetch(`/pengaturan/kartu/${row.id}`, {
+                method: 'DELETE',
+                headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf },
+            });
+            const json = await res.json();
+            if (!res.ok) {
+                toast.error(json.message || 'Gagal menghapus template.');
+                return;
+            }
+            toast.info(json.message || 'Template dihapus.');
+            dispatch(invalidateCardTemplateCache({ summary: json.summary }));
+            fetchTemplates(true);
+        });
+    };
+
+    const columns = useMemo(
+        () => [
+            {
+                header: 'Template Kartu',
+                accessorKey: 'name',
+                cell: ({ row }) => (
+                    <div className="flex items-center gap-3">
+                        {row.original.background_image_path ? (
+                            <img src={row.original.background_image_path} alt={row.original.name} className="h-10 w-14 rounded-sm border border-slate-200 object-cover" />
+                        ) : (
+                            <div className="flex h-10 w-14 items-center justify-center rounded-sm border border-dashed border-slate-300 bg-slate-50 text-[10px] text-slate-400">
+                                Default
+                            </div>
+                        )}
+                        <div>
+                            <div className="font-semibold text-slate-900">{row.original.name}</div>
+                            <div className="text-[11px] text-slate-400">Target: {row.original.target_type}</div>
+                        </div>
+                    </div>
+                ),
+            },
+            {
+                header: 'Orientasi',
+                accessorKey: 'orientation',
+                cell: ({ getValue }) => <Badge tone={getValue() === 'LANDSCAPE' ? 'blue' : 'purple'}>{getValue()}</Badge>,
+            },
+            {
+                header: 'Status',
+                accessorKey: 'is_active',
+                cell: ({ row }) =>
+                    row.original.is_active ? (
+                        <Badge tone="emerald" dot>Template Aktif</Badge>
+                    ) : (
+                        <button type="button" onClick={() => handleActivate(row.original)} className="text-xs font-semibold text-teal-700 hover:underline cursor-pointer">
+                            Aktifkan
+                        </button>
+                    ),
+            },
+            {
+                id: 'actions',
+                header: 'Aksi',
+                meta: { align: 'right' },
+                enableSorting: false,
+                cell: ({ row }) => (
+                    <div className="flex items-center justify-end gap-1">
+                        <Button variant="ghost" size="xs" leftIcon={Edit3} onClick={() => openEditModal(row.original)}>
+                            Atur Posisi
+                        </Button>
+                        <Button variant="ghost" size="xs" leftIcon={Trash2} className="text-rose-600 hover:bg-rose-50" onClick={() => handleDelete(row.original)}>
+                            Hapus
+                        </Button>
+                    </div>
+                ),
+            },
+        ],
+        [],
+    );
+
+    const activeFieldConfig = layoutConfig[selectedField] || {};
+
+    return (
+        <AppLayout title="Manajemen Kartu" breadcrumb={[{ label: 'Pengaturan', href: '/pengaturan' }, { label: 'Manajemen Kartu' }]}>
+            <PageHeader
+                variant="list"
+                icon={CreditCard}
+                title="Manajemen Template & Layout Kartu"
+                description="Upload desain kartu pelajar/guru, pilih orientasi Portrait atau Landscape, dan atur posisi elemen kartu."
+            />
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <StatCard title="TOTAL TEMPLATE" value={summary.total_templates ?? 0} unit="Desain" subtitle="Tersimpan di sistem" color="blue" icon={CreditCard} />
+                <StatCard title="TEMPLATE AKTIF" value={summary.active_templates ?? 0} unit="Aktif" subtitle="Dipakai untuk cetak kartu" color="emerald" icon={CheckCircle2} />
+                <StatCard title="ORIENTASI LANDSCAPE" value={summary.landscape_count ?? 0} unit="Desain" subtitle="86mm × 54mm" color="purple" icon={Layout} />
+                <StatCard title="ORIENTASI PORTRAIT" value={summary.portrait_count ?? 0} unit="Desain" subtitle="54mm × 86mm" color="orange" icon={Layout} />
+            </div>
+
+            <DataTable
+                title="Daftar Template Kartu"
+                subtitle="Admin dapat mengaktifkan salah satu template Portrait atau Landscape untuk setiap target pengguna."
+                searchPlaceholder="Cari nama template kartu..."
+                data={items}
+                columns={columns}
+                loading={isLoading && !activePageData}
+                serverSide
+                serverMeta={{
+                    currentPage: meta.current_page,
+                    lastPage: meta.last_page,
+                    perPage: meta.per_page,
+                    total: meta.total,
+                    onPageChange: (next) => setPage(next),
+                }}
+                preferenceKey="pengaturan_kartu_columns"
+                persistColumns
+                exportFilename="template-kartu.csv"
+                filters={(
+                    <Select
+                        inlinePrefix="Orientasi:"
+                        size="sm"
+                        value={orientationFilter}
+                        onChange={(e) => {
+                            setOrientationFilter(e.target.value);
+                            setPage(1);
+                        }}
+                        options={[
+                            { value: 'all', label: 'Semua Orientasi' },
+                            { value: 'LANDSCAPE', label: 'Landscape' },
+                            { value: 'PORTRAIT', label: 'Portrait' },
+                        ]}
+                    />
+                )}
+                actions={(
+                    <Button variant="primary" size="sm" leftIcon={Plus} onClick={openCreateModal}>
+                        Upload & Buat Template Kartu
+                    </Button>
+                )}
+                onResetFilters={() => {
+                    setOrientationFilter('all');
+                    setPage(1);
+                }}
+            />
+
+            <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editingItem ? 'Atur Layout Template Kartu' : 'Upload Template Kartu Baru'} maxWidth="max-w-4xl">
+                <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div className="space-y-3.5">
+                        <Input label="Nama Template" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Contoh: Kartu Pelajar SMK 2026" />
+                        <div className="grid grid-cols-2 gap-3">
+                            <Select
+                                label="Orientasi Kartu"
+                                value={orientation}
+                                onChange={(e) => handleOrientationChange(e.target.value)}
+                                options={[
+                                    { value: 'LANDSCAPE', label: 'Landscape (Mendatar)' },
+                                    { value: 'PORTRAIT', label: 'Portrait (Tegak)' },
+                                ]}
+                            />
+                            <Select
+                                label="Target Kartu"
+                                value={targetType}
+                                onChange={(e) => setTargetType(e.target.value)}
+                                options={[
+                                    { value: 'STUDENT', label: 'Siswa' },
+                                    { value: 'TEACHER', label: 'Guru' },
+                                    { value: 'STAFF', label: 'Staf / Pengurus' },
+                                ]}
+                            />
+                        </div>
+                        <div>
+                            <label className="block text-xs font-semibold text-slate-700 mb-1">Upload Background Kartu (PNG/JPG/WEBP)</label>
+                            <label className="flex cursor-pointer items-center gap-2 rounded-sm border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-600 hover:bg-slate-100">
+                                <Upload className="w-4 h-4 text-teal-700" />
+                                <span>{imageFile ? imageFile.name : 'Pilih file gambar desain kartu...'}</span>
+                                <input type="file" accept="image/png,image/jpeg,image/webp" onChange={handleFileChange} className="hidden" />
+                            </label>
+                        </div>
+
+                        <div className="rounded-sm border border-slate-200 bg-slate-50/70 p-3 space-y-3">
+                            <div className="flex items-center justify-between">
+                                <span className="text-xs font-bold text-slate-800">Pengaturan Posisi Elemen</span>
+                                <Select
+                                    size="sm"
+                                    value={selectedField}
+                                    onChange={(e) => setSelectedField(e.target.value)}
+                                    options={Object.entries(layoutConfig).map(([k, v]) => ({ value: k, label: v.label }))}
+                                />
+                            </div>
+                            <div className="grid grid-cols-2 gap-3">
+                                <Input
+                                    label={`Posisi X (${activeFieldConfig.x ?? 0}%)`}
+                                    type="number"
+                                    min="0"
+                                    max="95"
+                                    value={activeFieldConfig.x ?? 0}
+                                    onChange={(e) => updateFieldProp(selectedField, 'x', Number(e.target.value))}
+                                />
+                                <Input
+                                    label={`Posisi Y (${activeFieldConfig.y ?? 0}%)`}
+                                    type="number"
+                                    min="0"
+                                    max="95"
+                                    value={activeFieldConfig.y ?? 0}
+                                    onChange={(e) => updateFieldProp(selectedField, 'y', Number(e.target.value))}
+                                />
+                            </div>
+                            <div className="grid grid-cols-2 gap-3 items-center">
+                                <Input
+                                    label="Ukuran Font (px)"
+                                    type="number"
+                                    min="8"
+                                    max="28"
+                                    value={activeFieldConfig.fontSize ?? 12}
+                                    onChange={(e) => updateFieldProp(selectedField, 'fontSize', Number(e.target.value))}
+                                />
+                                <Input
+                                    label="Warna Teks"
+                                    type="color"
+                                    value={activeFieldConfig.color || '#0f172a'}
+                                    onChange={(e) => updateFieldProp(selectedField, 'color', e.target.value)}
+                                />
+                            </div>
+                            <Checkbox
+                                label="Tampilkan elemen ini di kartu"
+                                checked={Boolean(activeFieldConfig.visible)}
+                                onChange={(e) => updateFieldProp(selectedField, 'visible', e.target.checked)}
+                            />
+                        </div>
+
+                        <Checkbox label="Jadikan template aktif untuk target ini" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
+                        <Textarea label="Catatan Desain" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+                    </div>
+
+                    <div className="flex flex-col items-center justify-center rounded-sm border border-slate-200 bg-slate-100/80 p-4">
+                        <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                            Pratinjau Kartu ({orientation})
+                        </div>
+                        <div
+                            className="relative overflow-hidden rounded-sm border border-slate-300 bg-white shadow-md"
+                            style={{
+                                width: orientation === 'LANDSCAPE' ? '344px' : '216px',
+                                height: orientation === 'LANDSCAPE' ? '216px' : '344px',
+                                backgroundImage: previewUrl ? `url(${previewUrl})` : 'linear-gradient(135deg, #ecfdf5 0%, #ffffff 60%, #e0f2fe 100%)',
+                                backgroundSize: 'cover',
+                                backgroundPosition: 'center',
+                            }}
+                        >
+                            {Object.entries(layoutConfig).map(([key, cfg]) => {
+                                if (!cfg.visible) return null;
+                                if (key === 'photo') {
+                                    return (
+                                        <div
+                                            key={key}
+                                            onClick={() => setSelectedField(key)}
+                                            style={{ left: `${cfg.x}%`, top: `${cfg.y}%` }}
+                                            className={`absolute flex h-16 w-12 cursor-pointer items-center justify-center rounded-sm border bg-slate-200/90 text-[10px] font-bold text-slate-600 ${selectedField === key ? 'ring-2 ring-teal-500' : 'border-slate-300'}`}
+                                        >
+                                            FOTO
+                                        </div>
+                                    );
+                                }
+                                if (key === 'qr_code') {
+                                    return (
+                                        <div
+                                            key={key}
+                                            onClick={() => setSelectedField(key)}
+                                            style={{ left: `${cfg.x}%`, top: `${cfg.y}%` }}
+                                            className={`absolute flex h-10 w-10 cursor-pointer items-center justify-center rounded-sm border bg-white/95 text-[9px] font-mono font-bold text-slate-800 ${selectedField === key ? 'ring-2 ring-teal-500' : 'border-slate-300'}`}
+                                        >
+                                            QR
+                                        </div>
+                                    );
+                                }
+                                return (
+                                    <div
+                                        key={key}
+                                        onClick={() => setSelectedField(key)}
+                                        style={{
+                                            left: `${cfg.x}%`,
+                                            top: `${cfg.y}%`,
+                                            fontSize: `${cfg.fontSize}px`,
+                                            color: cfg.color,
+                                        }}
+                                        className={`absolute cursor-pointer font-semibold leading-tight px-1 rounded-sm ${selectedField === key ? 'ring-1 ring-teal-500 bg-white/60' : ''}`}
+                                    >
+                                        {cfg.sample}
+                                    </div>
+                                );
+                            })}
+                        </div>
+                        <p className="mt-3 text-[11px] text-slate-500 text-center">
+                            Klik elemen pada pratinjau untuk memilih dan mengatur posisi X/Y.
+                        </p>
+                    </div>
+
+                    <div className="lg:col-span-2 pt-3 flex justify-end gap-2 border-t border-slate-100">
+                        <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>Batal</Button>
+                        <Button type="submit">Simpan Template Kartu</Button>
+                    </div>
+                </form>
+            </Modal>
+        </AppLayout>
+    );
+}

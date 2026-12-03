@@ -1,21 +1,25 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
+import { AlertTriangle, Eye, FileBarChart2, FileSpreadsheet, FileText, Plus, ShieldAlert, Trash2 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import AppLayout from '../../layouts/AppLayout';
 import PageHeader from '../../components/common/PageHeader';
+import StatCard from '../../components/common/StatCard';
 import DataTable from '../../components/tables/DataTable';
+import Modal from '../../components/common/Modal';
+import { Badge, Button, Combobox, Input, Select, Textarea } from '../../components/ui';
 import { exportGenericTableToExcel, exportGenericTableToPdf } from '../../utils/tableExport';
 import { invalidateBkFollowUpCache, setBkFollowUpDetailCache, setBkFollowUpPageCache } from '../../store/slices/attendanceSlice';
+import { useActionLock } from '../../utils/security';
 
-export default function RekapBk() {
+export default function PresensiRekapBk() {
     const dispatch = useDispatch();
+    const { runLocked } = useActionLock();
     const cachedPages = useSelector((state) => state.attendance?.bkFollowUpCache?.pages || {});
     const detailCache = useSelector((state) => state.attendance?.bkFollowUpCache?.details || {});
     const summary = useSelector((state) => state.attendance?.bkFollowUpCache?.summary || {});
     const studentOptions = useSelector((state) => state.attendance?.bkFollowUpCache?.studentOptions || []);
 
-    const [search, setSearch] = useState('');
-    const [debouncedSearch, setDebouncedSearch] = useState('');
     const [riskFilter, setRiskFilter] = useState('all');
     const [page, setPage] = useState(1);
     const [perPage] = useState(10);
@@ -40,15 +44,7 @@ export default function RekapBk() {
     const abortRef = useRef(null);
     const seqRef = useRef(0);
 
-    useEffect(() => {
-        const t = setTimeout(() => {
-            setDebouncedSearch(search.trim());
-            setPage(1);
-        }, 300);
-        return () => clearTimeout(t);
-    }, [search]);
-
-    const cacheKey = useMemo(() => `${riskFilter}|${page}|${perPage}|${debouncedSearch}`, [riskFilter, page, perPage, debouncedSearch]);
+    const cacheKey = useMemo(() => `${riskFilter}|${page}|${perPage}|`, [riskFilter, page, perPage]);
     const activePageData = cachedPages[cacheKey];
     const items = activePageData?.items || [];
     const meta = activePageData?.meta || { current_page: 1, last_page: 1, per_page: perPage, total: 0 };
@@ -67,7 +63,6 @@ export default function RekapBk() {
                 page: String(page),
                 per_page: String(perPage),
             });
-            if (debouncedSearch) params.set('search', debouncedSearch);
             const res = await fetch(`/presensi/rekap/records?${params.toString()}`, {
                 headers: { Accept: 'application/json' },
                 signal: controller.signal,
@@ -89,7 +84,7 @@ export default function RekapBk() {
         } finally {
             if (seq === seqRef.current) setIsLoading(false);
         }
-    }, [cacheKey, cachedPages, riskFilter, page, perPage, debouncedSearch, dispatch]);
+    }, [cacheKey, cachedPages, riskFilter, page, perPage, dispatch]);
 
     useEffect(() => {
         fetchRecords(false);
@@ -98,50 +93,53 @@ export default function RekapBk() {
         };
     }, [fetchRecords]);
 
-    const handleSubmit = async (e) => {
+    const handleSubmit = (e) => {
         e.preventDefault();
-        const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
-        const res = await fetch('/presensi/rekap', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                Accept: 'application/json',
-                'X-CSRF-TOKEN': csrf,
-            },
-            body: JSON.stringify({
-                ...form,
-                student_person_id: Number(form.student_person_id),
-                alpha_count: Number(form.alpha_count),
-                consecutive_alpha: Number(form.consecutive_alpha),
-                late_count: Number(form.late_count),
-            }),
+        runLocked(async () => {
+            const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+            const res = await fetch('/presensi/rekap', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': csrf,
+                },
+                body: JSON.stringify({
+                    ...form,
+                    student_person_id: Number(form.student_person_id),
+                    alpha_count: Number(form.alpha_count),
+                    consecutive_alpha: Number(form.consecutive_alpha),
+                    late_count: Number(form.late_count),
+                }),
+            });
+            const json = await res.json();
+            if (!res.ok) {
+                toast.error(json.message || 'Gagal mencatat tindak lanjut BK.');
+                return;
+            }
+            toast.success(json.message || 'Tindak lanjut BK dicatat.');
+            setModalOpen(false);
+            dispatch(invalidateBkFollowUpCache({ summary: json.summary }));
+            fetchRecords(true);
         });
-        const json = await res.json();
-        if (!res.ok) {
-            toast.error(json.message || 'Gagal mencatat tindak lanjut BK.');
-            return;
-        }
-        toast.success(json.message || 'Tindak lanjut BK dicatat.');
-        setModalOpen(false);
-        dispatch(invalidateBkFollowUpCache({ summary: json.summary }));
-        fetchRecords(true);
     };
 
-    const handleDelete = async (row) => {
-        if (!window.confirm(`Hapus catatan tindak lanjut untuk "${row.student_name}"?`)) return;
-        const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
-        const res = await fetch(`/presensi/rekap/${row.id}`, {
-            method: 'DELETE',
-            headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf },
+    const handleDelete = (row) => {
+        runLocked(async () => {
+            const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+            const res = await fetch(`/presensi/rekap/${row.id}`, {
+                method: 'DELETE',
+                headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf },
+            });
+            const json = await res.json();
+            if (!res.ok) {
+                toast.error(json.message || 'Gagal menghapus catatan.');
+                return;
+            }
+            toast.info(json.message || 'Catatan dihapus.');
+            dispatch(invalidateBkFollowUpCache({ summary: json.summary }));
+            fetchRecords(true);
         });
-        const json = await res.json();
-        if (!res.ok) {
-            toast.error(json.message || 'Gagal menghapus catatan.');
-            return;
-        }
-        toast.success(json.message || 'Catatan dihapus.');
-        dispatch(invalidateBkFollowUpCache({ summary: json.summary }));
-        fetchRecords(true);
     };
 
     const handleOpenDetail = async (row) => {
@@ -184,224 +182,204 @@ export default function RekapBk() {
         });
     };
 
-    const columns = [
-        {
-            key: 'student_name',
-            label: 'Siswa',
-            render: (row) => (
-                <div>
-                    <div className="font-semibold text-slate-800">{row.student_name}</div>
-                    <div className="text-xs text-slate-500">{row.class_name || '-'} • {row.unit_placement || '-'}</div>
-                </div>
-            ),
-        },
-        {
-            key: 'risk_level',
-            label: 'Risiko',
-            render: (row) => {
-                const tone =
-                    row.risk_level === 'CRITICAL'
-                        ? 'bg-rose-100 text-rose-700'
-                        : row.risk_level === 'WARNING'
-                          ? 'bg-amber-100 text-amber-700'
-                          : 'bg-emerald-100 text-emerald-700';
-                return <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${tone}`}>{row.risk_level}</span>;
+    const columns = useMemo(
+        () => [
+            {
+                header: 'Siswa',
+                accessorKey: 'student_name',
+                cell: ({ row }) => (
+                    <div>
+                        <div className="font-semibold text-slate-900">{row.original.student_name}</div>
+                        <div className="text-[11px] text-slate-400">{row.original.class_name || '-'} &bull; {row.original.unit_placement || '-'}</div>
+                    </div>
+                ),
             },
-        },
-        { key: 'action_type', label: 'Tindak Lanjut', render: (row) => <span className="text-sm font-medium text-slate-700">{row.action_type}</span> },
-        { key: 'counts', label: 'Alpa / Telat', render: (row) => <span className="text-xs text-slate-600">{row.alpha_count} alpa • {row.late_count} telat</span> },
-        { key: 'followed_up_at', label: 'Waktu', render: (row) => <span className="text-xs text-slate-500">{row.followed_up_at}</span> },
-        {
-            key: 'actions',
-            label: 'Aksi',
-            render: (row) => (
-                <div className="flex items-center gap-2">
-                    <button type="button" onClick={() => handleOpenDetail(row)} className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50">
-                        Catatan
-                    </button>
-                    <button type="button" onClick={() => handleDelete(row)} className="rounded-lg border border-rose-200 px-2.5 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50">
-                        Hapus
-                    </button>
-                </div>
-            ),
-        },
-    ];
+            {
+                header: 'Risiko',
+                accessorKey: 'risk_level',
+                cell: ({ getValue }) => {
+                    const tone = getValue() === 'CRITICAL' ? 'rose' : getValue() === 'WARNING' ? 'amber' : 'emerald';
+                    return <Badge tone={tone} dot>{getValue()}</Badge>;
+                },
+            },
+            { header: 'Tindak Lanjut', accessorKey: 'action_type' },
+            {
+                header: 'Alpa / Telat',
+                accessorKey: 'alpha_count',
+                cell: ({ row }) => <span className="text-xs text-slate-600">{row.original.alpha_count} alpa &bull; {row.original.late_count} telat</span>,
+            },
+            { header: 'Waktu', accessorKey: 'followed_up_at', cell: ({ getValue }) => <span className="text-xs text-slate-500">{getValue()}</span> },
+            {
+                id: 'actions',
+                header: 'Aksi',
+                meta: { align: 'right' },
+                enableSorting: false,
+                cell: ({ row }) => (
+                    <div className="flex items-center justify-end gap-1">
+                        <Button variant="ghost" size="xs" leftIcon={Eye} onClick={() => handleOpenDetail(row.original)}>Catatan</Button>
+                        <Button variant="ghost" size="xs" leftIcon={Trash2} className="text-rose-600 hover:bg-rose-50" onClick={() => handleDelete(row.original)}>Hapus</Button>
+                    </div>
+                ),
+            },
+        ],
+        [],
+    );
+
+    const comboboxStudents = useMemo(
+        () =>
+            studentOptions.map((s) => ({
+                value: String(s.id),
+                label: s.full_name,
+                description: `Unit SMK ${s.unit_placement || '-'}`,
+            })),
+        [studentOptions],
+    );
 
     return (
-        <AppLayout>
-            <div className="space-y-6">
-                <PageHeader
-                    title="Rekap Presensi Terpadu & Tindak Lanjut Guru BK"
-                    subtitle="Pemantauan kedisiplinan kehadiran siswa per unit (PPLG • Unit SMK Putra & TBS • Unit SMK Putri)"
-                    breadcrumbs={[{ label: 'Presensi', href: '/presensi' }, { label: 'Rekap BK' }]}
-                    actions={
-                        <div className="flex flex-wrap items-center gap-2">
-                            <button type="button" onClick={exportBkToExcel} className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
-                                Ekspor Excel
-                            </button>
-                            <button type="button" onClick={exportBkToPdf} className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
-                                Ekspor PDF
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setForm({
-                                        student_person_id: studentOptions[0]?.id ? String(studentOptions[0].id) : '',
-                                        risk_level: 'WARNING',
-                                        action_type: 'Konseling Individu',
-                                        alpha_count: 0,
-                                        consecutive_alpha: 0,
-                                        late_count: 0,
-                                        notes: '',
-                                    });
-                                    setModalOpen(true);
-                                }}
-                                className="rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700"
-                            >
-                                + Catat Tindak Lanjut BK
-                            </button>
-                        </div>
-                    }
-                />
+        <AppLayout title="Rekap Presensi & BK" breadcrumb={[{ label: 'Presensi Harian & Mapel', href: '/presensi' }, { label: 'Rekap BK' }]}>
+            <PageHeader
+                variant="list"
+                icon={FileBarChart2}
+                title="Rekap Presensi Terpadu & Tindak Lanjut Guru BK"
+                description="Pemantauan kedisiplinan kehadiran siswa per unit (PPLG • Unit SMK Putra & TBS • Unit SMK Putri)."
+            />
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                        <div className="text-xs font-medium text-slate-500">Total Tindak Lanjut</div>
-                        <div className="mt-1 text-2xl font-bold text-slate-800">{summary.total_follow_ups ?? 0}</div>
-                    </div>
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                        <div className="text-xs font-medium text-slate-500">Risiko Kritis</div>
-                        <div className="mt-1 text-2xl font-bold text-rose-600">{summary.critical_count ?? 0}</div>
-                    </div>
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                        <div className="text-xs font-medium text-slate-500">Peringatan (Warning)</div>
-                        <div className="mt-1 text-2xl font-bold text-amber-600">{summary.warning_count ?? 0}</div>
-                    </div>
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                        <div className="text-xs font-medium text-slate-500">Unit Terpantau</div>
-                        <div className="mt-1 text-xs font-semibold text-slate-700">PPLG • Unit SMK Putra</div>
-                        <div className="text-xs font-semibold text-slate-700">TBS • Unit SMK Putri</div>
-                    </div>
-                </div>
-
-                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                    <div className="mb-4 flex flex-wrap items-center gap-2">
-                        <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cari nama siswa..." className="w-64 rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-                        <select value={riskFilter} onChange={(e) => { setRiskFilter(e.target.value); setPage(1); }} className="rounded-xl border border-slate-200 px-3 py-2 text-sm">
-                            <option value="all">Semua Tingkat Risiko</option>
-                            <option value="CRITICAL">CRITICAL</option>
-                            <option value="WARNING">WARNING</option>
-                            <option value="SAFE">SAFE</option>
-                        </select>
-                    </div>
-
-                    {isLoading && !activePageData ? (
-                        <div className="space-y-3 py-4">
-                            {Array.from({ length: 4 }).map((_, idx) => (
-                                <div key={idx} className="h-12 animate-pulse rounded-xl bg-slate-100" />
-                            ))}
-                        </div>
-                    ) : (
-                        <DataTable columns={columns} data={items} preferenceKey="presensi_rekap_bk_columns" persistColumns emptyMessage="Belum ada catatan tindak lanjut Guru BK." />
-                    )}
-
-                    <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
-                        <span>Menampilkan {items.length} dari {meta.total} data</span>
-                        <div className="flex items-center gap-2">
-                            <button type="button" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="rounded-lg border border-slate-200 px-3 py-1.5 font-medium text-slate-600 disabled:opacity-50">
-                                Sebelumnya
-                            </button>
-                            <span className="font-semibold text-slate-700">{meta.current_page} / {meta.last_page}</span>
-                            <button type="button" disabled={page >= meta.last_page} onClick={() => setPage((p) => Math.min(meta.last_page, p + 1))} className="rounded-lg border border-slate-200 px-3 py-1.5 font-medium text-slate-600 disabled:opacity-50">
-                                Berikutnya
-                            </button>
-                        </div>
-                    </div>
-                </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <StatCard title="TOTAL TINDAK LANJUT" value={summary.total_follow_ups ?? 0} unit="Kasus" subtitle="Tercatat di BK" color="blue" icon={FileBarChart2} />
+                <StatCard title="RISIKO KRITIS" value={summary.critical_count ?? 0} unit="Siswa" subtitle="Perlu panggilan wali" color="orange" icon={ShieldAlert} />
+                <StatCard title="PERINGATAN (WARNING)" value={summary.warning_count ?? 0} unit="Siswa" subtitle="Dalam pembinaan BK" color="purple" icon={AlertTriangle} />
+                <StatCard title="UNIT TERPANTAU" value="2 Unit" subtitle="PPLG • Unit SMK Putra & TBS • Unit SMK Putri" color="emerald" icon={FileBarChart2} />
             </div>
 
-            {modalOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-                    <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
-                        <h3 className="text-lg font-bold text-slate-800">Catat Tindak Lanjut Guru BK</h3>
-                        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-                            <div>
-                                <label className="block text-xs font-semibold text-slate-600">Siswa</label>
-                                <select required value={form.student_person_id} onChange={(e) => setForm((f) => ({ ...f, student_person_id: e.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm">
-                                    <option value="">Pilih siswa...</option>
-                                    {studentOptions.map((s) => (
-                                        <option key={s.id} value={s.id}>{s.full_name} ({s.unit_placement || '-'})</option>
-                                    ))}
-                                </select>
-                            </div>
-                            <div className="grid grid-cols-2 gap-3">
-                                <div>
-                                    <label className="block text-xs font-semibold text-slate-600">Tingkat Risiko</label>
-                                    <select value={form.risk_level} onChange={(e) => setForm((f) => ({ ...f, risk_level: e.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm">
-                                        <option value="CRITICAL">CRITICAL</option>
-                                        <option value="WARNING">WARNING</option>
-                                        <option value="SAFE">SAFE</option>
-                                    </select>
-                                </div>
-                                <div>
-                                    <label className="block text-xs font-semibold text-slate-600">Jenis Tindak Lanjut</label>
-                                    <select value={form.action_type} onChange={(e) => setForm((f) => ({ ...f, action_type: e.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm">
-                                        <option value="Konseling Individu">Konseling Individu</option>
-                                        <option value="Panggilan Orang Tua / Wali">Panggilan Orang Tua / Wali</option>
-                                        <option value="Home Visit Terjadwal">Home Visit Terjadwal</option>
-                                        <option value="Pembinaan & Kontrak Belajar">Pembinaan & Kontrak Belajar</option>
-                                    </select>
-                                </div>
-                            </div>
-                            <div className="grid grid-cols-3 gap-3">
-                                <div>
-                                    <label className="block text-xs font-semibold text-slate-600">Total Alpa</label>
-                                    <input type="number" min="0" value={form.alpha_count} onChange={(e) => setForm((f) => ({ ...f, alpha_count: e.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-                                </div>
-                                <div>
-                                    <label className="block text-xs font-semibold text-slate-600">Alpa Beruntun</label>
-                                    <input type="number" min="0" value={form.consecutive_alpha} onChange={(e) => setForm((f) => ({ ...f, consecutive_alpha: e.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-                                </div>
-                                <div>
-                                    <label className="block text-xs font-semibold text-slate-600">Total Telat</label>
-                                    <input type="number" min="0" value={form.late_count} onChange={(e) => setForm((f) => ({ ...f, late_count: e.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-                                </div>
-                            </div>
-                            <div>
-                                <label className="block text-xs font-semibold text-slate-600">Catatan Konseling</label>
-                                <textarea rows={3} required value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-                            </div>
-                            <div className="flex justify-end gap-2 pt-2">
-                                <button type="button" onClick={() => setModalOpen(false)} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600">Batal</button>
-                                <button type="submit" className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white">Simpan</button>
-                            </div>
-                        </form>
+            <DataTable
+                title="Rekap Triage & Tindak Lanjut Guru BK"
+                subtitle="Daftar siswa dengan catatan alpa atau keterlambatan yang ditangani Guru BK."
+                searchPlaceholder="Cari nama siswa atau kelas..."
+                data={items}
+                columns={columns}
+                loading={isLoading && !activePageData}
+                serverSide
+                serverMeta={{
+                    currentPage: meta.current_page,
+                    lastPage: meta.last_page,
+                    perPage: meta.per_page,
+                    total: meta.total,
+                    onPageChange: (next) => setPage(next),
+                }}
+                preferenceKey="presensi_rekap_bk_columns"
+                persistColumns
+                filters={(
+                    <Select
+                        inlinePrefix="Risiko:"
+                        size="sm"
+                        value={riskFilter}
+                        onChange={(e) => {
+                            setRiskFilter(e.target.value);
+                            setPage(1);
+                        }}
+                        options={[
+                            { value: 'all', label: 'Semua Tingkat' },
+                            { value: 'CRITICAL', label: 'CRITICAL' },
+                            { value: 'WARNING', label: 'WARNING' },
+                            { value: 'SAFE', label: 'SAFE' },
+                        ]}
+                    />
+                )}
+                actions={(
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Button variant="outline" size="sm" leftIcon={FileSpreadsheet} onClick={exportBkToExcel}>
+                            Ekspor Excel
+                        </Button>
+                        <Button variant="outline" size="sm" leftIcon={FileText} onClick={exportBkToPdf}>
+                            Ekspor PDF
+                        </Button>
+                        <Button
+                            variant="primary"
+                            size="sm"
+                            leftIcon={Plus}
+                            onClick={() => {
+                                setForm({
+                                    student_person_id: studentOptions[0]?.id ? String(studentOptions[0].id) : '',
+                                    risk_level: 'WARNING',
+                                    action_type: 'Konseling Individu',
+                                    alpha_count: 0,
+                                    consecutive_alpha: 0,
+                                    late_count: 0,
+                                    notes: '',
+                                });
+                                setModalOpen(true);
+                            }}
+                        >
+                            Catat Tindak Lanjut BK
+                        </Button>
                     </div>
-                </div>
-            )}
+                )}
+                onResetFilters={() => {
+                    setRiskFilter('all');
+                    setPage(1);
+                }}
+            />
 
-            {detailModalOpen && selectedItem && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-                    <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
-                        <h3 className="text-lg font-bold text-slate-800">Catatan Tindak Lanjut BK</h3>
-                        <div className="mt-3 space-y-2 text-sm text-slate-600">
-                            <div><span className="font-semibold text-slate-700">Siswa:</span> {selectedItem.student_name}</div>
-                            <div><span className="font-semibold text-slate-700">Tindakan:</span> {selectedItem.action_type}</div>
-                            <div className="pt-2">
-                                <span className="block font-semibold text-slate-700">Catatan:</span>
-                                {isLoadingDetail ? (
-                                    <div className="mt-1 h-16 animate-pulse rounded-xl bg-slate-100" />
-                                ) : (
-                                    <p className="mt-1 rounded-xl bg-slate-50 p-3 text-slate-700">{detailData?.notes || 'Tidak ada catatan.'}</p>
-                                )}
-                            </div>
-                        </div>
-                        <div className="mt-5 flex justify-end">
-                            <button type="button" onClick={() => setDetailModalOpen(false)} className="rounded-xl bg-slate-800 px-4 py-2 text-sm font-semibold text-white">Tutup</button>
+            <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Catat Tindak Lanjut Guru BK" maxWidth="max-w-lg">
+                <form onSubmit={handleSubmit} className="space-y-3.5">
+                    <Combobox
+                        label="Pilih Siswa"
+                        value={form.student_person_id}
+                        onChange={(val) => setForm((f) => ({ ...f, student_person_id: val }))}
+                        options={comboboxStudents}
+                    />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <Select
+                            label="Tingkat Risiko"
+                            value={form.risk_level}
+                            onChange={(e) => setForm((f) => ({ ...f, risk_level: e.target.value }))}
+                            options={[
+                                { value: 'CRITICAL', label: 'CRITICAL' },
+                                { value: 'WARNING', label: 'WARNING' },
+                                { value: 'SAFE', label: 'SAFE' },
+                            ]}
+                        />
+                        <Select
+                            label="Jenis Tindak Lanjut"
+                            value={form.action_type}
+                            onChange={(e) => setForm((f) => ({ ...f, action_type: e.target.value }))}
+                            options={[
+                                { value: 'Konseling Individu', label: 'Konseling Individu' },
+                                { value: 'Panggilan Orang Tua / Wali', label: 'Panggilan Orang Tua / Wali' },
+                                { value: 'Home Visit Terjadwal', label: 'Home Visit Terjadwal' },
+                                { value: 'Pembinaan & Kontrak Belajar', label: 'Pembinaan & Kontrak Belajar' },
+                            ]}
+                        />
+                    </div>
+                    <div className="grid grid-cols-3 gap-3">
+                        <Input label="Total Alpa" type="number" min="0" value={form.alpha_count} onChange={(e) => setForm((f) => ({ ...f, alpha_count: e.target.value }))} />
+                        <Input label="Alpa Beruntun" type="number" min="0" value={form.consecutive_alpha} onChange={(e) => setForm((f) => ({ ...f, consecutive_alpha: e.target.value }))} />
+                        <Input label="Total Telat" type="number" min="0" value={form.late_count} onChange={(e) => setForm((f) => ({ ...f, late_count: e.target.value }))} />
+                    </div>
+                    <Textarea label="Catatan Konseling" rows={3} required value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} />
+                    <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">
+                        <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>Batal</Button>
+                        <Button type="submit">Simpan</Button>
+                    </div>
+                </form>
+            </Modal>
+
+            <Modal open={detailModalOpen} onClose={() => setDetailModalOpen(false)} title="Catatan Tindak Lanjut BK">
+                {selectedItem && (
+                    <div className="space-y-3 text-xs text-slate-600">
+                        <div><strong className="text-slate-800">Siswa:</strong> {selectedItem.student_name}</div>
+                        <div><strong className="text-slate-800">Tindakan:</strong> {selectedItem.action_type}</div>
+                        <div>
+                            <strong className="text-slate-800 block mb-1">Catatan:</strong>
+                            {isLoadingDetail ? (
+                                <div className="h-14 animate-pulse rounded-sm bg-slate-100" />
+                            ) : (
+                                <p className="rounded-sm border border-slate-200 bg-slate-50 p-3 text-slate-700">{detailData?.notes || 'Tidak ada catatan.'}</p>
+                            )}
                         </div>
                     </div>
-                </div>
-            )}
+                )}
+            </Modal>
         </AppLayout>
     );
 }

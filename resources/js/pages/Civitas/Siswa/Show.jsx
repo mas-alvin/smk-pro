@@ -31,8 +31,6 @@ export default function CivitasSiswaShow({ studentId = '1' }) {
     const dispatch = useDispatch();
     const {
         studentCache = {},
-        studentAttendanceSample: attendanceHistory,
-        studentPointSample: pointLogs,
     } = useSelector((state) => state.civitas);
 
     const detailsCache = studentCache.details || {};
@@ -48,12 +46,14 @@ export default function CivitasSiswaShow({ studentId = '1' }) {
     }, [pagesCache, studentId]);
 
     const cachedDetail = detailsCache[String(studentId)] || (cachedBaseRow ? detailsCache[String(cachedBaseRow.id)] : null) || null;
-    const hasCompleteDetail = Boolean(cachedDetail && (cachedBaseRow || cachedDetail.full_name));
+    const hasCompleteDetail = Boolean(cachedDetail && (cachedBaseRow || cachedDetail.full_name) && Array.isArray(cachedDetail.attendance_history));
 
     const [studentData, setStudentData] = useState(() => ({
         ...(cachedBaseRow || {}),
         ...(cachedDetail || {}),
     }));
+    const attendanceHistory = studentData.attendance_history || [];
+    const pointLogs = studentData.point_logs || [];
     const [isLoading, setIsLoading] = useState(!hasCompleteDetail);
     const [activeTab, setActiveTab] = useState('biodata');
     const [photoPreview, setPhotoPreview] = useState(cachedDetail?.photo || null);

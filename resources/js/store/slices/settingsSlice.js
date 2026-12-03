@@ -5,6 +5,7 @@ const initialState = {
     satelliteCache: { pages: {} },
     rbacCache: { loaded: false, roles: [], assignments: [], userOptions: [], summary: {}, roleDetails: {} },
     systemSettingCache: { loaded: false, items: [] },
+    cardTemplateCache: { pages: {}, details: {}, summary: {} },
     campuses: [
         {
             code: 'UNIT-SMK-PA',
@@ -143,6 +144,19 @@ const settingsSlice = createSlice({
                 items: action.payload || [],
             };
         },
+        setCardTemplatePageCache(state, action) {
+            const { cacheKey, items, meta, summary } = action.payload;
+            state.cardTemplateCache.pages[cacheKey] = { items, meta };
+            if (summary) state.cardTemplateCache.summary = summary;
+        },
+        setCardTemplateDetailCache(state, action) {
+            const { id, detail } = action.payload;
+            state.cardTemplateCache.details[id] = detail;
+        },
+        invalidateCardTemplateCache(state, action) {
+            state.cardTemplateCache.pages = {};
+            if (action.payload?.summary) state.cardTemplateCache.summary = action.payload.summary;
+        },
     },
 });
 
@@ -156,5 +170,8 @@ export const {
     setRbacRoleDetailCache,
     invalidateRbacCache,
     setSystemSettingCache,
+    setCardTemplatePageCache,
+    setCardTemplateDetailCache,
+    invalidateCardTemplateCache,
 } = settingsSlice.actions;
 export default settingsSlice.reducer;

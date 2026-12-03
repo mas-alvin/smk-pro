@@ -3,12 +3,14 @@
 namespace App\Services;
 
 use App\Models\AcademicYear;
+use App\Models\Attendance;
 use App\Models\ClassStudent;
 use App\Models\GraduationBatchStudent;
 use App\Models\Person;
 use App\Models\PersonCredential;
 use App\Models\SchoolClass;
 use App\Models\StudentMutation;
+use App\Models\StudentPointTransaction;
 use App\Models\StudentProfile;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
@@ -168,6 +170,39 @@ class StudentService
 
         if ($includeBase) {
             $schoolClass = $loaded->activeClassEnrollment?->schoolClass;
+            $attendanceHistory = Attendance::query()
+                ->select(['id', 'person_id', 'attendance_date', 'first_check_in_event_id', 'first_check_in_at', 'last_check_out_at', 'attendance_status'])
+                ->with(['firstCheckInEvent:id,device_id', 'firstCheckInEvent.device:id,device_name'])
+                ->where('person_id', $loaded->id)
+                ->orderByDesc('attendance_date')
+                ->limit(20)
+                ->get()
+                ->map(fn (Attendance $att): array => [
+                    'date' => $att->attendance_date?->toDateString() ?? '-',
+                    'tap_in' => $att->first_check_in_at?->format('H:i:s') ?? '-',
+                    'tap_out' => $att->last_check_out_at?->format('H:i:s') ?? '-',
+                    'terminal' => $att->firstCheckInEvent?->device?->device_name ?? 'Gerbang Utama',
+                    'status' => $att->attendance_status,
+                ])
+                ->values()
+                ->all();
+
+            $pointLogs = StudentPointTransaction::query()
+                ->select(['id', 'person_id', 'kind', 'title', 'points', 'recorded_at'])
+                ->where('person_id', $loaded->id)
+                ->orderByDesc('recorded_at')
+                ->orderByDesc('id')
+                ->limit(20)
+                ->get()
+                ->map(fn (StudentPointTransaction $tx): array => [
+                    'date' => $tx->recorded_at?->toDateString() ?? '-',
+                    'type' => $tx->kind === 'PRESTASI' ? 'Prestasi' : 'Pelanggaran',
+                    'title' => $tx->title,
+                    'points' => $tx->kind === 'PRESTASI' ? "+{$tx->points}" : "-{$tx->points}",
+                ])
+                ->values()
+                ->all();
+
             $payload = array_merge($payload, [
                 'full_name' => $loaded->full_name,
                 'identity_number' => $loaded->identity_number,
@@ -180,6 +215,8 @@ class StudentService
                 'major_name' => $schoolClass?->major?->name,
                 'homeroom_teacher_name' => $schoolClass?->homeroom_teacher_name,
                 'rfid_uid' => $loaded->activeRfidCredential?->credential_value ?? 'BELUM-TAUT',
+                'attendance_history' => $attendanceHistory,
+                'point_logs' => $pointLogs,
             ]);
         }
 

@@ -58,11 +58,11 @@ export default function DashboardIndex() {
     }, [dashboardLiveCache?.loaded, dispatch]);
 
     const metrics = dashboardLiveCache?.metrics || fallbackMetrics;
-    const recentActivities = (dashboardLiveCache?.recentActivities && dashboardLiveCache.recentActivities.length > 0)
-        ? dashboardLiveCache.recentActivities
+    const recentActivities = dashboardLiveCache?.loaded
+        ? (dashboardLiveCache.recentActivities || [])
         : fallbackActivities;
-    const recentStudents = (dashboardLiveCache?.recentStudents && dashboardLiveCache.recentStudents.length > 0)
-        ? dashboardLiveCache.recentStudents
+    const recentStudents = dashboardLiveCache?.loaded
+        ? (dashboardLiveCache.recentStudents || [])
         : fallbackStudents;
     const terms = institution?.terms || {};
     const studentSingular = terms.student || 'Siswa';

@@ -30,6 +30,7 @@ import {
     Users,
     X,
     Zap,
+    CreditCard,
 } from 'lucide-react';
 import { syncAuthContext } from '../store/slices/authSlice';
 import {
@@ -191,7 +192,7 @@ function SidebarContent({ mobile = false }) {
         isPath('/presensi/notifikasi');
     const isLembagaActive = isPath('/pengaturan/lembaga') || isPath('/pengaturan/satelit');
     const isSistemActive =
-        isPath('/pengaturan/rbac') || isPath('/pengaturan/setting') || isExact('/pengaturan') || isExact('/setting');
+        isPath('/pengaturan/rbac') || isPath('/pengaturan/setting') || isPath('/pengaturan/kartu') || isExact('/pengaturan') || isExact('/setting');
 
     return (
         <aside className="w-full bg-[#044735] border-r border-emerald-950/30 text-white flex flex-col h-screen shrink-0 overflow-hidden select-none">
@@ -473,6 +474,9 @@ function SidebarContent({ mobile = false }) {
                     <SidebarSubItem href="/pengaturan/rbac" active={isPath('/pengaturan/rbac')} onClick={closeMobile}>
                         Role &amp; Hak Akses
                     </SidebarSubItem>
+                    <SidebarSubItem href="/pengaturan/kartu" active={isPath('/pengaturan/kartu')} onClick={closeMobile}>
+                        Manajemen Kartu
+                    </SidebarSubItem>
                     <SidebarSubItem
                         href="/pengaturan/setting"
                         active={isPath('/pengaturan/setting') || isExact('/pengaturan') || isExact('/setting')}
@@ -532,6 +536,7 @@ const QUICK_LINKS = [
     { label: 'Prestasi & Pelanggaran', desc: 'Catatan poin positif & negatif siswa', href: '/kesiswaan/prestasi', icon: Trophy },
     { label: 'Notifikasi Wali & Pesan', desc: 'WhatsApp & Aplikasi Pesan Wali Mandiri', href: '/presensi/notifikasi', icon: MessageSquare },
     { label: 'Role & Hak Akses', desc: 'RBAC multi-role lintas modul', href: '/pengaturan/rbac', icon: Lock },
+    { label: 'Manajemen Kartu', desc: 'Upload template kartu & atur posisi layout', href: '/pengaturan/kartu', icon: CreditCard },
 ];
 
 export default function AppLayout({ title, breadcrumb = [], children }) {

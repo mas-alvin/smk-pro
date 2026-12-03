@@ -1,39 +1,30 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import AppLayout from '../../layouts/AppLayout';
-import DataTable from '../../components/tables/DataTable';
-import PageHeader from '../../components/common/PageHeader';
+import { CheckCircle2, Clock, Eye, FileText, Zap } from 'lucide-react';
 import { toast } from 'react-toastify';
+import AppLayout from '../../layouts/AppLayout';
+import PageHeader from '../../components/common/PageHeader';
+import StatCard from '../../components/common/StatCard';
+import DataTable from '../../components/tables/DataTable';
+import Modal from '../../components/common/Modal';
+import { Badge, Button, Select } from '../../components/ui';
 import {
     patchPointTransactionAfterMutation,
     setPointTransactionDetailCache,
     setPointTransactionPageCache,
 } from '../../store/slices/kesiswaanSlice';
+import { useActionLock } from '../../utils/security';
 
-const PER_PAGE_OPTIONS = [10, 25, 50];
-
-export default function Takzir() {
+export default function KesiswaanTakzir() {
     const dispatch = useDispatch();
-    const lockRef = useRef({});
-    const isLocked = (key) => Boolean(lockRef.current[key]);
-    const withLock = async (key, fn) => {
-        if (lockRef.current[key]) return;
-        lockRef.current[key] = true;
-        try {
-            return await fn();
-        } finally {
-            lockRef.current[key] = false;
-        }
-    };
+    const { runLocked } = useActionLock();
     const cachedPages = useSelector((state) => state.kesiswaan?.pointTransactionCache?.pages || {});
     const detailCache = useSelector((state) => state.kesiswaan?.pointTransactionCache?.details || {});
     const summaryCache = useSelector((state) => state.kesiswaan?.pointTransactionCache?.summaryByKind?.PELANGGARAN || {});
 
-    const [search, setSearch] = useState('');
-    const [debouncedSearch, setDebouncedSearch] = useState('');
     const [statusFilter, setStatusFilter] = useState('Dalam Pembinaan');
     const [page, setPage] = useState(1);
-    const [perPage, setPerPage] = useState(10);
+    const [perPage] = useState(10);
     const [isLoading, setIsLoading] = useState(false);
 
     const [detailModalOpen, setDetailModalOpen] = useState(false);
@@ -44,30 +35,14 @@ export default function Takzir() {
     const abortRef = useRef(null);
     const seqRef = useRef(0);
 
-    useEffect(() => {
-        const t = setTimeout(() => {
-            setDebouncedSearch(search.trim());
-            setPage(1);
-        }, 300);
-        return () => clearTimeout(t);
-    }, [search]);
-
-    const cacheKey = useMemo(
-        () => `TAKZIR|all|${statusFilter}|${page}|${perPage}|${debouncedSearch}`,
-        [statusFilter, page, perPage, debouncedSearch],
-    );
-
+    const cacheKey = useMemo(() => `TAKZIR|all|${statusFilter}|${page}|${perPage}|`, [statusFilter, page, perPage]);
     const activePageData = cachedPages[cacheKey];
     const items = activePageData?.items || [];
     const meta = activePageData?.meta || { current_page: 1, last_page: 1, per_page: perPage, total: 0 };
 
     const fetchRecords = useCallback(async (force = false) => {
-        if (!force && cachedPages[cacheKey]) {
-            return;
-        }
-        if (abortRef.current) {
-            abortRef.current.abort();
-        }
+        if (!force && cachedPages[cacheKey]) return;
+        if (abortRef.current) abortRef.current.abort();
         const controller = new AbortController();
         abortRef.current = controller;
         const seq = ++seqRef.current;
@@ -81,20 +56,13 @@ export default function Takzir() {
                 page: String(page),
                 per_page: String(perPage),
             });
-            if (debouncedSearch) {
-                params.set('search', debouncedSearch);
-            }
             const res = await fetch(`/kesiswaan/poin/records?${params.toString()}`, {
                 headers: { Accept: 'application/json' },
                 signal: controller.signal,
             });
-            if (!res.ok) {
-                throw new Error('Gagal memuat daftar takzir & pembinaan.');
-            }
+            if (!res.ok) throw new Error('Gagal memuat daftar takzir & pembinaan.');
             const json = await res.json();
-            if (seq !== seqRef.current) {
-                return;
-            }
+            if (seq !== seqRef.current) return;
             dispatch(
                 setPointTransactionPageCache({
                     cacheKey,
@@ -107,34 +75,25 @@ export default function Takzir() {
                 }),
             );
         } catch (err) {
-            if (err.name !== 'AbortError') {
-                toast.error(err.message || 'Gagal memuat data takzir.');
-            }
+            if (err.name !== 'AbortError') toast.error(err.message || 'Gagal memuat data takzir.');
         } finally {
-            if (seq === seqRef.current) {
-                setIsLoading(false);
-            }
+            if (seq === seqRef.current) setIsLoading(false);
         }
-    }, [cacheKey, cachedPages, statusFilter, page, perPage, debouncedSearch, dispatch]);
+    }, [cacheKey, cachedPages, statusFilter, page, perPage, dispatch]);
 
     useEffect(() => {
         fetchRecords(false);
         return () => {
-            if (abortRef.current) {
-                abortRef.current.abort();
-            }
+            if (abortRef.current) abortRef.current.abort();
         };
     }, [fetchRecords]);
 
-    const handleToggleStatus = async (row) => {
-        await withLock(`toggle-takzir-${row.id}`, async () => {
+    const handleToggleStatus = (row) => {
+        runLocked(async () => {
             const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
             const res = await fetch(`/kesiswaan/poin/${row.id}/toggle-status`, {
                 method: 'PATCH',
-                headers: {
-                    Accept: 'application/json',
-                    'X-CSRF-TOKEN': csrf,
-                },
+                headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf },
             });
             const json = await res.json();
             if (!res.ok) {
@@ -142,7 +101,7 @@ export default function Takzir() {
                 return;
             }
             dispatch(patchPointTransactionAfterMutation({ kind: 'PELANGGARAN', summary: json.summary }));
-            toast.success(json.message || 'Status pembinaan diperbarui.');
+            toast.info(`Status pembinaan ${row.student_name} diperbarui.`);
             fetchRecords(true);
         });
     };
@@ -158,9 +117,7 @@ export default function Takzir() {
         setDetailData(null);
         try {
             const res = await fetch(`/kesiswaan/poin/${row.id}`, { headers: { Accept: 'application/json' } });
-            if (!res.ok) {
-                throw new Error('Gagal memuat rincian takzir.');
-            }
+            if (!res.ok) throw new Error('Gagal memuat rincian takzir.');
             const json = await res.json();
             dispatch(setPointTransactionDetailCache({ id: row.id, detail: json.data }));
             setDetailData(json.data);
@@ -171,216 +128,145 @@ export default function Takzir() {
         }
     };
 
-    const columns = [
-        {
-            key: 'recorded_at',
-            label: 'Tanggal',
-            render: (row) => <span className="text-xs font-medium text-slate-600">{row.recorded_at}</span>,
-        },
-        {
-            key: 'student_name',
-            label: 'Siswa',
-            render: (row) => (
-                <div>
-                    <div className="font-semibold text-slate-800">{row.student_name}</div>
-                    <div className="text-xs text-slate-500">
-                        {row.class_name || '-'} • {row.unit_placement || '-'}
+    const columns = useMemo(
+        () => [
+            {
+                header: 'Siswa & Kelas',
+                accessorKey: 'student_name',
+                cell: ({ row }) => (
+                    <div>
+                        <div className="font-semibold text-slate-900">{row.original.student_name}</div>
+                        <div className="text-[11px] text-slate-400">
+                            {row.original.class_name || '-'} &bull; Unit SMK {row.original.unit_placement || '-'}
+                        </div>
                     </div>
-                </div>
-            ),
-        },
-        {
-            key: 'title',
-            label: 'Kasus Pelanggaran',
-            render: (row) => <span className="font-medium text-slate-800">{row.title}</span>,
-        },
-        {
-            key: 'handler_name',
-            label: 'Pembina',
-            render: (row) => <span className="text-sm text-slate-600">{row.handler_name || '-'}</span>,
-        },
-        {
-            key: 'status',
-            label: 'Status Takzir',
-            render: (row) => (
-                <button
-                    type="button"
-                    disabled={isLocked(`toggle-takzir-${row.id}`)}
-                    onClick={() => handleToggleStatus(row)}
-                    className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold transition ${
-                        row.status === 'Selesai Dibina'
-                            ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200'
-                            : 'bg-amber-100 text-amber-700 hover:bg-amber-200'
-                    }`}
-                >
-                    {row.status}
-                </button>
-            ),
-        },
-        {
-            key: 'actions',
-            label: 'Aksi',
-            render: (row) => (
-                <button
-                    type="button"
-                    onClick={() => handleOpenDetail(row)}
-                    className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
-                >
-                    Rincian Sanksi
-                </button>
-            ),
-        },
-    ];
+                ),
+            },
+            {
+                header: 'Bentuk Pelanggaran',
+                accessorKey: 'title',
+                cell: ({ row }) => (
+                    <div>
+                        <div>{row.original.title}</div>
+                        <div className="text-[10px] text-slate-400">{row.original.recorded_at}</div>
+                    </div>
+                ),
+            },
+            {
+                header: 'Tingkat & Poin',
+                accessorKey: 'points',
+                cell: ({ row }) => (
+                    <div className="flex items-center gap-1.5">
+                        <Badge tone="amber">{row.original.severity}</Badge>
+                        <span className="font-bold text-rose-600">+{row.original.points} Poin</span>
+                    </div>
+                ),
+            },
+            { header: 'Pembina', accessorKey: 'handler_name', cell: ({ getValue }) => getValue() || '-' },
+            {
+                header: 'Status (Klik Ubah)',
+                accessorKey: 'status',
+                cell: ({ row }) => (
+                    <button type="button" onClick={() => handleToggleStatus(row.original)} className="cursor-pointer">
+                        <Badge tone={row.original.status === 'Selesai Dibina' ? 'emerald' : 'amber'} dot>
+                            {row.original.status}
+                        </Badge>
+                    </button>
+                ),
+            },
+            {
+                id: 'actions',
+                header: 'Rincian',
+                meta: { align: 'right' },
+                enableSorting: false,
+                cell: ({ row }) => (
+                    <Button variant="ghost" size="xs" leftIcon={Eye} onClick={() => handleOpenDetail(row.original)}>
+                        Rincian Sanksi
+                    </Button>
+                ),
+            },
+        ],
+        [],
+    );
 
     return (
-        <AppLayout>
-            <div className="space-y-6">
-                <PageHeader
-                    title="Takzir & Pembinaan Siswa"
-                    subtitle="Pemantauan pelaksanaan sanksi edukatif dan pembinaan kedisiplinan siswa"
-                    breadcrumbs={[
-                        { label: 'Kesiswaan', href: '/kesiswaan/takzir' },
-                        { label: 'Takzir & Pembinaan' },
-                    ]}
-                />
+        <AppLayout title="Takzir & Pembinaan Siswa" breadcrumb={[{ label: 'Kesiswaan', href: '/kesiswaan/takzir' }, { label: 'Takzir & Pembinaan' }]}>
+            <PageHeader
+                variant="list"
+                icon={Zap}
+                title="Takzir & Pembinaan Kedisiplinan"
+                description="Pemantauan pelaksanaan sanksi edukatif dan pembinaan kedisiplinan siswa oleh Guru BK dan pembina."
+            />
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                        <div className="text-xs font-medium text-slate-500">Sedang Dalam Pembinaan</div>
-                        <div className="mt-1 text-2xl font-bold text-amber-600">{summaryCache.in_progress_count ?? 0}</div>
-                    </div>
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                        <div className="text-xs font-medium text-slate-500">Total Kasus Tercatat</div>
-                        <div className="mt-1 text-2xl font-bold text-slate-800">{summaryCache.total_records ?? 0}</div>
-                    </div>
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                        <div className="text-xs font-medium text-slate-500">Kasus Berat</div>
-                        <div className="mt-1 text-2xl font-bold text-rose-600">{summaryCache.severe_count ?? 0}</div>
-                    </div>
-                </div>
-
-                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex flex-wrap items-center gap-2">
-                            <input
-                                type="text"
-                                value={search}
-                                onChange={(e) => setSearch(e.target.value)}
-                                placeholder="Cari nama siswa atau kasus..."
-                                className="w-64 rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
-                            />
-                            <select
-                                value={statusFilter}
-                                onChange={(e) => {
-                                    setStatusFilter(e.target.value);
-                                    setPage(1);
-                                }}
-                                className="rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-700"
-                            >
-                                <option value="Dalam Pembinaan">Dalam Pembinaan</option>
-                                <option value="Selesai Dibina">Selesai Dibina</option>
-                                <option value="all">Semua Status</option>
-                            </select>
-                        </div>
-
-                        <div className="flex items-center gap-2 text-sm text-slate-600">
-                            <span>Tampilkan</span>
-                            <select
-                                value={perPage}
-                                onChange={(e) => {
-                                    setPerPage(Number(e.target.value));
-                                    setPage(1);
-                                }}
-                                className="rounded-xl border border-slate-200 px-2.5 py-1.5 text-sm"
-                            >
-                                {PER_PAGE_OPTIONS.map((opt) => (
-                                    <option key={opt} value={opt}>
-                                        {opt}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-                    </div>
-
-                    {isLoading && !activePageData ? (
-                        <div className="space-y-3 py-4">
-                            {Array.from({ length: 5 }).map((_, idx) => (
-                                <div key={idx} className="h-12 animate-pulse rounded-xl bg-slate-100" />
-                            ))}
-                        </div>
-                    ) : (
-                        <DataTable
-                            columns={columns}
-                            data={items}
-                            preferenceKey="kesiswaan_takzir_columns"
-                            persistColumns
-                            emptyMessage="Tidak ada siswa dalam antrean pembinaan takzir."
-                        />
-                    )}
-
-                    <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
-                        <span>
-                            Menampilkan {items.length} dari {meta.total} data
-                        </span>
-                        <div className="flex items-center gap-2">
-                            <button
-                                type="button"
-                                disabled={page <= 1}
-                                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                                className="rounded-lg border border-slate-200 px-3 py-1.5 font-medium text-slate-600 disabled:opacity-50"
-                            >
-                                Sebelumnya
-                            </button>
-                            <span className="font-semibold text-slate-700">
-                                {meta.current_page} / {meta.last_page}
-                            </span>
-                            <button
-                                type="button"
-                                disabled={page >= meta.last_page}
-                                onClick={() => setPage((p) => Math.min(meta.last_page, p + 1))}
-                                className="rounded-lg border border-slate-200 px-3 py-1.5 font-medium text-slate-600 disabled:opacity-50"
-                            >
-                                Berikutnya
-                            </button>
-                        </div>
-                    </div>
-                </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <StatCard title="DALAM PEMBINAAN" value={summaryCache.in_progress_count ?? 0} unit="Siswa" subtitle="Sedang menjalani takzir" color="orange" icon={Clock} />
+                <StatCard title="TOTAL KASUS TERCATAT" value={summaryCache.total_records ?? 0} unit="Kasus" subtitle="Seluruh riwayat pelanggaran" color="blue" icon={FileText} />
+                <StatCard title="KASUS BERAT" value={summaryCache.severe_count ?? 0} unit="Kasus" subtitle="Perlu perhatian khusus" color="emerald" icon={CheckCircle2} />
             </div>
 
-            {detailModalOpen && selectedItem && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-                    <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
-                        <h3 className="text-lg font-bold text-slate-800">Rincian Takzir & Pembinaan</h3>
-                        <div className="mt-3 space-y-2 text-sm text-slate-600">
-                            <div>
-                                <span className="font-semibold text-slate-700">Siswa:</span> {selectedItem.student_name}
-                            </div>
-                            <div>
-                                <span className="font-semibold text-slate-700">Kasus:</span> {selectedItem.title}
-                            </div>
-                            <div className="pt-2">
-                                <span className="block font-semibold text-slate-700">Bentuk Takzir / Sanksi:</span>
-                                {isLoadingDetail ? (
-                                    <div className="mt-1 h-16 animate-pulse rounded-xl bg-slate-100" />
-                                ) : (
-                                    <p className="mt-1 rounded-xl bg-slate-50 p-3 text-slate-700">
-                                        {detailData?.sanction || 'Belum ada rincian sanksi.'}
-                                    </p>
-                                )}
-                            </div>
+            <DataTable
+                title="Antrean Pembinaan & Takzir Siswa"
+                subtitle="Klik status pembinaan untuk menandai takzir telah tuntas."
+                countLabel="Kasus"
+                searchPlaceholder="Cari nama siswa atau kasus..."
+                data={items}
+                columns={columns}
+                loading={isLoading && !activePageData}
+                serverSide
+                serverMeta={{
+                    currentPage: meta.current_page,
+                    lastPage: meta.last_page,
+                    perPage: meta.per_page,
+                    total: meta.total,
+                    onPageChange: (next) => setPage(next),
+                }}
+                preferenceKey="kesiswaan_takzir_columns"
+                persistColumns
+                exportFilename="takzir-pembinaan-siswa.csv"
+                filters={(
+                    <Select
+                        inlinePrefix="Status:"
+                        size="sm"
+                        value={statusFilter}
+                        onChange={(e) => {
+                            setStatusFilter(e.target.value);
+                            setPage(1);
+                        }}
+                        options={[
+                            { value: 'Dalam Pembinaan', label: 'Dalam Pembinaan' },
+                            { value: 'Selesai Dibina', label: 'Selesai Dibina' },
+                            { value: 'all', label: 'Semua Status' },
+                        ]}
+                    />
+                )}
+                onResetFilters={() => {
+                    setStatusFilter('Dalam Pembinaan');
+                    setPage(1);
+                }}
+            />
+
+            <Modal open={detailModalOpen} onClose={() => setDetailModalOpen(false)} title="Rincian Takzir & Pembinaan">
+                {selectedItem && (
+                    <div className="space-y-3 text-xs text-slate-600">
+                        <div>
+                            <strong className="text-slate-800">Siswa:</strong> {selectedItem.student_name}
                         </div>
-                        <div className="mt-5 flex justify-end">
-                            <button
-                                type="button"
-                                onClick={() => setDetailModalOpen(false)}
-                                className="rounded-xl bg-slate-800 px-4 py-2 text-sm font-semibold text-white"
-                            >
-                                Tutup
-                            </button>
+                        <div>
+                            <strong className="text-slate-800">Kasus:</strong> {selectedItem.title}
+                        </div>
+                        <div>
+                            <strong className="text-slate-800 block mb-1">Bentuk Takzir / Sanksi:</strong>
+                            {isLoadingDetail ? (
+                                <div className="h-14 animate-pulse rounded-sm bg-slate-100" />
+                            ) : (
+                                <p className="rounded-sm border border-slate-200 bg-slate-50 p-3 text-slate-700">
+                                    {detailData?.sanction || 'Belum ada rincian sanksi.'}
+                                </p>
+                            )}
                         </div>
                     </div>
-                </div>
-            )}
+                )}
+            </Modal>
         </AppLayout>
     );
 }
