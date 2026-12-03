@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AcademicYearController;
 use App\Http\Controllers\MajorController;
+use App\Http\Controllers\SubjectController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -39,7 +40,12 @@ Route::prefix('akademik')->name('akademik.')->group(function () {
     Route::put('/jurusan/{major}', [MajorController::class, 'update'])->whereNumber('major')->name('jurusan.update');
     Route::delete('/jurusan/{major}', [MajorController::class, 'destroy'])->whereNumber('major')->name('jurusan.destroy');
     Route::inertia('/rombel', 'Akademik/Rombel')->name('rombel');
-    Route::inertia('/mapel', 'Akademik/Mapel')->name('mapel');
+    Route::get('/mapel', [SubjectController::class, 'index'])->name('mapel');
+    Route::get('/mapel/records', [SubjectController::class, 'records'])->name('mapel.records');
+    Route::get('/mapel/{subject}', [SubjectController::class, 'show'])->whereNumber('subject')->name('mapel.show');
+    Route::post('/mapel', [SubjectController::class, 'store'])->name('mapel.store');
+    Route::put('/mapel/{subject}', [SubjectController::class, 'update'])->whereNumber('subject')->name('mapel.update');
+    Route::delete('/mapel/{subject}', [SubjectController::class, 'destroy'])->whereNumber('subject')->name('mapel.destroy');
     Route::inertia('/kalender', 'Akademik/Kalender')->name('kalender');
     Route::inertia('/kenaikan', 'Akademik/KenaikanKelulusan')->name('kenaikan');
     Route::inertia('/sesi', 'Akademik/Jadwal')->name('sesi');
@@ -119,7 +125,7 @@ Route::prefix('admin/akademik')->group(function () {
     Route::get('/tahun-ajaran', [AcademicYearController::class, 'index']);
     Route::get('/jurusan', [MajorController::class, 'index']);
     Route::inertia('/rombel', 'Akademik/Rombel');
-    Route::inertia('/mapel', 'Akademik/Mapel');
+    Route::get('/mapel', [SubjectController::class, 'index']);
     Route::inertia('/kalender', 'Akademik/Kalender');
     Route::inertia('/kenaikan', 'Akademik/KenaikanKelulusan');
 });
