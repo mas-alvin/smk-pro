@@ -23,8 +23,28 @@ import {
 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { Badge, Button, Checkbox, Input, Select } from '../ui';
-import { sanitizeCsvCell } from '../../utils/security';
+import { pickAllowedFields, sanitizeCode, sanitizeCsvCell } from '../../utils/security';
 import { exportGenericTableToExcel, exportGenericTableToPdf } from '../../utils/tableExport';
+
+function loadSavedColumnVisibility(storageKey, allowedIds) {
+    if (!storageKey || typeof window === 'undefined') return {};
+    try {
+        const raw = window.localStorage.getItem(storageKey);
+        if (!raw) return {};
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+        const safeMap = pickAllowedFields(parsed, allowedIds);
+        const normalized = {};
+        for (const [key, value] of Object.entries(safeMap)) {
+            if (typeof value === 'boolean') {
+                normalized[key] = value;
+            }
+        }
+        return normalized;
+    } catch {
+        return {};
+    }
+}
 
 export default function DataTable({
     title = null,
@@ -45,10 +65,25 @@ export default function DataTable({
     serverSide = false,
     serverMeta = null,
     toolbarBadge = null,
+    preferenceKey = null,
+    persistColumns = true,
 }) {
+    const allowedColumnIds = useMemo(
+        () => columns.map((col) => col.id || col.accessorKey).filter(Boolean),
+        [columns],
+    );
+    const colStorageKey = useMemo(() => {
+        if (!persistColumns) return null;
+        const rawKey = preferenceKey || exportFilename;
+        if (!rawKey) return null;
+        return `SMK_PRO_COLS_${sanitizeCode(rawKey, 64).replace(/[^A-Z0-9_]/g, '_')}`;
+    }, [persistColumns, preferenceKey, exportFilename]);
+
     const [globalFilter, setGlobalFilter] = useState('');
     const [sorting, setSorting] = useState([]);
-    const [columnVisibility, setColumnVisibility] = useState({});
+    const [columnVisibility, setColumnVisibility] = useState(() =>
+        loadSavedColumnVisibility(colStorageKey, allowedColumnIds),
+    );
     const [rowSelection, setRowSelection] = useState({});
     const [columnMenuOpen, setColumnMenuOpen] = useState(false);
     const [pagination, setPagination] = useState({
@@ -56,6 +91,16 @@ export default function DataTable({
         pageSize: initialPageSize,
     });
     const colMenuRef = useRef(null);
+
+    useEffect(() => {
+        if (!colStorageKey || typeof window === 'undefined') return;
+        try {
+            const safeToStore = pickAllowedFields(columnVisibility, allowedColumnIds);
+            window.localStorage.setItem(colStorageKey, JSON.stringify(safeToStore));
+        } catch {
+            // Abaikan error kuota penyimpanan browser
+        }
+    }, [colStorageKey, columnVisibility, allowedColumnIds]);
 
     useEffect(() => {
         const handleOutside = (event) => {
@@ -305,10 +350,21 @@ export default function DataTable({
                             Kolom
                         </Button>
                         {columnMenuOpen ? (
-                            <div className="absolute right-0 mt-1.5 w-52 bg-white rounded-sm border border-slate-200 shadow-lg p-2 z-30 space-y-1">
-                                <p className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100">
-                                    Tampilkan Kolom
-                                </p>
+                            <div className="absolute right-0 mt-1.5 w-56 bg-white rounded-sm border border-slate-200 shadow-lg p-2 z-30 space-y-1">
+                                <div className="px-2 py-1 flex items-center justify-between border-b border-slate-100">
+                                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                        Tampilkan Kolom
+                                    </p>
+                                    {Object.keys(columnVisibility).length > 0 ? (
+                                        <button
+                                            type="button"
+                                            onClick={() => setColumnVisibility({})}
+                                            className="text-[10px] font-semibold text-emerald-700 hover:text-emerald-800 cursor-pointer"
+                                        >
+                                            Reset
+                                        </button>
+                                    ) : null}
+                                </div>
                                 <div className="max-h-56 overflow-y-auto pt-1 space-y-1">
                                     {toggleableColumns.map((column) => {
                                         const headerText =
@@ -326,6 +382,11 @@ export default function DataTable({
                                         );
                                     })}
                                 </div>
+                                {colStorageKey ? (
+                                    <p className="px-2 pt-1.5 border-t border-slate-100 text-[10px] text-slate-400">
+                                        Pengaturan tersimpan otomatis di browser.
+                                    </p>
+                                ) : null}
                             </div>
                         ) : null}
                     </div>

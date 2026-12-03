@@ -30,7 +30,7 @@ class AcademicYearCrudTest extends TestCase
         $response = $this->get(route('akademik.tahun-ajaran'));
 
         $response->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->component('Akademik/TahunAjaran'));
+            ->assertInertia(fn(Assert $page) => $page->component('Akademik/TahunAjaran'));
     }
 
     public function test_records_endpoint_paginates_and_projects_only_required_columns(): void
@@ -117,10 +117,19 @@ class AcademicYearCrudTest extends TestCase
 
         $createdId = $createResponse->json('data.id');
 
-        // Show detail (includes notes)
-        $this->getJson(route('akademik.tahun-ajaran.show', $createdId))
+        // Show detail (delta lazy-load: ONLY id & notes, never re-sending fields already in state)
+        $showResponse = $this->getJson(route('akademik.tahun-ajaran.show', $createdId))
             ->assertOk()
-            ->assertJsonPath('data.notes', 'Rencana tahun ajaran baru');
+            ->assertJsonPath('data.id', $createdId)
+            ->assertJsonPath('data.notes', 'Rencana tahun ajaran baru')
+            ->assertJsonPath('selected_columns', AcademicYear::LAZY_DETAIL_COLUMNS);
+
+        $showData = $showResponse->json('data');
+        $this->assertArrayNotHasKey('name', $showData);
+        $this->assertArrayNotHasKey('start_date', $showData);
+        $this->assertArrayNotHasKey('end_date', $showData);
+        $this->assertArrayNotHasKey('status', $showData);
+        $this->assertArrayNotHasKey('uuid', $showData);
 
         // Update
         $this->putJson(route('akademik.tahun-ajaran.update', $createdId), [
