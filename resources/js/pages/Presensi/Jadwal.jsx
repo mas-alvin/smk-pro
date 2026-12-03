@@ -1,172 +1,470 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { CheckCircle2, Clock, Lock, LogOut } from 'lucide-react';
 import { toast } from 'react-toastify';
 import AppLayout from '../../layouts/AppLayout';
 import PageHeader from '../../components/common/PageHeader';
-import StatCard from '../../components/common/StatCard';
 import DataTable from '../../components/tables/DataTable';
-import Modal from '../../components/common/Modal';
-import { updateScheduleRule } from '../../store/slices/attendanceSlice';
+import { invalidateRuleCache, setRulePageCache } from '../../store/slices/attendanceSlice';
 
-const PROFILE_ROWS = [
-    { name: 'Jadwal Reguler KBM Pagi', target: 'Senin–Kamis • Semua Siswa', minIn: '06:30 WIB', onTime: '07:00 WIB', maxIn: '07:30 WIB', outRange: '15:00 – 17:30 WIB', status: 'Aktif' },
-    { name: 'Jadwal Hari Jumat', target: 'Jumat • Semua Siswa', minIn: '06:30 WIB', onTime: '07:00 WIB', maxIn: '07:20 WIB', outRange: '11:15 – 14:00 WIB', status: 'Aktif' },
-    { name: 'Jadwal Praktik Bengkel / Sabtu', target: 'Sabtu • Siswa Produktif', minIn: '06:45 WIB', onTime: '07:30 WIB', maxIn: '08:00 WIB', outRange: '12:00 – 15:00 WIB', status: 'Aktif' },
-    { name: 'Jadwal Guru & Staf', target: 'Senin–Sabtu • Putra & Putri', minIn: '06:00 WIB', onTime: '06:50 WIB', maxIn: '07:15 WIB', outRange: '15:30 – 18:00 WIB', status: 'Aktif' },
-    { name: 'Jadwal Presensi Ekstrakurikuler & Malam', target: 'Setiap Hari • Siswa Izin Kegiatan Sekolah', minIn: '18:00 WIB', onTime: '20:45 WIB', maxIn: '21:00 WIB', outRange: '04:30 – 06:30 WIB', status: 'Aktif' },
-];
-
-export default function PresensiJadwal() {
+export default function Jadwal() {
     const dispatch = useDispatch();
-    const scheduleRule = useSelector((state) => state.attendance.scheduleRule);
+    const cachedPages = useSelector((state) => state.attendance?.ruleCache?.pages || {});
+    const summary = useSelector((state) => state.attendance?.ruleCache?.summary || {});
 
-    const [simDir, setSimDir] = useState('CHECK_IN');
-    const [simTime, setSimTime] = useState('07:15');
-    const [showModal, setShowModal] = useState(false);
+    const [search, setSearch] = useState('');
+    const [debouncedSearch, setDebouncedSearch] = useState('');
+    const [personTypeFilter, setPersonTypeFilter] = useState('all');
+    const [page, setPage] = useState(1);
+    const [perPage, setPerPage] = useState(10);
+    const [isLoading, setIsLoading] = useState(false);
 
-    const evaluation = useMemo(() => {
-        if (simDir === 'CHECK_IN') {
-            if (simTime < scheduleRule.minCheckIn) {
-                return { cls: 'bg-rose-50 border-rose-200 text-rose-800', title: `DITOLAK READER (${simTime} WIB)`, desc: `Sebelum jam minimal check-in (${scheduleRule.minCheckIn} WIB), siswa belum boleh check-in.` };
-            }
-            if (simTime <= scheduleRule.onTimeEnd) {
-                return { cls: 'bg-emerald-50 border-emerald-200 text-emerald-800', title: `HADIR TEPAT WAKTU (${simTime} WIB)`, desc: `Berada dalam rentang masuk normal (${scheduleRule.minCheckIn} – ${scheduleRule.onTimeEnd} WIB).` };
-            }
-            if (simTime <= scheduleRule.maxCheckIn) {
-                return { cls: 'bg-amber-50 border-amber-200 text-amber-800', title: `DITERIMA STATUS TERLAMBAT (${simTime} WIB)`, desc: `Lewat jam masuk (${scheduleRule.onTimeEnd}) sebelum batas maksimal (${scheduleRule.maxCheckIn} WIB) — status TERLAMBAT.` };
-            }
-            return { cls: 'bg-rose-50 border-rose-200 text-rose-800', title: `MELEWATI BATAS CHECK-IN (${simTime} WIB)`, desc: `Melewati batas akhir check-in (${scheduleRule.maxCheckIn} WIB).` };
-        }
-        if (simTime < scheduleRule.minCheckOut) {
-            return { cls: 'bg-amber-50 border-amber-200 text-amber-800', title: `PULANG TERLALU AWAL (${simTime} WIB)`, desc: `Sebelum jam minimal check-out (${scheduleRule.minCheckOut} WIB).` };
-        }
-        if (simTime <= scheduleRule.maxCheckOut) {
-            return { cls: 'bg-blue-50 border-blue-200 text-blue-800', title: `CHECK-OUT VALID (${simTime} WIB)`, desc: `Berada dalam rentang pulang (${scheduleRule.minCheckOut} – ${scheduleRule.maxCheckOut} WIB).` };
-        }
-        return { cls: 'bg-rose-50 border-rose-200 text-rose-800', title: `MELEWATI BATAS MAKSIMAL CHECK-OUT (${simTime} WIB)`, desc: `Melewati batas akhir check-out (${scheduleRule.maxCheckOut} WIB).` };
-    }, [simDir, simTime, scheduleRule]);
+    const [modalOpen, setModalOpen] = useState(false);
+    const [editingRule, setEditingRule] = useState(null);
+    const [simTime, setSimTime] = useState('06:55');
+    const [simType, setSimType] = useState('CHECK_IN');
+    const [form, setForm] = useState({
+        rule_code: '',
+        person_type: 'STUDENT',
+        min_check_in: '06:30',
+        on_time_end: '07:00',
+        max_check_in: '07:30',
+        min_check_out: '15:00',
+        max_check_out: '17:30',
+        night_curfew: '21:00',
+        debounce_seconds: 15,
+        status: 'ACTIVE',
+    });
 
-    const columns = useMemo(
-        () => [
-            { header: 'Nama Profil Jadwal', accessorKey: 'name', cell: ({ getValue }) => <span className="font-semibold text-slate-900">{getValue()}</span> },
-            { header: 'Hari & Sasaran', accessorKey: 'target' },
-            { header: 'Min Check-In', accessorKey: 'minIn', cell: ({ getValue }) => <span className="font-mono font-semibold text-blue-700">{getValue()}</span> },
-            { header: 'Masuk Normal', accessorKey: 'onTime', cell: ({ getValue }) => <span className="font-mono font-semibold text-emerald-700">{getValue()}</span> },
-            { header: 'Maks Check-In (Telat)', accessorKey: 'maxIn', cell: ({ getValue }) => <span className="font-mono font-semibold text-amber-700">{getValue()}</span> },
-            { header: 'Min / Maks Check-Out', accessorKey: 'outRange', cell: ({ getValue }) => <span className="font-mono">{getValue()}</span> },
-            { header: 'Status', accessorKey: 'status', cell: ({ getValue }) => <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">{getValue()}</span> },
-        ],
-        [],
+    const lockRef = useRef({});
+    const abortRef = useRef(null);
+    const seqRef = useRef(0);
+
+    const isLocked = (key) => Boolean(lockRef.current[key]);
+    const withLock = async (key, fn) => {
+        if (lockRef.current[key]) return;
+        lockRef.current[key] = true;
+        try {
+            return await fn();
+        } finally {
+            lockRef.current[key] = false;
+        }
+    };
+
+    useEffect(() => {
+        const t = setTimeout(() => {
+            setDebouncedSearch(search.trim());
+            setPage(1);
+        }, 300);
+        return () => clearTimeout(t);
+    }, [search]);
+
+    const cacheKey = useMemo(
+        () => `${personTypeFilter}|${page}|${perPage}|${debouncedSearch}`,
+        [personTypeFilter, page, perPage, debouncedSearch],
     );
 
-    return (
-        <AppLayout title="Jadwal Presensi & Jam" breadcrumb={[{ label: 'Gerbang RFID & Aturan', href: '/presensi/rfid' }, { label: 'Jadwal Presensi & Jam' }]}>
-            <PageHeader variant="list" title="Jadwal Presensi & Batas Jam Check-In / Check-Out" description="Konfigurasi jam buka check-in minimal (sebelum itu ditolak), batas masuk tepat waktu, batas akhir check-in terlambat, serta jam maksimal check-out." />
+    const activePageData = cachedPages[cacheKey];
+    const items = activePageData?.items || [];
+    const meta = activePageData?.meta || { current_page: 1, last_page: 1, per_page: perPage, total: 0 };
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <StatCard title="MINIMAL BUKA CHECK-IN" value={scheduleRule.minCheckIn} unit="WIB" subtitle="Sebelum jam ini tap ditolak" color="blue" icon={Lock} />
-                <StatCard title="JAM MASUK NORMAL" value={scheduleRule.onTimeEnd} unit="WIB" subtitle={`${scheduleRule.minCheckIn} – ${scheduleRule.onTimeEnd} Hadir`} color="emerald" icon={CheckCircle2} />
-                <StatCard title="BATAS CHECK-IN TELAT" value={scheduleRule.maxCheckIn} unit="WIB" subtitle={`> ${scheduleRule.onTimeEnd} s.d. ${scheduleRule.maxCheckIn} Terlambat`} color="orange" icon={Clock} />
-                <StatCard title="BATAS MAKSIMAL CHECK-OUT" value={scheduleRule.maxCheckOut} unit="WIB" subtitle={`Minimal Pulang ${scheduleRule.minCheckOut} WIB`} color="purple" icon={LogOut} />
-            </div>
+    const fetchRules = useCallback(async (force = false) => {
+        if (!force && cachedPages[cacheKey]) {
+            return;
+        }
+        if (abortRef.current) {
+            abortRef.current.abort();
+        }
+        const controller = new AbortController();
+        abortRef.current = controller;
+        const seq = ++seqRef.current;
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                <div className="lg:col-span-7 bg-white rounded-sm border border-slate-200/90 shadow-2xs p-5 space-y-5">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
-                        <div>
-                            <h3 className="font-bold text-slate-900 text-sm md:text-base">Pengaturan Jendela Waktu Harian (Reguler)</h3>
-                            <p className="text-xs text-slate-500 mt-0.5">Ubah batas check-in minimal, terlambat, dan maksimal check-out secara langsung.</p>
-                        </div>
-                        <button type="button" onClick={() => toast.success('Jadwal presensi harian berhasil diperbarui.')} className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-sm text-xs font-semibold cursor-pointer shrink-0">
-                            Simpan Perubahan Jam
-                        </button>
-                    </div>
+        setIsLoading(true);
+        try {
+            const params = new URLSearchParams({
+                person_type: personTypeFilter,
+                page: String(page),
+                per_page: String(perPage),
+            });
+            if (debouncedSearch) {
+                params.set('search', debouncedSearch);
+            }
+            const res = await fetch(`/presensi/jadwal/records?${params.toString()}`, {
+                headers: { Accept: 'application/json' },
+                signal: controller.signal,
+            });
+            if (!res.ok) {
+                throw new Error('Gagal memuat aturan jam presensi.');
+            }
+            const json = await res.json();
+            if (seq !== seqRef.current) {
+                return;
+            }
+            dispatch(
+                setRulePageCache({
+                    cacheKey,
+                    items: json.data || [],
+                    meta: json.meta || { current_page: page, last_page: 1, per_page: perPage, total: 0 },
+                    summary: json.summary || {},
+                }),
+            );
+        } catch (err) {
+            if (err.name !== 'AbortError') {
+                toast.error(err.message || 'Gagal memuat aturan jam presensi.');
+            }
+        } finally {
+            if (seq === seqRef.current) {
+                setIsLoading(false);
+            }
+        }
+    }, [cacheKey, cachedPages, personTypeFilter, page, perPage, debouncedSearch, dispatch]);
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 text-xs">
-                        <div>
-                            <label className="block font-semibold text-slate-700 mb-1">Jam Minimal Check-In</label>
-                            <input type="time" value={scheduleRule.minCheckIn} onChange={(e) => dispatch(updateScheduleRule({ minCheckIn: e.target.value }))} className="w-full bg-slate-50 border border-slate-200 rounded-sm px-3 py-2 font-mono font-semibold" />
-                        </div>
-                        <div>
-                            <label className="block font-semibold text-slate-700 mb-1">Jam Masuk Normal</label>
-                            <input type="time" value={scheduleRule.onTimeEnd} onChange={(e) => dispatch(updateScheduleRule({ onTimeEnd: e.target.value }))} className="w-full bg-slate-50 border border-slate-200 rounded-sm px-3 py-2 font-mono font-semibold text-emerald-700" />
-                        </div>
-                        <div>
-                            <label className="block font-semibold text-slate-700 mb-1">Batas Maks Check-In (Telat)</label>
-                            <input type="time" value={scheduleRule.maxCheckIn} onChange={(e) => dispatch(updateScheduleRule({ maxCheckIn: e.target.value }))} className="w-full bg-slate-50 border border-slate-200 rounded-sm px-3 py-2 font-mono font-semibold text-amber-700" />
-                        </div>
-                        <div>
-                            <label className="block font-semibold text-slate-700 mb-1">Jam Minimal Check-Out</label>
-                            <input type="time" value={scheduleRule.minCheckOut} onChange={(e) => dispatch(updateScheduleRule({ minCheckOut: e.target.value }))} className="w-full bg-slate-50 border border-slate-200 rounded-sm px-3 py-2 font-mono font-semibold text-blue-700" />
-                        </div>
-                        <div>
-                            <label className="block font-semibold text-slate-700 mb-1">Batas Maksimal Check-Out</label>
-                            <input type="time" value={scheduleRule.maxCheckOut} onChange={(e) => dispatch(updateScheduleRule({ maxCheckOut: e.target.value }))} className="w-full bg-slate-50 border border-slate-200 rounded-sm px-3 py-2 font-mono font-semibold text-rose-700" />
-                        </div>
-                        <div>
-                            <label className="block font-semibold text-slate-700 mb-1">Batas Maksimal Tap Pulang</label>
-                            <input type="time" value={scheduleRule.nightCurfew} onChange={(e) => dispatch(updateScheduleRule({ nightCurfew: e.target.value }))} className="w-full bg-slate-50 border border-slate-200 rounded-sm px-3 py-2 font-mono font-semibold text-purple-700" />
-                        </div>
-                    </div>
+    useEffect(() => {
+        fetchRules(false);
+        return () => {
+            if (abortRef.current) {
+                abortRef.current.abort();
+            }
+        };
+    }, [fetchRules]);
+
+    const activeRule = items[0] || {
+        min_check_in: '06:30:00',
+        on_time_end: '07:00:00',
+        max_check_in: '07:30:00',
+        min_check_out: '15:00:00',
+        max_check_out: '17:30:00',
+    };
+
+    const simResult = useMemo(() => {
+        const t = `${simTime}:00`;
+        if (simType === 'CHECK_IN') {
+            if (t < activeRule.min_check_in) return { label: 'DITOLAK (Terlalu Pagi)', tone: 'bg-rose-100 text-rose-700' };
+            if (t <= activeRule.on_time_end) return { label: 'VALID (Tepat Waktu)', tone: 'bg-emerald-100 text-emerald-700' };
+            if (t <= activeRule.max_check_in) return { label: 'VALID (Terlambat)', tone: 'bg-amber-100 text-amber-700' };
+            return { label: 'DITOLAK (Melewati Batas Check-In)', tone: 'bg-rose-100 text-rose-700' };
+        }
+        if (t < activeRule.min_check_out) return { label: 'DITOLAK (Belum Jam Pulang)', tone: 'bg-rose-100 text-rose-700' };
+        if (t <= activeRule.max_check_out) return { label: 'VALID (Check-Out Normal)', tone: 'bg-emerald-100 text-emerald-700' };
+        return { label: 'VALID (Pulang Terlambat)', tone: 'bg-amber-100 text-amber-700' };
+    }, [simTime, simType, activeRule]);
+
+    const openCreate = () => {
+        setEditingRule(null);
+        setForm({
+            rule_code: '',
+            person_type: 'STUDENT',
+            min_check_in: '06:30',
+            on_time_end: '07:00',
+            max_check_in: '07:30',
+            min_check_out: '15:00',
+            max_check_out: '17:30',
+            night_curfew: '21:00',
+            debounce_seconds: 15,
+            status: 'ACTIVE',
+        });
+        setModalOpen(true);
+    };
+
+    const openEdit = (row) => {
+        setEditingRule(row);
+        setForm({
+            rule_code: row.rule_code,
+            person_type: row.person_type,
+            min_check_in: (row.min_check_in || '06:30:00').slice(0, 5),
+            on_time_end: (row.on_time_end || '07:00:00').slice(0, 5),
+            max_check_in: (row.max_check_in || '07:30:00').slice(0, 5),
+            min_check_out: (row.min_check_out || '15:00:00').slice(0, 5),
+            max_check_out: (row.max_check_out || '17:30:00').slice(0, 5),
+            night_curfew: row.night_curfew ? row.night_curfew.slice(0, 5) : '',
+            debounce_seconds: row.debounce_seconds ?? 15,
+            status: row.status || 'ACTIVE',
+        });
+        setModalOpen(true);
+    };
+
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        await withLock('save-rule', async () => {
+            const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+            const url = editingRule ? `/presensi/jadwal/${editingRule.id}` : '/presensi/jadwal';
+            const method = editingRule ? 'PUT' : 'POST';
+            const res = await fetch(url, {
+                method,
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': csrf,
+                },
+                body: JSON.stringify({
+                    ...form,
+                    debounce_seconds: Number(form.debounce_seconds),
+                    night_curfew: form.night_curfew || null,
+                }),
+            });
+            const json = await res.json();
+            if (!res.ok) {
+                toast.error(json.message || 'Gagal menyimpan aturan jam presensi.');
+                return;
+            }
+            dispatch(invalidateRuleCache({ summary: json.summary }));
+            toast.success(json.message || 'Aturan jam presensi disimpan.');
+            setModalOpen(false);
+            fetchRules(true);
+        });
+    };
+
+    const handleDelete = async (row) => {
+        if (!window.confirm(`Hapus aturan "${row.rule_code}"?`)) return;
+        await withLock(`delete-rule-${row.id}`, async () => {
+            const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+            const res = await fetch(`/presensi/jadwal/${row.id}`, {
+                method: 'DELETE',
+                headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf },
+            });
+            const json = await res.json();
+            if (!res.ok) {
+                toast.error(json.message || 'Gagal menghapus aturan.');
+                return;
+            }
+            dispatch(invalidateRuleCache({ summary: json.summary }));
+            toast.success(json.message || 'Aturan dihapus.');
+            fetchRules(true);
+        });
+    };
+
+    const columns = [
+        {
+            key: 'rule_code',
+            label: 'Kode & Target',
+            render: (row) => (
+                <div>
+                    <div className="font-mono text-xs font-bold text-slate-800">{row.rule_code}</div>
+                    <div className="text-xs text-slate-500">{row.person_type}</div>
                 </div>
-
-                <div className="lg:col-span-5 bg-white rounded-sm border border-slate-200/90 shadow-2xs p-5 space-y-4">
-                    <div>
-                        <h3 className="font-bold text-slate-900 text-sm md:text-base">Simulasi Uji Aturan Jam Presensi</h3>
-                        <p className="text-xs text-slate-500 mt-0.5">Uji bagaimana mesin RFID merespons jam tap siswa.</p>
-                    </div>
-                    <div className="grid grid-cols-2 gap-3 text-xs">
-                        <select value={simDir} onChange={(e) => setSimDir(e.target.value)} className="bg-slate-50 border border-slate-200 rounded-sm px-3 py-2">
-                            <option value="CHECK_IN">CHECK_IN (Masuk)</option>
-                            <option value="CHECK_OUT">CHECK_OUT (Pulang)</option>
-                        </select>
-                        <input type="time" value={simTime} onChange={(e) => setSimTime(e.target.value)} className="bg-slate-50 border border-slate-200 rounded-sm px-3 py-2 font-mono font-bold" />
-                    </div>
-                    <div className="flex flex-wrap gap-1.5 text-[11px]">
-                        {[
-                            { dir: 'CHECK_IN', t: '06:15', label: '06:15 (< Minimal)' },
-                            { dir: 'CHECK_IN', t: '06:45', label: '06:45 (Tepat Waktu)' },
-                            { dir: 'CHECK_IN', t: '07:15', label: '07:15 (Terlambat)' },
-                            { dir: 'CHECK_IN', t: '07:45', label: '07:45 (> Maks In)' },
-                            { dir: 'CHECK_OUT', t: '16:00', label: '16:00 (Pulang)' },
-                            { dir: 'CHECK_OUT', t: '18:10', label: '18:10 (> Maks Out)' },
-                        ].map((p) => (
-                            <button key={p.label} type="button" onClick={() => { setSimDir(p.dir); setSimTime(p.t); }} className="px-2.5 py-1 rounded border border-slate-200 bg-slate-50 hover:bg-slate-100 font-mono cursor-pointer">
-                                {p.label}
-                            </button>
-                        ))}
-                    </div>
-                    <div className={`rounded-sm border p-3.5 text-xs ${evaluation.cls}`}>
-                        <p className="font-bold">{evaluation.title}</p>
-                        <p className="mt-1 opacity-90">{evaluation.desc}</p>
-                    </div>
+            ),
+        },
+        {
+            key: 'check_in',
+            label: 'Jendela Check-In',
+            render: (row) => (
+                <div className="text-xs text-slate-700">
+                    <div>Buka: {row.min_check_in}</div>
+                    <div>Tepat: ≤ {row.on_time_end} • Tutup: {row.max_check_in}</div>
                 </div>
-            </div>
-
-            <DataTable
-                title="Daftar Profil Jadwal Presensi Sekolah"
-                subtitle="Pengaturan jam berdasarkan hari dan kategori pengguna."
-                searchPlaceholder="Cari nama jadwal, hari..."
-                data={PROFILE_ROWS}
-                columns={columns}
-                exportFilename="jadwal-presensi.csv"
-                actions={(
-                    <button type="button" onClick={() => setShowModal(true)} className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-sm text-xs font-semibold cursor-pointer">
-                        + Tambah Profil Jadwal
+            ),
+        },
+        {
+            key: 'check_out',
+            label: 'Jendela Check-Out',
+            render: (row) => (
+                <div className="text-xs text-slate-700">
+                    {row.min_check_out} – {row.max_check_out}
+                </div>
+            ),
+        },
+        {
+            key: 'debounce_seconds',
+            label: 'Debounce',
+            render: (row) => <span className="text-xs font-semibold text-slate-600">{row.debounce_seconds} detik</span>,
+        },
+        {
+            key: 'status',
+            label: 'Status',
+            render: (row) => (
+                <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${row.status === 'ACTIVE' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>
+                    {row.status}
+                </span>
+            ),
+        },
+        {
+            key: 'actions',
+            label: 'Aksi',
+            render: (row) => (
+                <div className="flex items-center gap-2">
+                    <button type="button" onClick={() => openEdit(row)} className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50">
+                        Ubah
                     </button>
-                )}
-            />
+                    <button
+                        type="button"
+                        disabled={isLocked(`delete-rule-${row.id}`)}
+                        onClick={() => handleDelete(row)}
+                        className="rounded-lg border border-rose-200 px-2.5 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50"
+                    >
+                        Hapus
+                    </button>
+                </div>
+            ),
+        },
+    ];
 
-            <Modal open={showModal} onClose={() => setShowModal(false)} title="Tambah Profil Jadwal Presensi">
-                <div className="space-y-3">
-                    <input type="text" placeholder="Contoh: Jadwal Ujian Praktik XII" className="w-full border border-slate-200 rounded-sm px-3 py-2" />
-                    <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">
-                        <button type="button" onClick={() => setShowModal(false)} className="px-3 py-1.5 bg-slate-100 text-slate-700 rounded-sm font-semibold cursor-pointer">Batal</button>
-                        <button type="button" onClick={() => { setShowModal(false); toast.success('Profil jadwal presensi baru ditambahkan.'); }} className="px-3.5 py-1.5 bg-emerald-600 text-white rounded-sm font-semibold cursor-pointer">Simpan Jadwal</button>
+    return (
+        <AppLayout>
+            <div className="space-y-6">
+                <PageHeader
+                    title="Jadwal Presensi & Batas Jam Check-In / Check-Out"
+                    subtitle="Pengaturan jendela waktu tap gerbang, toleransi keterlambatan, dan anti-duplikasi tap"
+                    breadcrumbs={[
+                        { label: 'Presensi', href: '/presensi' },
+                        { label: 'Jadwal Presensi' },
+                    ]}
+                    actions={
+                        <button
+                            type="button"
+                            onClick={openCreate}
+                            className="inline-flex items-center gap-2 rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-teal-700"
+                        >
+                            + Tambah Aturan Jam
+                        </button>
+                    }
+                />
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">MINIMAL BUKA CHECK-IN</div>
+                        <div className="mt-1 text-2xl font-bold text-teal-600">{(activeRule.min_check_in || '06:30:00').slice(0, 5)} WIB</div>
+                    </div>
+                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">BATAS TEPAT WAKTU</div>
+                        <div className="mt-1 text-2xl font-bold text-emerald-600">{(activeRule.on_time_end || '07:00:00').slice(0, 5)} WIB</div>
+                    </div>
+                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">BATAS MAKSIMAL CHECK-OUT</div>
+                        <div className="mt-1 text-2xl font-bold text-slate-800">{(activeRule.max_check_out || '17:30:00').slice(0, 5)} WIB</div>
+                    </div>
+                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">ATURAN AKTIF</div>
+                        <div className="mt-1 text-2xl font-bold text-indigo-600">
+                            {summary.active_rules ?? 0} / {summary.total_rules ?? 0}
+                        </div>
                     </div>
                 </div>
-            </Modal>
+
+                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                    <h3 className="text-sm font-bold text-slate-800">Simulasi Uji Aturan Jam Presensi</h3>
+                    <div className="mt-3 flex flex-wrap items-center gap-3">
+                        <select value={simType} onChange={(e) => setSimType(e.target.value)} className="rounded-xl border border-slate-200 px-3 py-2 text-sm">
+                            <option value="CHECK_IN">Simulasi Check-In</option>
+                            <option value="CHECK_OUT">Simulasi Check-Out</option>
+                        </select>
+                        <input type="time" value={simTime} onChange={(e) => setSimTime(e.target.value)} className="rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+                        <span className={`inline-flex rounded-full px-3 py-1.5 text-xs font-semibold ${simResult.tone}`}>{simResult.label}</span>
+                    </div>
+                </div>
+
+                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <input
+                                type="text"
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                                placeholder="Cari kode aturan..."
+                                className="w-64 rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                            />
+                            <select
+                                value={personTypeFilter}
+                                onChange={(e) => {
+                                    setPersonTypeFilter(e.target.value);
+                                    setPage(1);
+                                }}
+                                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                            >
+                                <option value="all">Semua Target</option>
+                                <option value="STUDENT">Siswa</option>
+                                <option value="TEACHER">Guru</option>
+                                <option value="STAFF">Staf</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    {isLoading && !activePageData ? (
+                        <div className="space-y-3 py-4">
+                            {Array.from({ length: 4 }).map((_, idx) => (
+                                <div key={idx} className="h-12 animate-pulse rounded-xl bg-slate-100" />
+                            ))}
+                        </div>
+                    ) : (
+                        <DataTable columns={columns} data={items} preferenceKey="presensi_jadwal_columns" persistColumns emptyMessage="Belum ada aturan jam presensi." />
+                    )}
+
+                    <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
+                        <span>
+                            Menampilkan {items.length} dari {meta.total} aturan
+                        </span>
+                        <div className="flex items-center gap-2">
+                            <button type="button" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="rounded-lg border border-slate-200 px-3 py-1.5 font-medium text-slate-600 disabled:opacity-50">
+                                Sebelumnya
+                            </button>
+                            <span className="font-semibold text-slate-700">
+                                {meta.current_page} / {meta.last_page}
+                            </span>
+                            <button type="button" disabled={page >= meta.last_page} onClick={() => setPage((p) => Math.min(meta.last_page, p + 1))} className="rounded-lg border border-slate-200 px-3 py-1.5 font-medium text-slate-600 disabled:opacity-50">
+                                Berikutnya
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {modalOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+                    <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+                        <h3 className="text-lg font-bold text-slate-800">{editingRule ? 'Ubah Aturan Jam Presensi' : 'Tambah Aturan Jam Presensi'}</h3>
+                        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+                            <div className="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label className="block text-xs font-semibold text-slate-600">Kode Aturan</label>
+                                    <input type="text" required value={form.rule_code} onChange={(e) => setForm((f) => ({ ...f, rule_code: e.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-semibold text-slate-600">Target</label>
+                                    <select value={form.person_type} onChange={(e) => setForm((f) => ({ ...f, person_type: e.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm">
+                                        <option value="STUDENT">STUDENT</option>
+                                        <option value="TEACHER">TEACHER</option>
+                                        <option value="STAFF">STAFF</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div className="grid grid-cols-3 gap-3">
+                                <div>
+                                    <label className="block text-xs font-semibold text-slate-600">Min Check-In</label>
+                                    <input type="time" required value={form.min_check_in} onChange={(e) => setForm((f) => ({ ...f, min_check_in: e.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-semibold text-slate-600">Batas Tepat Waktu</label>
+                                    <input type="time" required value={form.on_time_end} onChange={(e) => setForm((f) => ({ ...f, on_time_end: e.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-semibold text-slate-600">Max Check-In</label>
+                                    <input type="time" required value={form.max_check_in} onChange={(e) => setForm((f) => ({ ...f, max_check_in: e.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+                                </div>
+                            </div>
+                            <div className="grid grid-cols-3 gap-3">
+                                <div>
+                                    <label className="block text-xs font-semibold text-slate-600">Min Check-Out</label>
+                                    <input type="time" required value={form.min_check_out} onChange={(e) => setForm((f) => ({ ...f, min_check_out: e.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-semibold text-slate-600">Max Check-Out</label>
+                                    <input type="time" required value={form.max_check_out} onChange={(e) => setForm((f) => ({ ...f, max_check_out: e.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-semibold text-slate-600">Debounce (detik)</label>
+                                    <input type="number" min="1" required value={form.debounce_seconds} onChange={(e) => setForm((f) => ({ ...f, debounce_seconds: e.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+                                </div>
+                            </div>
+                            <div className="flex justify-end gap-2 pt-2">
+                                <button type="button" onClick={() => setModalOpen(false)} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600">
+                                    Batal
+                                </button>
+                                <button type="submit" disabled={isLocked('save-rule')} className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50">
+                                    Simpan Aturan
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
         </AppLayout>
     );
 }

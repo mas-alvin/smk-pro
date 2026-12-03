@@ -1,137 +1,159 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { Briefcase, CheckCircle2, Clock, FileCheck } from 'lucide-react';
 import { toast } from 'react-toastify';
 import AppLayout from '../../layouts/AppLayout';
 import PageHeader from '../../components/common/PageHeader';
-import StatCard from '../../components/common/StatCard';
 import DataTable from '../../components/tables/DataTable';
-import Modal from '../../components/common/Modal';
-import { Badge, Button, Input, Select } from '../../components/ui';
-import { correctTeacherDailyLog } from '../../store/slices/attendanceSlice';
-import { sanitizeText, useActionLock } from '../../utils/security';
+import { setDailyAttendancePageCache } from '../../store/slices/attendanceSlice';
 
-export default function PresensiGuru() {
+export default function Guru() {
     const dispatch = useDispatch();
-    const { teacherDailyLogs } = useSelector((state) => state.attendance);
-    const { runLocked } = useActionLock();
+    const cachedPages = useSelector((state) => state.attendance?.dailyAttendanceCache?.pages || {});
+    const summary = useSelector((state) => state.attendance?.dailyAttendanceCache?.summaryByScope?.TEACHER || {});
 
-    const [campusFilter, setCampusFilter] = useState('all');
-    const [selectedTeacher, setSelectedTeacher] = useState(null);
-    const [statusValue, setStatusValue] = useState('Hadir (Tap Manual Unit SMK)');
-    const [tapValue, setTapValue] = useState('06:45:00 WIB');
+    const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+    const [search, setSearch] = useState('');
+    const [debouncedSearch, setDebouncedSearch] = useState('');
+    const [page, setPage] = useState(1);
+    const [perPage] = useState(10);
+    const [isLoading, setIsLoading] = useState(false);
 
-    const filteredData = useMemo(
-        () => teacherDailyLogs.filter((row) => campusFilter === 'all' || row.campus.includes(campusFilter)),
-        [teacherDailyLogs, campusFilter],
-    );
+    const abortRef = useRef(null);
+    const seqRef = useRef(0);
 
-    const openEdit = (row) => {
-        setSelectedTeacher(row);
-        setStatusValue(row.status);
-        setTapValue(row.tap === '-' ? '06:45:00 WIB' : row.tap);
-    };
+    useEffect(() => {
+        const t = setTimeout(() => {
+            setDebouncedSearch(search.trim());
+            setPage(1);
+        }, 300);
+        return () => clearTimeout(t);
+    }, [search]);
 
-    const handleSave = (e) => {
-        e.preventDefault();
-        if (!selectedTeacher) return;
-        runLocked(() => {
+    const cacheKey = useMemo(() => `GURU|${date}|${page}|${perPage}|${debouncedSearch}`, [date, page, perPage, debouncedSearch]);
+    const activePageData = cachedPages[cacheKey];
+    const items = activePageData?.items || [];
+    const meta = activePageData?.meta || { current_page: 1, last_page: 1, per_page: perPage, total: 0 };
+
+    const fetchDaily = useCallback(async () => {
+        if (cachedPages[cacheKey]) return;
+        if (abortRef.current) abortRef.current.abort();
+        const controller = new AbortController();
+        abortRef.current = controller;
+        const seq = ++seqRef.current;
+
+        setIsLoading(true);
+        try {
+            const params = new URLSearchParams({
+                date,
+                person_type: 'TEACHER',
+                page: String(page),
+                per_page: String(perPage),
+            });
+            if (debouncedSearch) params.set('search', debouncedSearch);
+            const res = await fetch(`/presensi/harian/records?${params.toString()}`, {
+                headers: { Accept: 'application/json' },
+                signal: controller.signal,
+            });
+            if (!res.ok) throw new Error('Gagal memuat presensi guru.');
+            const json = await res.json();
+            if (seq !== seqRef.current) return;
             dispatch(
-                correctTeacherDailyLog({
-                    id: selectedTeacher.id,
-                    status: sanitizeText(statusValue, { maxLength: 60 }),
-                    tap: statusValue.includes('Dinas') ? 'DINAS LUAR' : sanitizeText(tapValue, { maxLength: 30 }),
+                setDailyAttendancePageCache({
+                    cacheKey,
+                    scope: 'TEACHER',
+                    items: json.data || [],
+                    meta: json.meta || { current_page: page, last_page: 1, per_page: perPage, total: 0 },
+                    summary: json.summary || {},
                 }),
             );
-            toast.success(`Koreksi presensi ${selectedTeacher.name} (${selectedTeacher.campus}) tersimpan.`);
-            setSelectedTeacher(null);
-        });
-    };
+        } catch (err) {
+            if (err.name !== 'AbortError') toast.error(err.message || 'Gagal memuat data.');
+        } finally {
+            if (seq === seqRef.current) setIsLoading(false);
+        }
+    }, [cacheKey, cachedPages, date, page, perPage, debouncedSearch, dispatch]);
 
-    const stats = useMemo(
-        () => ({
-            total: teacherDailyLogs.length,
-            confirmed: teacherDailyLogs.filter((t) => String(t.status).includes('Hadir')).length,
-            pending: teacherDailyLogs.filter((t) => String(t.status).includes('Menunggu')).length,
-            duty: teacherDailyLogs.filter((t) => String(t.status).includes('Tugas')).length,
-        }),
-        [teacherDailyLogs],
-    );
+    useEffect(() => {
+        fetchDaily();
+        return () => {
+            if (abortRef.current) abortRef.current.abort();
+        };
+    }, [fetchDaily]);
 
-    const columns = useMemo(
-        () => [
-            { header: 'Guru / Staf & NIP', accessorKey: 'name', cell: ({ row }) => <div><div className="font-semibold text-slate-900">{row.original.name}</div><div className="text-[11px] text-slate-400 font-mono">{row.original.nip}</div></div> },
-            { header: 'Lokasi Tugas', accessorKey: 'campus' },
-            { header: 'Jadwal Mengajar', accessorKey: 'schedule' },
-            { header: 'Tap Gerbang', accessorKey: 'tap', cell: ({ getValue }) => <span className="font-mono font-semibold text-emerald-700">{getValue()}</span> },
-            {
-                header: 'Status',
-                accessorKey: 'status',
-                cell: ({ getValue }) => (
-                    <Badge tone={String(getValue()).includes('Menunggu') ? 'amber' : 'emerald'} dot>
-                        {getValue()}
-                    </Badge>
-                ),
-            },
-            { id: 'actions', header: 'Aksi', meta: { align: 'right' }, enableSorting: false, cell: ({ row }) => <button type="button" onClick={() => openEdit(row.original)} className="text-emerald-700 font-semibold text-xs cursor-pointer">Koreksi &rarr;</button> },
-        ],
-        [],
-    );
+    const columns = [
+        {
+            key: 'full_name',
+            label: 'Guru',
+            render: (row) => (
+                <div>
+                    <div className="font-semibold text-slate-800">{row.full_name}</div>
+                    <div className="text-xs text-slate-500">{row.unit_placement || '-'}</div>
+                </div>
+            ),
+        },
+        { key: 'first_check_in_at', label: 'Tap Masuk', render: (row) => <span className="font-mono text-xs text-slate-700">{row.first_check_in_at || '-'}</span> },
+        { key: 'last_check_out_at', label: 'Tap Pulang', render: (row) => <span className="font-mono text-xs text-slate-700">{row.last_check_out_at || '-'}</span> },
+        {
+            key: 'attendance_status',
+            label: 'Status',
+            render: (row) => <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">{row.attendance_status}</span>,
+        },
+    ];
 
     return (
-        <AppLayout title="Presensi Guru & Staf" breadcrumb={[{ label: 'Presensi Harian & Mapel', href: '/presensi/guru' }, { label: 'Presensi Guru & Staf' }]}>
-            <PageHeader variant="list" title="Presensi Guru & Staf Multi-Lokasi" description="Evaluasi kehadiran guru di Unit SMK Putra maupun Unit SMK Putri sebelum membuka & mengisi jurnal mata pelajaran." />
+        <AppLayout>
+            <div className="space-y-6">
+                <PageHeader
+                    title="Presensi Harian Guru"
+                    subtitle="Kehadiran guru pengampu dan tenaga pendidik harian"
+                    breadcrumbs={[{ label: 'Presensi', href: '/presensi' }, { label: 'Presensi Guru' }]}
+                />
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <StatCard title="TOTAL PENUGASAN HARI INI" value={stats.total} unit="Tugas" subtitle="Putra & Putri digabung" color="blue" icon={Briefcase} />
-                <StatCard title="TERKONFIRMASI HADIR" value={stats.confirmed} unit="Tugas" subtitle="Tap RFID sesuai lokasi unit SMK tugas" color="emerald" icon={CheckCircle2} />
-                <StatCard title="BELUM TAP (PENDING)" value={stats.pending} unit="Tugas" subtitle="Menunggu jam masuk lokasi" color="orange" icon={Clock} />
-                <StatCard title="DINAS / TUGAS LUAR" value={stats.duty} unit="Tugas" subtitle="Disetujui via E-Perizinan" color="purple" icon={FileCheck} />
-            </div>
-
-            <DataTable
-                title="Kehadiran Guru & Staf per Penugasan Unit SMK"
-                subtitle="Guru yang sudah tap gerbang langsung diizinkan mengisi jurnal & menarik absensi siswa."
-                searchPlaceholder="Cari nama guru, NIP, mapel..."
-                data={filteredData}
-                columns={columns}
-                exportFilename="presensi-guru-staf.csv"
-                filters={(
-                    <Select
-                        inlinePrefix="Lokasi:"
-                        size="sm"
-                        value={campusFilter}
-                        onChange={(e) => setCampusFilter(e.target.value)}
-                        options={[
-                            { value: 'all', label: 'Semua Lokasi' },
-                            { value: 'Putra', label: 'Unit SMK Putra' },
-                            { value: 'Putri', label: 'Unit SMK Putri' },
-                        ]}
-                    />
-                )}
-                onResetFilters={() => setCampusFilter('all')}
-            />
-
-            <Modal open={Boolean(selectedTeacher)} onClose={() => setSelectedTeacher(null)} title="Koreksi Kehadiran Penugasan Guru" subtitle={selectedTeacher ? `${selectedTeacher.name} (${selectedTeacher.campus})` : ''}>
-                <form onSubmit={handleSave} className="space-y-3.5">
-                    <Select
-                        label="Status Kehadiran Baru"
-                        value={statusValue}
-                        onChange={(e) => setStatusValue(e.target.value)}
-                        options={[
-                            { value: 'Hadir (Tap Manual Unit SMK)', label: 'Hadir (Tap Manual Unit SMK)' },
-                            { value: 'Tugas Dinas Luar', label: 'Tugas Dinas Luar (Bebas Tap Lokasi)' },
-                            { value: 'Izin / Sakit', label: 'Izin / Sakit' },
-                            { value: 'Menunggu Tap Siang', label: 'Menunggu Tap Lokasi' },
-                        ]}
-                    />
-                    <Input label="Waktu Tap Tercatat" value={tapValue} onChange={(e) => setTapValue(e.target.value)} />
-                    <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">
-                        <Button variant="secondary" size="sm" onClick={() => setSelectedTeacher(null)}>Batal</Button>
-                        <Button type="submit" variant="primary" size="sm">Simpan Perubahan</Button>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                        <div className="text-xs font-medium text-slate-500">Guru Hadir</div>
+                        <div className="mt-1 text-2xl font-bold text-emerald-600">{summary.present_count ?? 0}</div>
                     </div>
-                </form>
-            </Modal>
+                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                        <div className="text-xs font-medium text-slate-500">Terlambat</div>
+                        <div className="mt-1 text-2xl font-bold text-amber-600">{summary.late_count ?? 0}</div>
+                    </div>
+                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                        <div className="text-xs font-medium text-slate-500">Izin / Tugas Luar</div>
+                        <div className="mt-1 text-2xl font-bold text-slate-700">{summary.absent_count ?? 0}</div>
+                    </div>
+                </div>
+
+                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                    <div className="mb-4 flex flex-wrap items-center gap-2">
+                        <input type="date" value={date} onChange={(e) => { setDate(e.target.value); setPage(1); }} className="rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+                        <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cari nama guru..." className="w-60 rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+                    </div>
+
+                    {isLoading && !activePageData ? (
+                        <div className="space-y-3 py-4">
+                            {Array.from({ length: 4 }).map((_, idx) => (
+                                <div key={idx} className="h-12 animate-pulse rounded-xl bg-slate-100" />
+                            ))}
+                        </div>
+                    ) : (
+                        <DataTable columns={columns} data={items} preferenceKey="presensi_guru_columns" persistColumns emptyMessage="Belum ada data presensi guru." />
+                    )}
+
+                    <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
+                        <span>Menampilkan {items.length} dari {meta.total} guru</span>
+                        <div className="flex items-center gap-2">
+                            <button type="button" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="rounded-lg border border-slate-200 px-3 py-1.5 font-medium text-slate-600 disabled:opacity-50">
+                                Sebelumnya
+                            </button>
+                            <span className="font-semibold text-slate-700">{meta.current_page} / {meta.last_page}</span>
+                            <button type="button" disabled={page >= meta.last_page} onClick={() => setPage((p) => Math.min(meta.last_page, p + 1))} className="rounded-lg border border-slate-200 px-3 py-1.5 font-medium text-slate-600 disabled:opacity-50">
+                                Berikutnya
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </AppLayout>
     );
 }
