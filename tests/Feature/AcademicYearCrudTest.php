@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\AcademicYear;
+use App\Models\SchoolClass;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -30,11 +31,12 @@ class AcademicYearCrudTest extends TestCase
         $response = $this->get(route('akademik.tahun-ajaran'));
 
         $response->assertOk()
-            ->assertInertia(fn(Assert $page) => $page->component('Akademik/TahunAjaran'));
+            ->assertInertia(fn (Assert $page) => $page->component('Akademik/TahunAjaran'));
     }
 
     public function test_records_endpoint_paginates_and_projects_only_required_columns(): void
     {
+        SchoolClass::query()->delete();
         AcademicYear::query()->delete();
 
         AcademicYear::factory()->active()->create([
@@ -75,6 +77,7 @@ class AcademicYearCrudTest extends TestCase
 
     public function test_records_endpoint_filters_by_status_and_search(): void
     {
+        SchoolClass::query()->delete();
         AcademicYear::query()->delete();
 
         AcademicYear::factory()->active()->create(['name' => '2026/2027']);
@@ -94,6 +97,7 @@ class AcademicYearCrudTest extends TestCase
 
     public function test_can_create_show_update_activate_and_delete_academic_year(): void
     {
+        SchoolClass::query()->delete();
         AcademicYear::query()->delete();
 
         $existingActive = AcademicYear::factory()->active()->create([

@@ -23,6 +23,13 @@ const initialState = {
         summary: null,
         majorOptions: [],
     },
+    classCache: {
+        pages: {},
+        details: {},
+        summary: null,
+        academicYearOptions: [],
+        majorOptions: [],
+    },
     academicYears: [
         {
             id: 'TA-2026-1',
@@ -605,6 +612,76 @@ const academicSlice = createSlice({
             }
             state.subjectCache.pages = {};
         },
+        setClassPageCache(state, action) {
+            const { cacheKey, items, meta, summary, academicYearOptions, majorOptions } = action.payload;
+            const mergedItems = items.map((row) => {
+                const key = String(row.id);
+                if (Object.hasOwn(state.classCache.details, key)) {
+                    return { ...row, notes: state.classCache.details[key] };
+                }
+                return row;
+            });
+            state.classCache.pages[cacheKey] = {
+                items: mergedItems,
+                meta,
+                cachedAt: Date.now(),
+            };
+            if (summary) {
+                state.classCache.summary = summary;
+            }
+            if (Array.isArray(academicYearOptions)) {
+                state.classCache.academicYearOptions = academicYearOptions;
+            }
+            if (Array.isArray(majorOptions)) {
+                state.classCache.majorOptions = majorOptions;
+            }
+        },
+        setClassDetailCache(state, action) {
+            const { id, notes } = action.payload;
+            const key = String(id);
+            const normalized = notes ?? '';
+            state.classCache.details[key] = normalized;
+            Object.values(state.classCache.pages).forEach((pageEntry) => {
+                pageEntry.items = pageEntry.items.map((row) =>
+                    String(row.id) === key ? { ...row, notes: normalized } : row,
+                );
+            });
+        },
+        patchClassAfterUpdate(state, action) {
+            const { item, summary } = action.payload;
+            const key = String(item.id);
+            const normalized = item.notes ?? '';
+            state.classCache.details[key] = normalized;
+            if (summary) {
+                state.classCache.summary = summary;
+            }
+            Object.keys(state.classCache.pages).forEach((pageKey) => {
+                if (!pageKey.startsWith('ALL|ALL|')) {
+                    delete state.classCache.pages[pageKey];
+                    return;
+                }
+                const pageEntry = state.classCache.pages[pageKey];
+                pageEntry.items = pageEntry.items.map((row) =>
+                    String(row.id) === key ? { ...row, ...item, notes: normalized } : row,
+                );
+            });
+        },
+        patchClassAfterCreate(state, action) {
+            const { item, summary } = action.payload;
+            state.classCache.details[String(item.id)] = item.notes ?? '';
+            if (summary) {
+                state.classCache.summary = summary;
+            }
+            state.classCache.pages = {};
+        },
+        patchClassAfterDelete(state, action) {
+            const { deletedId, summary } = action.payload;
+            delete state.classCache.details[String(deletedId)];
+            if (summary) {
+                state.classCache.summary = summary;
+            }
+            state.classCache.pages = {};
+        },
         addMajor(state, action) {
             state.majors.unshift(action.payload);
         },
@@ -654,6 +731,11 @@ export const {
     patchSubjectAfterUpdate,
     patchSubjectAfterCreate,
     patchSubjectAfterDelete,
+    setClassPageCache,
+    setClassDetailCache,
+    patchClassAfterUpdate,
+    patchClassAfterCreate,
+    patchClassAfterDelete,
     addMajor,
     updateMajor,
     removeMajor,

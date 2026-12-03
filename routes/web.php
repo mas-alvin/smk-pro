@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AcademicYearController;
 use App\Http\Controllers\MajorController;
+use App\Http\Controllers\SchoolClassController;
 use App\Http\Controllers\SubjectController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -39,7 +40,12 @@ Route::prefix('akademik')->name('akademik.')->group(function () {
     Route::post('/jurusan', [MajorController::class, 'store'])->name('jurusan.store');
     Route::put('/jurusan/{major}', [MajorController::class, 'update'])->whereNumber('major')->name('jurusan.update');
     Route::delete('/jurusan/{major}', [MajorController::class, 'destroy'])->whereNumber('major')->name('jurusan.destroy');
-    Route::inertia('/rombel', 'Akademik/Rombel')->name('rombel');
+    Route::get('/rombel', [SchoolClassController::class, 'index'])->name('rombel');
+    Route::get('/rombel/records', [SchoolClassController::class, 'records'])->name('rombel.records');
+    Route::get('/rombel/{schoolClass}', [SchoolClassController::class, 'show'])->whereNumber('schoolClass')->name('rombel.show');
+    Route::post('/rombel', [SchoolClassController::class, 'store'])->name('rombel.store');
+    Route::put('/rombel/{schoolClass}', [SchoolClassController::class, 'update'])->whereNumber('schoolClass')->name('rombel.update');
+    Route::delete('/rombel/{schoolClass}', [SchoolClassController::class, 'destroy'])->whereNumber('schoolClass')->name('rombel.destroy');
     Route::get('/mapel', [SubjectController::class, 'index'])->name('mapel');
     Route::get('/mapel/records', [SubjectController::class, 'records'])->name('mapel.records');
     Route::get('/mapel/{subject}', [SubjectController::class, 'show'])->whereNumber('subject')->name('mapel.show');
@@ -124,7 +130,7 @@ Route::prefix('admin/akademik')->group(function () {
     Route::inertia('/jadwal', 'Akademik/Jadwal');
     Route::get('/tahun-ajaran', [AcademicYearController::class, 'index']);
     Route::get('/jurusan', [MajorController::class, 'index']);
-    Route::inertia('/rombel', 'Akademik/Rombel');
+    Route::get('/rombel', [SchoolClassController::class, 'index']);
     Route::get('/mapel', [SubjectController::class, 'index']);
     Route::inertia('/kalender', 'Akademik/Kalender');
     Route::inertia('/kenaikan', 'Akademik/KenaikanKelulusan');
