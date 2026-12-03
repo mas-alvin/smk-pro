@@ -6,9 +6,11 @@ use App\Http\Controllers\AcademicYearController;
 use App\Http\Controllers\AttendancePermissionController;
 use App\Http\Controllers\AttendanceRuleController;
 use App\Http\Controllers\AutomaticAttendanceController;
+use App\Http\Controllers\BkFollowUpController;
 use App\Http\Controllers\DormitoryController;
 use App\Http\Controllers\GateAttendanceController;
 use App\Http\Controllers\HomeroomAssignmentController;
+use App\Http\Controllers\LessonJournalController;
 use App\Http\Controllers\MajorController;
 use App\Http\Controllers\NotificationLogController;
 use App\Http\Controllers\PermissionTypeController;
@@ -24,8 +26,6 @@ use App\Http\Controllers\SubjectController;
 use App\Http\Controllers\TeacherAssignmentController;
 use App\Http\Controllers\TeacherController;
 use Illuminate\Support\Facades\Route;
-use Inertia\Inertia;
-use Inertia\Response;
 
 // Dashboard Utama (Pure React Redux State)
 Route::inertia('/', 'Dashboard/Index')->name('home');
@@ -189,19 +189,26 @@ Route::prefix('kesiswaan')->name('kesiswaan.')->group(function () {
 // Modul Presensi Terpadu, RFID Gerbang & Otomatisasi
 Route::prefix('presensi')->name('presensi.')->group(function () {
     Route::get('/', [GateAttendanceController::class, 'monitoring'])->name('index');
-    Route::inertia('/rekap', 'Presensi/RekapBk')->name('rekap');
+    Route::get('/rekap', [BkFollowUpController::class, 'index'])->name('rekap');
+    Route::get('/rekap/records', [BkFollowUpController::class, 'records'])->name('rekap.records');
+    Route::get('/rekap/{followUp}', [BkFollowUpController::class, 'show'])->whereNumber('followUp')->name('rekap.show');
+    Route::post('/rekap', [BkFollowUpController::class, 'store'])->name('rekap.store');
+    Route::delete('/rekap/{followUp}', [BkFollowUpController::class, 'destroy'])->whereNumber('followUp')->name('rekap.destroy');
+
     Route::get('/siswa', [GateAttendanceController::class, 'siswa'])->name('siswa');
     Route::get('/guru', [GateAttendanceController::class, 'guru'])->name('guru');
     Route::get('/harian/records', [GateAttendanceController::class, 'dailyRecords'])->name('harian.records');
     Route::get('/harian/{attendance}', [GateAttendanceController::class, 'showDaily'])->whereNumber('attendance')->name('harian.show');
     Route::post('/harian', [GateAttendanceController::class, 'storeManual'])->name('harian.store');
 
-    Route::inertia('/mapel', 'Presensi/Mapel')->name('mapel');
-    Route::get('/mapel/{code}', fn (string $code): Response => Inertia::render('Presensi/MapelShow', ['code' => $code]))->name('mapel.show');
-    Route::get('/mapel/{code}/pertemuan/{meeting}', fn (string $code, int $meeting = 12): Response => Inertia::render('Presensi/MapelMeeting', [
-        'code' => $code,
-        'meetingNumber' => max(1, min(16, $meeting)),
-    ]))->name('mapel.meeting');
+    Route::get('/mapel', [LessonJournalController::class, 'index'])->name('mapel');
+    Route::get('/mapel/records', [LessonJournalController::class, 'schedules'])->name('mapel.records');
+    Route::post('/mapel/pertemuan', [LessonJournalController::class, 'storeMeeting'])->name('mapel.meeting.store');
+    Route::post('/mapel/pertemuan/{meeting}/absensi', [LessonJournalController::class, 'saveMeetingAttendance'])->whereNumber('meeting')->name('mapel.meeting.attendance');
+    Route::get('/mapel/{code}/records', [LessonJournalController::class, 'subjectMeetings'])->name('mapel.subject.records');
+    Route::get('/mapel/{code}/pertemuan/{meeting}/detail', [LessonJournalController::class, 'meetingDetail'])->whereNumber('meeting')->name('mapel.meeting.detail');
+    Route::get('/mapel/{code}', [LessonJournalController::class, 'showSubject'])->name('mapel.show');
+    Route::get('/mapel/{code}/pertemuan/{meeting}', [LessonJournalController::class, 'showMeeting'])->whereNumber('meeting')->name('mapel.meeting');
 
     Route::get('/rfid', [GateAttendanceController::class, 'rfid'])->name('rfid');
     Route::get('/gate', [GateAttendanceController::class, 'gate'])->name('gate');

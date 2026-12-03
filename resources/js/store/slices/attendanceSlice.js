@@ -6,6 +6,9 @@ const initialState = {
     dailyAttendanceCache: { pages: {}, details: {}, summaryByScope: {}, personOptions: [] },
     gateEventCache: { pages: {}, devices: [], summary: {} },
     notificationCache: { pages: {}, details: {}, summary: {} },
+    lessonScheduleCache: { pages: {}, summary: {} },
+    lessonMeetingCache: { bySubject: {}, meetingDetail: {} },
+    bkFollowUpCache: { pages: {}, details: {}, summary: {}, studentOptions: [] },
     dashboardMetrics: {
         total_students: 108,
         boarders_count: 86,
@@ -749,6 +752,41 @@ const attendanceSlice = createSlice({
             state.notificationCache.pages = {};
             if (action.payload?.summary) state.notificationCache.summary = action.payload.summary;
         },
+        setLessonSchedulePageCache(state, action) {
+            const { cacheKey, items, meta, summary } = action.payload;
+            state.lessonScheduleCache.pages[cacheKey] = { items, meta };
+            if (summary) state.lessonScheduleCache.summary = summary;
+        },
+        setLessonMeetingListCache(state, action) {
+            const { subjectCode, items, meta, schedules, summary } = action.payload;
+            state.lessonMeetingCache.bySubject[subjectCode] = { items, meta, schedules, summary };
+        },
+        invalidateLessonMeetingCache(state, action) {
+            const { subjectCode } = action.payload || {};
+            if (subjectCode) {
+                delete state.lessonMeetingCache.bySubject[subjectCode];
+            } else {
+                state.lessonMeetingCache.bySubject = {};
+            }
+        },
+        setLessonMeetingDetailCache(state, action) {
+            const { key, meeting, entries } = action.payload;
+            state.lessonMeetingCache.meetingDetail[key] = { meeting, entries };
+        },
+        setBkFollowUpPageCache(state, action) {
+            const { cacheKey, items, meta, summary, studentOptions } = action.payload;
+            state.bkFollowUpCache.pages[cacheKey] = { items, meta };
+            if (summary) state.bkFollowUpCache.summary = summary;
+            if (studentOptions) state.bkFollowUpCache.studentOptions = studentOptions;
+        },
+        setBkFollowUpDetailCache(state, action) {
+            const { id, detail } = action.payload;
+            state.bkFollowUpCache.details[id] = detail;
+        },
+        invalidateBkFollowUpCache(state, action) {
+            state.bkFollowUpCache.pages = {};
+            if (action.payload?.summary) state.bkFollowUpCache.summary = action.payload.summary;
+        },
     },
 });
 
@@ -777,5 +815,12 @@ export const {
     setNotificationPageCache,
     setNotificationDetailCache,
     invalidateNotificationCache,
+    setLessonSchedulePageCache,
+    setLessonMeetingListCache,
+    invalidateLessonMeetingCache,
+    setLessonMeetingDetailCache,
+    setBkFollowUpPageCache,
+    setBkFollowUpDetailCache,
+    invalidateBkFollowUpCache,
 } = attendanceSlice.actions;
 export default attendanceSlice.reducer;
