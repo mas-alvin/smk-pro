@@ -287,123 +287,126 @@ export default function KesiswaanPersetujuanBk() {
             </div>
 
             <Tabs
-                activeKey={activeTab}
+                activeTab={activeTab}
                 onChange={setActiveTab}
-                items={[
+                bodyClassName="p-4"
+                tabs={[
                     {
-                        key: 'pelanggaran',
+                        id: 'pelanggaran',
                         label: 'Persetujuan Pelanggaran',
-                        badge: violStatus === 'Menunggu BK' ? violMeta.total : undefined,
-                        content: (
-                            <DataTable
-                                title="Antrean Persetujuan Pelanggaran Siswa"
-                                subtitle="Pelanggaran baru berstatus Menunggu BK dan baru masuk ke histori & poin siswa setelah disetujui BK."
-                                searchPlaceholder="Cari nama siswa atau pelanggaran..."
-                                data={violItems}
-                                columns={violationColumns}
-                                loading={violLoading}
-                                serverSide
-                                serverMeta={{
-                                    currentPage: violMeta.current_page,
-                                    lastPage: violMeta.last_page,
-                                    perPage: violMeta.per_page,
-                                    total: violMeta.total,
-                                    searchValue: violSearch,
-                                    onSearchChange: (val) => {
-                                        setViolSearch(val);
-                                        setViolPage(1);
-                                    },
-                                    onPageChange: (next) => setViolPage(next),
-                                    onPerPageChange: (nextSize) => {
-                                        setViolPerPage(nextSize);
-                                        setViolPage(1);
-                                    },
-                                }}
-                                preferenceKey="kesiswaan_persetujuan_bk_pelanggaran"
-                                persistColumns
-                                filters={(
-                                    <Select
-                                        inlinePrefix="Status:"
-                                        size="sm"
-                                        value={violStatus}
-                                        onChange={(e) => {
-                                            setViolStatus(e.target.value);
-                                            setViolPage(1);
-                                        }}
-                                        options={[
-                                            { value: 'Menunggu BK', label: 'Menunggu BK' },
-                                            { value: 'Disetujui BK', label: 'Disetujui BK' },
-                                            { value: 'Ditolak BK', label: 'Ditolak BK' },
-                                            { value: 'all', label: 'Semua Status' },
-                                        ]}
-                                    />
-                                )}
-                                onResetFilters={() => {
-                                    setViolStatus('Menunggu BK');
-                                    setViolSearch('');
-                                    setViolPage(1);
-                                }}
-                            />
-                        ),
+                        icon: ShieldAlert,
+                        count: violStatus === 'Menunggu BK' ? violMeta.total : undefined,
                     },
                     {
-                        key: 'perizinan',
+                        id: 'perizinan',
                         label: 'Persetujuan Perizinan',
-                        badge: permStatus === 'SUBMITTED' ? permMeta.total : undefined,
-                        content: (
-                            <DataTable
-                                title="Antrean Persetujuan Perizinan Siswa"
-                                subtitle="Perizinan yang disetujui BK otomatis memblokir tap gerbang saat sakit/izin dan tercatat di histori siswa."
-                                searchPlaceholder="Cari kode izin atau nama siswa..."
-                                data={permItems}
-                                columns={permissionColumns}
-                                loading={permLoading}
-                                serverSide
-                                serverMeta={{
-                                    currentPage: permMeta.current_page,
-                                    lastPage: permMeta.last_page,
-                                    perPage: permMeta.per_page,
-                                    total: permMeta.total,
-                                    searchValue: permSearch,
-                                    onSearchChange: (val) => {
-                                        setPermSearch(val);
-                                        setPermPage(1);
-                                    },
-                                    onPageChange: (next) => setPermPage(next),
-                                    onPerPageChange: (nextSize) => {
-                                        setPermPerPage(nextSize);
-                                        setPermPage(1);
-                                    },
-                                }}
-                                preferenceKey="kesiswaan_persetujuan_bk_perizinan"
-                                persistColumns
-                                filters={(
-                                    <Select
-                                        inlinePrefix="Status:"
-                                        size="sm"
-                                        value={permStatus}
-                                        onChange={(e) => {
-                                            setPermStatus(e.target.value);
-                                            setPermPage(1);
-                                        }}
-                                        options={[
-                                            { value: 'SUBMITTED', label: 'SUBMITTED (Menunggu)' },
-                                            { value: 'APPROVED', label: 'APPROVED (Disetujui)' },
-                                            { value: 'REJECTED', label: 'REJECTED (Ditolak)' },
-                                            { value: 'all', label: 'Semua Status' },
-                                        ]}
-                                    />
-                                )}
-                                onResetFilters={() => {
-                                    setPermStatus('SUBMITTED');
-                                    setPermSearch('');
-                                    setPermPage(1);
-                                }}
-                            />
-                        ),
+                        icon: Clock,
+                        count: permStatus === 'SUBMITTED' ? permMeta.total : undefined,
                     },
                 ]}
-            />
+            >
+                {activeTab === 'pelanggaran' ? (
+                    <DataTable
+                        title="Antrean Persetujuan Pelanggaran Siswa"
+                        subtitle="Pelanggaran baru berstatus Menunggu BK dan baru masuk ke histori & poin siswa setelah disetujui BK."
+                        searchPlaceholder="Cari nama siswa atau pelanggaran..."
+                        data={violItems}
+                        columns={violationColumns}
+                        loading={violLoading}
+                        serverSide
+                        serverMeta={{
+                            currentPage: violMeta.current_page,
+                            lastPage: violMeta.last_page,
+                            perPage: violMeta.per_page,
+                            total: violMeta.total,
+                            searchValue: violSearch,
+                            onSearchChange: (val) => {
+                                setViolSearch(val);
+                                setViolPage(1);
+                            },
+                            onPageChange: (next) => setViolPage(next),
+                            onPerPageChange: (nextSize) => {
+                                setViolPerPage(nextSize);
+                                setViolPage(1);
+                            },
+                        }}
+                        preferenceKey="kesiswaan_persetujuan_bk_pelanggaran"
+                        persistColumns
+                        filters={(
+                            <Select
+                                inlinePrefix="Status:"
+                                size="sm"
+                                value={violStatus}
+                                onChange={(e) => {
+                                    setViolStatus(e.target.value);
+                                    setViolPage(1);
+                                }}
+                                options={[
+                                    { value: 'Menunggu BK', label: 'Menunggu BK' },
+                                    { value: 'Disetujui BK', label: 'Disetujui BK' },
+                                    { value: 'Ditolak BK', label: 'Ditolak BK' },
+                                    { value: 'all', label: 'Semua Status' },
+                                ]}
+                            />
+                        )}
+                        onResetFilters={() => {
+                            setViolStatus('Menunggu BK');
+                            setViolSearch('');
+                            setViolPage(1);
+                        }}
+                    />
+                ) : (
+                    <DataTable
+                        title="Antrean Persetujuan Perizinan Siswa"
+                        subtitle="Perizinan yang disetujui BK otomatis memblokir tap gerbang saat sakit/izin dan tercatat di histori siswa."
+                        searchPlaceholder="Cari kode izin atau nama siswa..."
+                        data={permItems}
+                        columns={permissionColumns}
+                        loading={permLoading}
+                        serverSide
+                        serverMeta={{
+                            currentPage: permMeta.current_page,
+                            lastPage: permMeta.last_page,
+                            perPage: permMeta.per_page,
+                            total: permMeta.total,
+                            searchValue: permSearch,
+                            onSearchChange: (val) => {
+                                setPermSearch(val);
+                                setPermPage(1);
+                            },
+                            onPageChange: (next) => setPermPage(next),
+                            onPerPageChange: (nextSize) => {
+                                setPermPerPage(nextSize);
+                                setPermPage(1);
+                            },
+                        }}
+                        preferenceKey="kesiswaan_persetujuan_bk_perizinan"
+                        persistColumns
+                        filters={(
+                            <Select
+                                inlinePrefix="Status:"
+                                size="sm"
+                                value={permStatus}
+                                onChange={(e) => {
+                                    setPermStatus(e.target.value);
+                                    setPermPage(1);
+                                }}
+                                options={[
+                                    { value: 'SUBMITTED', label: 'SUBMITTED (Menunggu)' },
+                                    { value: 'APPROVED', label: 'APPROVED (Disetujui)' },
+                                    { value: 'REJECTED', label: 'REJECTED (Ditolak)' },
+                                    { value: 'all', label: 'Semua Status' },
+                                ]}
+                            />
+                        )}
+                        onResetFilters={() => {
+                            setPermStatus('SUBMITTED');
+                            setPermSearch('');
+                            setPermPage(1);
+                        }}
+                    />
+                )}
+            </Tabs>
 
             <Modal
                 open={Boolean(decisionModal)}
