@@ -13,11 +13,7 @@ use Illuminate\Validation\ValidationException;
 
 class AcademicScheduleService
 {
-    private const array JP_TIME_RANGES = [
-        'JP1' => '07:30 - 08:40',
-        'JP2' => '08:40 - 09:50',
-        'JP3' => '10:10 - 11:15',
-    ];
+    public function __construct(private readonly SystemSettingService $settingService) {}
 
     /**
      * Ambil seluruh slot jadwal 1 rombel pada tahun ajaran terpilih (dibatasi maksimal 30 slot seminggu).
@@ -47,7 +43,7 @@ class AcademicScheduleService
             ->with(['subject:id,subject_code,subject_name', 'schoolClass:id,class_name'])
             ->where('academic_year_id', $resolvedYearId)
             ->where('class_id', $resolvedClassId)
-            ->orderByRaw("CASE day_name WHEN 'SABTU' THEN 1 WHEN 'AHAD' THEN 2 WHEN 'SENIN' THEN 3 WHEN 'SELASA' THEN 4 WHEN 'RABU' THEN 5 WHEN 'KAMIS' THEN 6 ELSE 7 END")
+            ->orderByRaw("CASE day_name WHEN 'SABTU' THEN 1 WHEN 'AHAD' THEN 2 WHEN 'SENIN' THEN 3 WHEN 'SELASA' THEN 4 WHEN 'RABU' THEN 5 WHEN 'KAMIS' THEN 6 WHEN 'JUMAT' THEN 7 ELSE 8 END")
             ->orderBy('jp_slot')
             ->limit(30)
             ->get();
@@ -75,7 +71,7 @@ class AcademicScheduleService
         $query = AcademicSchedule::query()
             ->select(AcademicSchedule::LIST_COLUMNS)
             ->with(['subject:id,subject_code,subject_name', 'schoolClass:id,class_name'])
-            ->orderByRaw("CASE day_name WHEN 'SABTU' THEN 1 WHEN 'AHAD' THEN 2 WHEN 'SENIN' THEN 3 WHEN 'SELASA' THEN 4 WHEN 'RABU' THEN 5 WHEN 'KAMIS' THEN 6 ELSE 7 END")
+            ->orderByRaw("CASE day_name WHEN 'SABTU' THEN 1 WHEN 'AHAD' THEN 2 WHEN 'SENIN' THEN 3 WHEN 'SELASA' THEN 4 WHEN 'RABU' THEN 5 WHEN 'KAMIS' THEN 6 WHEN 'JUMAT' THEN 7 ELSE 8 END")
             ->orderBy('jp_slot');
 
         if ($academicYearId) {
@@ -181,7 +177,7 @@ class AcademicScheduleService
                 'campus_unit' => $data['campus_unit'],
                 'day_name' => $data['day_name'],
                 'jp_slot' => $data['jp_slot'],
-                'time_range' => self::JP_TIME_RANGES[$data['jp_slot']] ?? '07:30 - 08:40',
+                'time_range' => $this->settingService->resolveJpTimeRange((string) $data['campus_unit'], (string) $data['jp_slot']),
                 'jp_count' => (int) ($data['jp_count'] ?? 2),
                 'category' => $data['category'],
                 'room_name' => $data['room_name'],
@@ -214,7 +210,7 @@ class AcademicScheduleService
                 'campus_unit' => $data['campus_unit'],
                 'day_name' => $data['day_name'],
                 'jp_slot' => $data['jp_slot'],
-                'time_range' => self::JP_TIME_RANGES[$data['jp_slot']] ?? '07:30 - 08:40',
+                'time_range' => $this->settingService->resolveJpTimeRange((string) $data['campus_unit'], (string) $data['jp_slot']),
                 'jp_count' => (int) ($data['jp_count'] ?? 2),
                 'category' => $data['category'],
                 'room_name' => $data['room_name'],

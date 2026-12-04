@@ -139,6 +139,11 @@ class AcademicCalendarEventService
                 'end_date' => $data['end_date'],
                 'affects_attendance' => (bool) $data['affects_attendance'],
                 'attendance_impact_label' => $data['attendance_impact_label'],
+                'custom_min_check_in' => $data['custom_min_check_in'] ?? null,
+                'custom_on_time_end' => $data['custom_on_time_end'] ?? null,
+                'custom_max_check_in' => $data['custom_max_check_in'] ?? null,
+                'custom_min_check_out' => $data['custom_min_check_out'] ?? null,
+                'custom_max_check_out' => $data['custom_max_check_out'] ?? null,
                 'description' => $data['description'] ?? null,
             ]);
 
@@ -177,6 +182,11 @@ class AcademicCalendarEventService
                 'end_date' => $data['end_date'],
                 'affects_attendance' => (bool) $data['affects_attendance'],
                 'attendance_impact_label' => $data['attendance_impact_label'],
+                'custom_min_check_in' => $data['custom_min_check_in'] ?? null,
+                'custom_on_time_end' => $data['custom_on_time_end'] ?? null,
+                'custom_max_check_in' => $data['custom_max_check_in'] ?? null,
+                'custom_min_check_out' => $data['custom_min_check_out'] ?? null,
+                'custom_max_check_out' => $data['custom_max_check_out'] ?? null,
                 'description' => $data['description'] ?? null,
             ]);
 

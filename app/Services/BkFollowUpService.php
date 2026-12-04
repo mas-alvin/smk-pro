@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\AcademicYear;
+use App\Models\Attendance;
 use App\Models\BkFollowUp;
 use App\Models\ClassStudent;
 use App\Models\Person;
@@ -47,18 +48,51 @@ class BkFollowUpService
 
         $paginator = $query->paginate($perPage);
 
+        $attendanceStats = Attendance::query()
+            ->selectRaw("person_id, SUM(CASE WHEN attendance_status = 'ABSENT' THEN 1 ELSE 0 END) as alpha_total, SUM(CASE WHEN attendance_status = 'LATE' THEN 1 ELSE 0 END) as late_total")
+            ->groupBy('person_id')
+            ->get()
+            ->keyBy('person_id');
+
         $studentOptions = Person::query()
             ->select(['id', 'full_name', 'unit_placement'])
+            ->with([
+                'activeClassEnrollment:id,person_id,class_id',
+                'activeClassEnrollment.schoolClass:id,class_name',
+            ])
             ->where('person_type', 'STUDENT')
             ->where('status', 'ACTIVE')
             ->orderBy('full_name')
             ->limit(150)
             ->get()
-            ->map(fn (Person $s): array => [
-                'id' => $s->id,
-                'full_name' => $s->full_name,
-                'unit_placement' => $s->unit_placement,
-            ])
+            ->map(function (Person $s) use ($attendanceStats): array {
+                $stat = $attendanceStats->get($s->id);
+                $alpha = (int) ($stat->alpha_total ?? 0);
+                $late = (int) ($stat->late_total ?? 0);
+                $riskLevel = ($alpha >= 3 || $late >= 5) ? 'CRITICAL' : (($alpha >= 1 || $late >= 2) ? 'WARNING' : 'SAFE');
+
+                return [
+                    'id' => $s->id,
+                    'full_name' => $s->full_name,
+                    'unit_placement' => $s->unit_placement,
+                    'class_name' => $s->activeClassEnrollment?->schoolClass?->class_name ?? '-',
+                    'alpha_count' => $alpha,
+                    'late_count' => $late,
+                    'suggested_risk' => $riskLevel,
+                ];
+            })
+            ->values()
+            ->all();
+
+        $followedUpStudentIds = BkFollowUp::query()
+            ->pluck('student_person_id')
+            ->unique()
+            ->all();
+
+        $autoTriage = collect($studentOptions)
+            ->filter(fn (array $s): bool => ($s['alpha_count'] >= 1 || $s['late_count'] >= 2) && ! in_array($s['id'], $followedUpStudentIds, true))
+            ->sortByDesc(fn (array $s): int => ($s['alpha_count'] * 10) + $s['late_count'])
+            ->take(10)
             ->values()
             ->all();
 
@@ -66,6 +100,7 @@ class BkFollowUpService
             'paginator' => $paginator,
             'summary' => $this->getSummary(),
             'student_options' => $studentOptions,
+            'auto_triage' => $autoTriage,
         ];
     }
 

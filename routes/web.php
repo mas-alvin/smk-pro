@@ -46,6 +46,8 @@ Route::prefix('akademik')->name('akademik.')->group(function () {
     Route::get('/jadwal', [AcademicScheduleController::class, 'index'])->name('jadwal');
     Route::get('/jadwal/matrix', [AcademicScheduleController::class, 'matrix'])->name('jadwal.matrix');
     Route::get('/jadwal/records', [AcademicScheduleController::class, 'records'])->name('jadwal.records');
+    Route::post('/jadwal/hari-libur', [AcademicScheduleController::class, 'updateWeeklyHoliday'])->name('jadwal.weekly-holiday');
+    Route::post('/jadwal/kelola-jp', [AcademicScheduleController::class, 'updateJpSlots'])->name('jadwal.jp-slots');
     Route::get('/jadwal/{schedule}', [AcademicScheduleController::class, 'show'])->whereNumber('schedule')->name('jadwal.show');
     Route::post('/jadwal', [AcademicScheduleController::class, 'store'])->name('jadwal.store');
     Route::put('/jadwal/{schedule}', [AcademicScheduleController::class, 'update'])->whereNumber('schedule')->name('jadwal.update');

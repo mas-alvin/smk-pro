@@ -14,6 +14,7 @@ use App\Models\HomeroomAssignment;
 use App\Models\Major;
 use App\Models\PermissionType;
 use App\Models\Person;
+use App\Models\PersonCredential;
 use App\Models\RbacRole;
 use App\Models\RbacUserRole;
 use App\Models\SchoolClass;
@@ -40,19 +41,7 @@ class CleanMasterSeeder extends Seeder
             ],
         );
 
-        // 2. Tahun Ajaran (Sebelumnya: 2025/2026, Sekarang: 2026/2027)
-        $prevYear = AcademicYear::query()->firstOrCreate(
-            ['name' => '2025/2026'],
-            [
-                'uuid' => (string) Str::uuid(),
-                'start_date' => '2025-07-14',
-                'end_date' => '2026-06-20',
-                'is_active' => false,
-                'status' => 'ARCHIVED',
-                'notes' => 'Tahun ajaran sebelumnya.',
-            ],
-        );
-
+        // 2. Tahun Ajaran (Hanya 2026/2027 Ganjil - Simulasi)
         $currYear = AcademicYear::query()->firstOrCreate(
             ['name' => '2026/2027'],
             [
@@ -61,29 +50,29 @@ class CleanMasterSeeder extends Seeder
                 'end_date' => '2027-06-19',
                 'is_active' => true,
                 'status' => 'ACTIVE',
-                'notes' => 'Tahun ajaran berjalan saat ini.',
+                'notes' => 'Tahun ajaran berjalan saat ini (simulasi semester Ganjil).',
             ],
         );
 
-        foreach ([$prevYear, $currYear] as $yr) {
-            $isCurr = $yr->id === $currYear->id;
-            Semester::query()->firstOrCreate(
-                ['academic_year_id' => $yr->id, 'name' => 'GANJIL'],
-                [
-                    'start_date' => $yr->start_date,
-                    'end_date' => substr((string) $yr->start_date, 0, 4).'-12-20',
-                    'is_active' => $isCurr,
-                ],
-            );
-            Semester::query()->firstOrCreate(
-                ['academic_year_id' => $yr->id, 'name' => 'GENAP'],
-                [
-                    'start_date' => substr((string) $yr->end_date, 0, 4).'-01-05',
-                    'end_date' => $yr->end_date,
-                    'is_active' => false,
-                ],
-            );
-        }
+        // Semester GANJIL 2026/2027 (aktif)
+        Semester::query()->firstOrCreate(
+            ['academic_year_id' => $currYear->id, 'name' => 'GANJIL'],
+            [
+                'start_date' => $currYear->start_date,
+                'end_date' => substr((string) $currYear->start_date, 0, 4).'-12-20',
+                'is_active' => true,
+            ],
+        );
+
+        // Semester GENAP 2026/2027 (disiapkan non-aktif, tanpa data simulasi)
+        Semester::query()->firstOrCreate(
+            ['academic_year_id' => $currYear->id, 'name' => 'GENAP'],
+            [
+                'start_date' => substr((string) $currYear->end_date, 0, 4).'-01-05',
+                'end_date' => $currYear->end_date,
+                'is_active' => false,
+            ],
+        );
 
         // 3. Dua Jurusan: PPLG (Putra & Putri) dan TBS (Putri)
         $pplg = Major::query()->firstOrCreate(
@@ -108,7 +97,7 @@ class CleanMasterSeeder extends Seeder
             ],
         );
 
-        // 4. Guru (terdaftar di tahun ajaran sekarang & sebelumnya)
+        // 4. Guru (terdaftar di tahun ajaran sekarang)
         $teacherDefs = [
             ['Ahmad Fauzi, S.Kom., M.T.', 'L', 'Putra', 'Pemrograman Web & Basis Data'],
             ['Budi Santoso, S.T.', 'L', 'Putra', 'Pemrograman Gim & Mobile'],
@@ -130,10 +119,28 @@ class CleanMasterSeeder extends Seeder
             ['Ustadz Hanif, S.Psi.', 'L', 'Putra', 'Bimbingan Konseling'],
         ];
 
+        $teacherCities = ['Surabaya', 'Malang', 'Sidoarjo', 'Gresik', 'Pasuruan', 'Mojokerto', 'Jombang', 'Kediri'];
+        $teacherStreets = [
+            'Jl. Ahmad Yani No. 12',
+            'Jl. Diponegoro No. 45',
+            'Jl. Sudirman No. 88',
+            'Jl. Merdeka Selatan No. 19',
+            'Jl. KH. Hasyim Asy\'ari No. 7',
+            'Jl. Sunan Ampel No. 23',
+        ];
+
         $teachers = [];
         foreach ($teacherDefs as $idx => [$name, $gender, $campus, $subject]) {
             $unitUuid = $campus === 'Putra' ? '11111111-1111-4111-8111-111111111101' : '22222222-2222-4222-8222-222222222202';
             $nip = '1988'.str_pad((string) ($idx + 101), 14, '0', STR_PAD_LEFT);
+            $city = $teacherCities[$idx % count($teacherCities)];
+            $street = $teacherStreets[$idx % count($teacherStreets)];
+            $birthYear = 1982 + ($idx % 12);
+            $birthMonth = str_pad((string) (($idx % 12) + 1), 2, '0', STR_PAD_LEFT);
+            $birthDay = str_pad((string) (($idx % 25) + 1), 2, '0', STR_PAD_LEFT);
+            $phone = '0813'.str_pad((string) (50000000 + $idx), 8, '0', STR_PAD_LEFT);
+            $ssoSlug = Str::slug(explode(',', $name)[0], '.');
+
             $person = Person::query()->firstOrCreate(
                 ['identity_number' => $nip],
                 [
@@ -144,17 +151,34 @@ class CleanMasterSeeder extends Seeder
                     'person_type' => 'TEACHER',
                     'full_name' => $name,
                     'gender' => $gender,
+                    'guardian_phone' => $phone,
                     'status' => 'ACTIVE',
                 ],
             );
-            TeacherProfile::query()->firstOrCreate(
+            TeacherProfile::query()->updateOrCreate(
                 ['person_id' => $person->id],
                 [
                     'teacher_category' => 'GURU_TETAP',
                     'main_subject' => $subject,
                     'role_title' => 'Guru Pengampu',
+                    'phone' => $phone,
+                    'education' => str_contains($name, 'M.T.') ? 'S2 Teknik Informatika' : 'S1 Pendidikan / Kejuruan',
                     'employment_status' => 'GTY',
                     'join_year' => '2024',
+                    'birth_place' => $city,
+                    'birth_date' => "{$birthYear}-{$birthMonth}-{$birthDay}",
+                    'address' => "{$street}, {$city}, Jawa Timur",
+                    'sso_account' => "{$ssoSlug}@smkpro.sch.id",
+                    'cross_campus' => false,
+                ],
+            );
+            PersonCredential::query()->firstOrCreate(
+                ['person_id' => $person->id, 'credential_type' => 'RFID'],
+                [
+                    'credential_value' => 'RFID-GRU-'.str_pad((string) ($idx + 1), 4, '0', STR_PAD_LEFT),
+                    'is_active' => true,
+                    'status' => 'ACTIVE',
+                    'issued_at' => now(),
                 ],
             );
             $teachers[] = $person;
@@ -191,7 +215,7 @@ class CleanMasterSeeder extends Seeder
             );
         }
 
-        // 5. Mata Pelajaran (Banyak & Beragam)
+        // 5. Mata Pelajaran
         $subjectDefs = [
             ['UMM-PAI', 'Pendidikan Agama & Budi Pekerti', null, 'UMUM', 3, 'M. Arif Rahman, S.Ag.'],
             ['UMM-BIND', 'Bahasa Indonesia', null, 'UMUM', 3, 'Dedi Kurniawan, S.Pd.'],
@@ -227,7 +251,6 @@ class CleanMasterSeeder extends Seeder
         }
 
         // 6. Rombel & Siswa (PPLG Putra 1-3, PPLG Putri 1-3, TBS Putri 1-3)
-        //    Masing-masing kelas 25-30 siswa, di Tahun Ajaran Sekarang (2026/2027) & Sebelumnya (2025/2026)
         $classSpecs = [
             ['PPLG-PA-10', 'X PPLG Putra', 10, 'Putra', $pplg->id, 27],
             ['PPLG-PA-11', 'XI PPLG Putra', 11, 'Putra', $pplg->id, 26],
@@ -247,14 +270,14 @@ class CleanMasterSeeder extends Seeder
         $counselor = $teachers[count($teachers) - 1];
         $currClasses = [];
 
-        foreach ([$prevYear, $currYear] as $yearIdx => $yearObj) {
-            $yearPrefix = $yearIdx === 0 ? '25' : '26';
-            $isCurr = $yearObj->id === $currYear->id;
+        foreach ([$currYear] as $yearObj) {  // HANYA 2026/2027 GANJIL
+            $yearPrefix = '26';
+            $isCurr = true;
 
             foreach ($classSpecs as $cIdx => [$codeSuffix, $className, $grade, $campus, $majorId, $studentCount]) {
                 $teacher = $teachers[$cIdx % (count($teachers) - 1)];
                 $fullClassCode = "{$yearPrefix}-{$codeSuffix}";
-                $fullClassName = $isCurr ? $className : "{$className} ({$yearObj->name})";
+                $fullClassName = $isCurr ? $className : "$className ({$yearObj->name})";
 
                 $schoolClass = SchoolClass::query()->firstOrCreate(
                     ['class_code' => $fullClassCode],
@@ -298,6 +321,13 @@ class CleanMasterSeeder extends Seeder
                     for ($s = 1; $s <= $studentCount; $s++) {
                         $nisn = "00{$yearPrefix}".str_pad((string) ($cIdx + 1), 2, '0', STR_PAD_LEFT).str_pad((string) $s, 4, '0', STR_PAD_LEFT);
                         $fullName = $firstPool[($s + $cIdx) % count($firstPool)].' '.$lastNames[($s * 3 + $cIdx) % count($lastNames)].' '.$s;
+                        $birthCities = ['Surabaya', 'Sidoarjo', 'Malang', 'Pasuruan', 'Gresik', 'Lamongan', 'Mojokerto', 'Kediri', 'Blitar', 'Jember'];
+                        $guardianJobs = ['Wiraswasta', 'Guru', 'Pegawai Swasta', 'Petani', 'Pedagang', 'ASN / PNS'];
+                        $city = $birthCities[($s + $cIdx) % count($birthCities)];
+                        $birthYear = 2008 + (12 - $grade);
+                        $birthMonth = str_pad((string) ((($s + $cIdx) % 12) + 1), 2, '0', STR_PAD_LEFT);
+                        $birthDay = str_pad((string) ((($s * 2) % 28) + 1), 2, '0', STR_PAD_LEFT);
+                        $studentPhone = '0857'.str_pad((string) ($cIdx * 1000 + $s), 8, '0', STR_PAD_LEFT);
 
                         $student = Person::query()->create([
                             'central_user_uuid' => (string) Str::uuid(),
@@ -314,8 +344,25 @@ class CleanMasterSeeder extends Seeder
 
                         StudentProfile::query()->create([
                             'person_id' => $student->id,
+                            'birth_place' => $city,
+                            'birth_date' => "{$birthYear}-{$birthMonth}-{$birthDay}",
+                            'religion' => 'Islam',
+                            'phone' => $studentPhone,
+                            'address' => 'Jl. Pesantren No. '.(($s % 40) + 1).", Kel. Sumberrejo, {$city}, Jawa Timur",
                             'entry_year' => '20'.$yearPrefix,
-                            'guardian_name' => 'Wali '.$fullName,
+                            'guardian_name' => 'Bpk/Ibu '.$lastNames[($s * 3 + $cIdx) % count($lastNames)],
+                            'guardian_relation' => 'Orang Tua',
+                            'guardian_job' => $guardianJobs[($s + $cIdx) % count($guardianJobs)],
+                            'sso_account' => strtolower(str_replace(' ', '.', $fullName)).'@siswa.smkpro.sch.id',
+                        ]);
+
+                        PersonCredential::query()->create([
+                            'person_id' => $student->id,
+                            'credential_type' => 'RFID',
+                            'credential_value' => "RFID-SIS-{$nisn}",
+                            'is_active' => true,
+                            'status' => 'ACTIVE',
+                            'issued_at' => now(),
                         ]);
 
                         ClassStudent::query()->create([
@@ -345,7 +392,6 @@ class CleanMasterSeeder extends Seeder
 
             foreach ($days as $dIdx => $day) {
                 foreach ($slots as $sIdx => [$jpSlot, $timeRange]) {
-                    // Pada setiap (day, jpSlot), setiap rombel Putra & Putri mendapat guru unik yang berbeda!
                     foreach ($classKeys as $rIdx => $cKey) {
                         $schoolClass = $currClasses[$cKey];
                         $isTbs = str_starts_with($cKey, 'TBS');
@@ -410,6 +456,21 @@ class CleanMasterSeeder extends Seeder
                 'min_check_out' => '15:00:00',
                 'max_check_out' => '17:30:00',
                 'night_curfew' => '21:00:00',
+                'debounce_seconds' => 15,
+                'status' => 'ACTIVE',
+            ],
+        );
+
+        AttendanceRule::query()->firstOrCreate(
+            ['rule_code' => 'RULE-TEACHER-DEFAULT'],
+            [
+                'person_type' => 'TEACHER',
+                'min_check_in' => '06:15:00',
+                'on_time_end' => '07:00:00',
+                'max_check_in' => '08:00:00',
+                'min_check_out' => '15:00:00',
+                'max_check_out' => '18:00:00',
+                'night_curfew' => null,
                 'debounce_seconds' => 15,
                 'status' => 'ACTIVE',
             ],

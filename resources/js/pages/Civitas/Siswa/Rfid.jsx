@@ -62,6 +62,53 @@ export default function CivitasSiswaRfid() {
     const listSeqRef = useRef(0);
     const detailSeqRef = useRef(0);
 
+    const quickUidRef = useRef(null);
+    const [quickScanForm, setQuickScanForm] = useState({
+        person_id: '',
+        credential_value: '',
+    });
+
+    const handleQuickScanSubmit = (e) => {
+        e.preventDefault();
+        runLocked(async () => {
+            const cleanUid = sanitizeCode(quickScanForm.credential_value, 40);
+            if (!cleanUid) {
+                toast.error('Tap atau ketik UID kartu RFID terlebih dahulu.');
+                quickUidRef.current?.focus();
+                return;
+            }
+
+            try {
+                const res = await fetch('/civitas/siswa/rfid', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Accept: 'application/json',
+                        'X-CSRF-TOKEN': getCsrfToken(),
+                    },
+                    body: JSON.stringify({
+                        credential_value: cleanUid,
+                        person_id: quickScanForm.person_id ? Number(quickScanForm.person_id) : null,
+                        device_ids: deviceOptions[0]?.id ? [deviceOptions[0].id] : [],
+                        status: quickScanForm.person_id ? 'ACTIVE' : 'UNLINKED',
+                    }),
+                });
+                const json = await res.json();
+                if (!res.ok) {
+                    const firstErr = Object.values(json.errors || {})[0]?.[0];
+                    throw new Error(firstErr || json.message || 'Gagal menautkan kartu.');
+                }
+
+                dispatch(patchRfidAfterMutation({ summary: json.summary, detail: json.detail }));
+                toast.success(json.message || 'Kartu RFID berhasil ditautkan.');
+                setQuickScanForm((prev) => ({ ...prev, credential_value: '' }));
+                setTimeout(() => quickUidRef.current?.focus(), 50);
+            } catch (err) {
+                toast.error(err.message || 'Gagal menautkan kartu RFID.');
+            }
+        });
+    };
+
     useEffect(() => {
         const timer = setTimeout(() => {
             setDebouncedSearch(searchInput.trim());
@@ -461,6 +508,47 @@ export default function CivitasSiswaRfid() {
                     <StatCard title="DIBLOKIR / HILANG" value={summary?.blocked_cards ?? 0} unit="Kartu" subtitle="Ditolak otomatis di gate" color="orange" icon={ShieldAlert} />
                 </div>
             )}
+
+            <form onSubmit={handleQuickScanSubmit} className="bg-white rounded-sm border border-slate-200/90 p-4 shadow-2xs space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">
+                            Tautan Cepat USB Reader (Quick Scan RFID)
+                        </h3>
+                        <p className="text-[11px] text-slate-500">
+                            Pilih siswa lalu tempelkan kartu pada reader (otomatis simpan saat Enter) tanpa perlu membuka modal.
+                        </p>
+                    </div>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                    <div className="md:col-span-5">
+                        <Combobox
+                            label="Siswa Pemilik Kartu"
+                            options={ownerSelectOptions}
+                            value={quickScanForm.person_id}
+                            onChange={(val) => {
+                                setQuickScanForm((p) => ({ ...p, person_id: val }));
+                                setTimeout(() => quickUidRef.current?.focus(), 50);
+                            }}
+                            placeholder="Cari nama / NISN siswa..."
+                        />
+                    </div>
+                    <div className="md:col-span-5">
+                        <Input
+                            ref={quickUidRef}
+                            label="Tap / Scan UID Kartu RFID"
+                            placeholder="Arahkan kursor & tap kartu di reader..."
+                            value={quickScanForm.credential_value}
+                            onChange={(e) => setQuickScanForm((p) => ({ ...p, credential_value: e.target.value }))}
+                        />
+                    </div>
+                    <div className="md:col-span-2">
+                        <Button type="submit" variant="primary" size="md" className="w-full" leftIcon={Radio} loading={isLocked}>
+                            Tautkan
+                        </Button>
+                    </div>
+                </div>
+            </form>
 
             <DataTable
                 title="Inventaris Kartu RFID Siswa"

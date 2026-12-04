@@ -27,7 +27,9 @@ export default function PresensiSiswa() {
     const cachedPages = useSelector((state) => state.attendance?.dailyAttendanceCache?.pages || {});
     const summary = useSelector((state) => state.attendance?.dailyAttendanceCache?.summaryByScope?.STUDENT || {});
 
-    const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const [dateFrom, setDateFrom] = useState(todayStr);
+    const [dateTo, setDateTo] = useState(todayStr);
     const [campusFilter, setCampusFilter] = useState('all');
     const [statusFilter, setStatusFilter] = useState('all');
     const [searchQuery, setSearchQuery] = useState('');
@@ -43,8 +45,8 @@ export default function PresensiSiswa() {
     const seqRef = useRef(0);
 
     const cacheKey = useMemo(
-        () => `SISWA|${date}|${campusFilter}|${statusFilter}|${page}|${perPage}|${searchQuery}`,
-        [date, campusFilter, statusFilter, page, perPage, searchQuery],
+        () => `SISWA|${dateFrom}|${dateTo}|${campusFilter}|${statusFilter}|${page}|${perPage}|${searchQuery}`,
+        [dateFrom, dateTo, campusFilter, statusFilter, page, perPage, searchQuery],
     );
     const activePageData = cachedPages[cacheKey];
     const items = activePageData?.items || [];
@@ -60,7 +62,8 @@ export default function PresensiSiswa() {
         setIsLoading(true);
         try {
             const params = new URLSearchParams({
-                date,
+                date_from: dateFrom,
+                date_to: dateTo,
                 person_type: 'STUDENT',
                 campus: campusFilter,
                 status: statusFilter,
@@ -89,7 +92,7 @@ export default function PresensiSiswa() {
         } finally {
             if (seq === seqRef.current) setIsLoading(false);
         }
-    }, [cacheKey, cachedPages, date, campusFilter, statusFilter, page, perPage, searchQuery, dispatch]);
+    }, [cacheKey, cachedPages, dateFrom, dateTo, campusFilter, statusFilter, page, perPage, searchQuery, dispatch]);
 
     useEffect(() => {
         fetchDaily(false);
@@ -112,7 +115,7 @@ export default function PresensiSiswa() {
                 },
                 body: JSON.stringify({
                     person_id: selectedStudent.person_id,
-                    attendance_date: date,
+                    attendance_date: selectedStudent.attendance_date || dateTo,
                     attendance_status: correctionStatus,
                     notes: correctionNote,
                 }),
@@ -152,6 +155,7 @@ export default function PresensiSiswa() {
                     </div>
                 ),
             },
+            { header: 'Tanggal', accessorKey: 'attendance_date', cell: ({ getValue }) => <span className="font-mono text-xs text-slate-600">{getValue() || '-'}</span> },
             { header: 'Tap Masuk', accessorKey: 'first_check_in_at', cell: ({ getValue }) => <span className="font-mono text-slate-700">{getValue() || '-'}</span> },
             { header: 'Tap Pulang', accessorKey: 'last_check_out_at', cell: ({ getValue }) => <span className="font-mono text-slate-700">{getValue() || '-'}</span> },
             {
@@ -176,7 +180,7 @@ export default function PresensiSiswa() {
                         onClick={() => {
                             setSelectedStudent(row.original);
                             setCorrectionStatus(row.original.attendance_status || 'PRESENT');
-                            setCorrectionNote('');
+                            setCorrectionNote(row.original.notes || '');
                         }}
                     >
                         Koreksi
@@ -192,7 +196,7 @@ export default function PresensiSiswa() {
             <PageHeader variant="list" title="Presensi Harian Siswa" description="Rekapitulasi harian kehadiran siswa dari tap gerbang RFID, perizinan, dan presensi otomatis." />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <StatCard title="TOTAL SISWA TERDATA" value={summary.total_records ?? 0} unit="Siswa" subtitle={`Tanggal ${date}`} color="blue" icon={FileCheck} />
+                <StatCard title="TOTAL SISWA TERDATA" value={summary.total_records ?? 0} unit="Siswa" subtitle={dateFrom === dateTo ? `Tanggal ${dateFrom}` : `${dateFrom} s/d ${dateTo}`} color="blue" icon={FileCheck} />
                 <StatCard title="HADIR / OTOMATIS" value={summary.present_count ?? 0} unit="Siswa" subtitle="Tepat waktu & tugas resmi" color="emerald" icon={CheckCircle2} />
                 <StatCard title="TERLAMBAT" value={summary.late_count ?? 0} unit="Siswa" subtitle="Melewati batas jam masuk" color="orange" icon={Clock} />
                 <StatCard title="IZIN / SAKIT / ALPA" value={summary.absent_count ?? 0} unit="Siswa" subtitle="Memerlukan konfirmasi" color="purple" icon={ShieldAlert} />
@@ -229,12 +233,27 @@ export default function PresensiSiswa() {
                     <div className="flex flex-wrap items-center gap-2">
                         <Input
                             type="date"
-                            value={date}
+                            inlinePrefix="Dari:"
+                            value={dateFrom}
                             onChange={(e) => {
-                                setDate(e.target.value);
+                                const val = e.target.value;
+                                setDateFrom(val);
+                                if (val > dateTo) setDateTo(val);
                                 setPage(1);
                             }}
-                            className="w-36"
+                            className="w-40"
+                        />
+                        <Input
+                            type="date"
+                            inlinePrefix="S/d:"
+                            value={dateTo}
+                            onChange={(e) => {
+                                const val = e.target.value;
+                                setDateTo(val);
+                                if (val < dateFrom) setDateFrom(val);
+                                setPage(1);
+                            }}
+                            className="w-40"
                         />
                         <Select
                             inlinePrefix="Kampus:"
@@ -262,13 +281,18 @@ export default function PresensiSiswa() {
                                 { value: 'all', label: 'Semua' },
                                 { value: 'PRESENT', label: 'PRESENT' },
                                 { value: 'LATE', label: 'LATE' },
+                                { value: 'SICK', label: 'SICK (Sakit)' },
+                                { value: 'LEAVE', label: 'LEAVE (Izin)' },
+                                { value: 'OFFICIAL_DUTY', label: 'OFFICIAL_DUTY' },
                                 { value: 'AUTO', label: 'AUTO' },
-                                { value: 'ABSENT', label: 'ABSENT' },
+                                { value: 'ABSENT', label: 'ABSENT (Alpa)' },
                             ]}
                         />
                     </div>
                 )}
                 onResetFilters={() => {
+                    setDateFrom(todayStr);
+                    setDateTo(todayStr);
                     setCampusFilter('all');
                     setStatusFilter('all');
                     setSearchQuery('');

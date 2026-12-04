@@ -16,6 +16,8 @@ use Illuminate\Support\Str;
 
 class AttendanceRuleService
 {
+    public function __construct(private readonly AttendanceCalendarGuardService $calendarGuard) {}
+
     /**
      * @return array<string, mixed>
      */
@@ -258,13 +260,22 @@ class AttendanceRuleService
                     $excluded = array_unique([...$permittedIds, ...$existingPersonIds]);
 
                     $absentPeople = Person::query()
-                        ->select(['id', 'full_name', 'educational_unit_uuid', 'guardian_phone'])
+                        ->select(['id', 'full_name', 'person_type', 'educational_unit_uuid', 'guardian_phone', 'status'])
+                        ->with([
+                            'activeClassEnrollment:id,person_id,class_id',
+                            'activeClassEnrollment.schoolClass:id,major_id,grade_level,class_name',
+                        ])
                         ->where('person_type', $rule->person_type)
                         ->where('status', 'ACTIVE')
                         ->when(count($excluded) > 0, fn ($q) => $q->whereNotIn('id', $excluded))
                         ->get();
 
                     foreach ($absentPeople as $person) {
+                        $dateCheck = $this->calendarGuard->validateAttendanceDate($now, $person);
+                        if (! $dateCheck['allowed']) {
+                            continue;
+                        }
+
                         $unitUuid = $person->educational_unit_uuid ?: '11111111-1111-4111-8111-111111111101';
                         Attendance::query()->create([
                             'attendance_uuid' => (string) Str::uuid(),

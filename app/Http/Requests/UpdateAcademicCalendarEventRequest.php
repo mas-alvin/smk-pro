@@ -30,6 +30,11 @@ class UpdateAcademicCalendarEventRequest extends FormRequest
             'end_date' => ['required', 'date', 'after_or_equal:start_date'],
             'affects_attendance' => ['required', 'boolean'],
             'attendance_impact_label' => ['required', 'string', 'max:160'],
+            'custom_min_check_in' => ['nullable', 'regex:/^\d{2}:\d{2}(:\d{2})?$/'],
+            'custom_on_time_end' => ['nullable', 'regex:/^\d{2}:\d{2}(:\d{2})?$/'],
+            'custom_max_check_in' => ['nullable', 'regex:/^\d{2}:\d{2}(:\d{2})?$/'],
+            'custom_min_check_out' => ['nullable', 'regex:/^\d{2}:\d{2}(:\d{2})?$/'],
+            'custom_max_check_out' => ['nullable', 'regex:/^\d{2}:\d{2}(:\d{2})?$/'],
             'description' => ['nullable', 'string', 'max:1500'],
         ];
     }

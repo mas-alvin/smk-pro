@@ -31,6 +31,7 @@ export default function PresensiRekapBk() {
     const [selectedItem, setSelectedItem] = useState(null);
     const [detailData, setDetailData] = useState(null);
     const [isLoadingDetail, setIsLoadingDetail] = useState(false);
+    const [autoTriage, setAutoTriage] = useState([]);
 
     const [form, setForm] = useState({
         student_person_id: '',
@@ -72,6 +73,7 @@ export default function PresensiRekapBk() {
             if (!res.ok) throw new Error('Gagal memuat rekap presensi BK.');
             const json = await res.json();
             if (seq !== seqRef.current) return;
+            setAutoTriage(json.auto_triage || []);
             dispatch(
                 setBkFollowUpPageCache({
                     cacheKey,
@@ -253,6 +255,54 @@ export default function PresensiRekapBk() {
                 <StatCard title="UNIT TERPANTAU" value="2 Unit" subtitle="PPLG • Unit SMK Putra & TBS • Unit SMK Putri" color="emerald" icon={FileBarChart2} />
             </div>
 
+            {autoTriage.length > 0 ? (
+                <div className="bg-white rounded-sm border border-amber-200/90 p-4 shadow-2xs space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 className="text-xs font-bold uppercase tracking-wider text-amber-800">
+                                Deteksi Otomatis Siswa Perlu Tindak Lanjut BK ({autoTriage.length})
+                            </h3>
+                            <p className="text-[11px] text-slate-500">
+                                Dihitung otomatis dari catatan Alpa dan Terlambat. Klik Tindak Lanjuti tanpa perlu input ulang angka.
+                            </p>
+                        </div>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                        {autoTriage.map((st) => (
+                            <div key={st.id} className="flex items-center justify-between gap-2 rounded-sm border border-slate-200 bg-slate-50/70 px-3 py-2">
+                                <div className="min-w-0">
+                                    <div className="flex items-center gap-1.5">
+                                        <span className="font-semibold text-xs text-slate-900 truncate">{st.full_name}</span>
+                                        <Badge tone={st.suggested_risk === 'CRITICAL' ? 'rose' : 'amber'}>{st.suggested_risk}</Badge>
+                                    </div>
+                                    <p className="text-[11px] text-slate-500 truncate">
+                                        {st.class_name} • Alpa {st.alpha_count}x • Telat {st.late_count}x
+                                    </p>
+                                </div>
+                                <Button
+                                    variant="primary"
+                                    size="xs"
+                                    onClick={() => {
+                                        setForm({
+                                            student_person_id: String(st.id),
+                                            risk_level: st.suggested_risk || 'WARNING',
+                                            action_type: st.suggested_risk === 'CRITICAL' ? 'Panggilan Orang Tua / Wali' : 'Konseling Individu',
+                                            alpha_count: st.alpha_count ?? 0,
+                                            consecutive_alpha: st.alpha_count ?? 0,
+                                            late_count: st.late_count ?? 0,
+                                            notes: '',
+                                        });
+                                        setModalOpen(true);
+                                    }}
+                                >
+                                    Tindak Lanjuti
+                                </Button>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            ) : null}
+
             <DataTable
                 title="Rekap Triage & Tindak Lanjut Guru BK"
                 subtitle="Daftar siswa dengan catatan alpa atau keterlambatan yang ditangani Guru BK."
@@ -336,7 +386,17 @@ export default function PresensiRekapBk() {
                     <Combobox
                         label="Pilih Siswa"
                         value={form.student_person_id}
-                        onChange={(val) => setForm((f) => ({ ...f, student_person_id: val }))}
+                        onChange={(val) => {
+                            const matched = studentOptions.find((s) => String(s.id) === String(val));
+                            setForm((f) => ({
+                                ...f,
+                                student_person_id: val,
+                                risk_level: matched?.suggested_risk || f.risk_level,
+                                alpha_count: matched?.alpha_count ?? f.alpha_count,
+                                consecutive_alpha: matched?.alpha_count ?? f.consecutive_alpha,
+                                late_count: matched?.late_count ?? f.late_count,
+                            }));
+                        }}
                         options={comboboxStudents}
                     />
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

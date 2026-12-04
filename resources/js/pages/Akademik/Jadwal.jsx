@@ -29,13 +29,20 @@ import {
 } from '../../store/slices/academicSlice';
 import { clampNumber, sanitizeText, useActionLock } from '../../utils/security';
 
-const DAYS = ['SABTU', 'AHAD', 'SENIN', 'SELASA', 'RABU', 'KAMIS'];
+const ALL_DAYS = ['SABTU', 'AHAD', 'SENIN', 'SELASA', 'RABU', 'KAMIS', 'JUMAT'];
 
-const JP_ROWS = [
-    { key: 'JP1', label: 'JP 1', time: '07:30 - 08:40', type: 'lesson' },
-    { key: 'JP2', label: 'JP 2', time: '08:40 - 09:50', type: 'lesson' },
-    { key: 'BREAK', label: 'ISTIRAHAT', time: '09:50 - 10:10', type: 'break', note: 'Waktu Istirahat Pagi, Salat Duha & Refreshment (09:50 - 10:10)' },
-    { key: 'JP3', label: 'JP 3', time: '10:10 - 11:15', type: 'lesson' },
+const WEEKLY_HOLIDAY_PRESETS = [
+    { value: 'JUMAT', label: 'Jumat (Default Pesantren)' },
+    { value: 'AHAD', label: 'Ahad / Minggu' },
+    { value: 'SABTU,AHAD', label: 'Sabtu & Ahad' },
+    { value: 'NONE', label: 'Tanpa Libur (7 Hari)' },
+];
+
+const DEFAULT_JP_SLOTS = [
+    { key: 'JP1', label: 'JP 1', start_time: '07:30', end_time: '08:40', type: 'lesson', note: '' },
+    { key: 'JP2', label: 'JP 2', start_time: '08:40', end_time: '09:50', type: 'lesson', note: '' },
+    { key: 'BREAK', label: 'ISTIRAHAT', start_time: '09:50', end_time: '10:10', type: 'break', note: 'Waktu Istirahat Pagi, Salat Duha & Refreshment' },
+    { key: 'JP3', label: 'JP 3', start_time: '10:10', end_time: '11:15', type: 'lesson', note: '' },
 ];
 
 const CATEGORY_COLORS = {
@@ -55,7 +62,11 @@ function mapSubjectTypeToCategory(subjectType) {
     return 'ADAPTIF';
 }
 
-export default function AkademikJadwal({ selectedClassFilter = 'all' }) {
+export default function AkademikJadwal({
+    selectedClassFilter = 'all',
+    weeklyHolidays: initialWeeklyHolidays = ['JUMAT'],
+    jpSlotsByCampus: initialJpSlotsByCampus = null,
+}) {
     const dispatch = useDispatch();
     const matricesCache = useSelector((state) => state.academic.scheduleCache?.matrices || {});
     const pagesCache = useSelector((state) => state.academic.scheduleCache?.pages || {});
@@ -67,7 +78,105 @@ export default function AkademikJadwal({ selectedClassFilter = 'all' }) {
     const [selectedYearId, setSelectedYearId] = useState('');
     const [campusShift, setCampusShift] = useState('Putra');
     const [viewMode, setViewMode] = useState('matrix');
+    const [weeklyHolidays, setWeeklyHolidays] = useState(
+        Array.isArray(initialWeeklyHolidays) ? initialWeeklyHolidays : ['JUMAT'],
+    );
+    const activeDays = useMemo(
+        () => ALL_DAYS.filter((d) => !weeklyHolidays.includes(d)),
+        [weeklyHolidays],
+    );
+    const [jpSlotsByCampus, setJpSlotsByCampus] = useState(() => ({
+        Putra: initialJpSlotsByCampus?.Putra?.length ? initialJpSlotsByCampus.Putra : DEFAULT_JP_SLOTS,
+        Putri: initialJpSlotsByCampus?.Putri?.length ? initialJpSlotsByCampus.Putri : DEFAULT_JP_SLOTS,
+    }));
+    const activeJpRows = useMemo(() => {
+        const list = jpSlotsByCampus[campusShift] || DEFAULT_JP_SLOTS;
+        return list.map((item) => ({
+            ...item,
+            time: `${item.start_time} - ${item.end_time}`,
+            note: item.note || `${item.label} (${item.start_time} - ${item.end_time})`,
+        }));
+    }, [jpSlotsByCampus, campusShift]);
+
+    const [showJpModal, setShowJpModal] = useState(false);
+    const [jpModalCampus, setJpModalCampus] = useState('Putra');
+    const [jpDraftSlots, setJpDraftSlots] = useState([]);
+
+    const openJpModal = () => {
+        const currentCampus = campusShift === 'Putri' ? 'Putri' : 'Putra';
+        setJpModalCampus(currentCampus);
+        setJpDraftSlots((jpSlotsByCampus[currentCampus] || DEFAULT_JP_SLOTS).map((s) => ({ ...s })));
+        setShowJpModal(true);
+    };
+
+    const handleSwitchJpCampus = (nextCampus) => {
+        setJpModalCampus(nextCampus);
+        setJpDraftSlots((jpSlotsByCampus[nextCampus] || DEFAULT_JP_SLOTS).map((s) => ({ ...s })));
+    };
+
+    const handleSaveJpSlots = (e) => {
+        e.preventDefault();
+        runLocked(async () => {
+            const res = await fetch('/akademik/jadwal/kelola-jp', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': getCsrfToken(),
+                },
+                body: JSON.stringify({
+                    campus: jpModalCampus,
+                    slots: jpDraftSlots,
+                }),
+            });
+            const json = await res.json();
+            if (!res.ok) {
+                toast.error(json.message || 'Gagal menyimpan konfigurasi jam pelajaran.');
+                return;
+            }
+            if (json.jp_slots_by_campus) {
+                setJpSlotsByCampus(json.jp_slots_by_campus);
+            }
+            toast.success(json.message || 'Konfigurasi JP tersimpan.');
+            setShowJpModal(false);
+        });
+    };
+
     const [focusDay, setFocusDay] = useState('SENIN');
+
+    useEffect(() => {
+        if (activeDays.length > 0 && !activeDays.includes(focusDay)) {
+            setFocusDay(activeDays[0]);
+        }
+    }, [activeDays, focusDay]);
+
+    const holidayPresetValue = useMemo(() => {
+        if (!weeklyHolidays || weeklyHolidays.length === 0) return 'NONE';
+        if (weeklyHolidays.includes('SABTU') && weeklyHolidays.includes('AHAD')) return 'SABTU,AHAD';
+        return weeklyHolidays[0] || 'JUMAT';
+    }, [weeklyHolidays]);
+
+    const handleChangeWeeklyHoliday = (preset) => {
+        const nextDays = preset === 'NONE' ? [] : preset.split(',').filter(Boolean);
+        runLocked(async () => {
+            const res = await fetch('/akademik/jadwal/hari-libur', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': getCsrfToken(),
+                },
+                body: JSON.stringify({ weekly_holidays: nextDays }),
+            });
+            const json = await res.json();
+            if (!res.ok) {
+                toast.error(json.message || 'Gagal memperbarui hari libur mingguan.');
+                return;
+            }
+            setWeeklyHolidays(json.weekly_holidays || nextDays);
+            toast.success(json.message || 'Hari libur mingguan diperbarui.');
+        });
+    };
 
     const [page, setPage] = useState(1);
     const [perPage, setPerPage] = useState(10);
@@ -576,11 +685,18 @@ export default function AkademikJadwal({ selectedClassFilter = 'all' }) {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
+                        <Select
+                            inlinePrefix="Libur:"
+                            size="sm"
+                            value={holidayPresetValue}
+                            onChange={(e) => handleChangeWeeklyHoliday(e.target.value)}
+                            options={WEEKLY_HOLIDAY_PRESETS}
+                        />
                         <Button
                             variant="secondary"
                             size="sm"
                             leftIcon={Settings2}
-                            onClick={() => toast.info('Pengaturan slot JP harian: 40 menit/JP aktif.')}
+                            onClick={openJpModal}
                         >
                             Kelola JP
                         </Button>
@@ -695,7 +811,7 @@ export default function AkademikJadwal({ selectedClassFilter = 'all' }) {
                                     <th className="w-28 px-3 py-2.5 text-center font-bold uppercase tracking-wider border-r border-white/15">
                                         JP / JAM
                                     </th>
-                                    {DAYS.map((day) => {
+                                    {activeDays.map((day) => {
                                         const dayCount = rombelSlots.filter((s) => s.day_name === day).length;
                                         return (
                                             <th key={day} className="px-3 py-2.5 text-center border-r border-white/15 last:border-r-0">
@@ -709,14 +825,14 @@ export default function AkademikJadwal({ selectedClassFilter = 'all' }) {
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-200">
-                                {JP_ROWS.map((row) =>
+                                {activeJpRows.map((row) =>
                                     row.type === 'break' ? (
                                         <tr key={row.key} className="bg-amber-50/90">
                                             <td className="px-3 py-2.5 text-center border-r border-amber-200/80">
                                                 <p className="font-bold text-amber-800 text-[11px]">{row.label}</p>
                                                 <p className="text-[10px] font-mono text-amber-700">{row.time}</p>
                                             </td>
-                                            <td colSpan={DAYS.length} className="px-4 py-2.5 text-center">
+                                            <td colSpan={activeDays.length} className="px-4 py-2.5 text-center">
                                                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-800">
                                                     <Sparkles className="w-3.5 h-3.5 text-amber-600" />
                                                     {row.note}
@@ -729,7 +845,7 @@ export default function AkademikJadwal({ selectedClassFilter = 'all' }) {
                                                 <p className="font-bold text-slate-900">{row.label}</p>
                                                 <p className="text-[10px] font-mono text-slate-500 mt-0.5">{row.time}</p>
                                             </td>
-                                            {DAYS.map((day) => {
+                                            {activeDays.map((day) => {
                                                 if (isMatrixLoading) {
                                                     return (
                                                         <td key={`${day}-${row.key}`} className="p-2 border-r border-slate-100 last:border-r-0 w-[15%] bg-white">
@@ -816,7 +932,7 @@ export default function AkademikJadwal({ selectedClassFilter = 'all' }) {
                 {viewMode === 'focus' ? (
                     <div className="bg-white rounded-sm border border-slate-200 p-4 space-y-4">
                         <div className="flex flex-wrap gap-1.5 border-b border-slate-100 pb-3">
-                            {DAYS.map((d) => (
+                            {activeDays.map((d) => (
                                 <Button
                                     key={d}
                                     variant={focusDay === d ? 'primary' : 'secondary'}
@@ -829,7 +945,7 @@ export default function AkademikJadwal({ selectedClassFilter = 'all' }) {
                         </div>
 
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                            {JP_ROWS.filter((r) => r.type === 'lesson').map((row) => {
+                            {activeJpRows.filter((r) => r.type === 'lesson').map((row) => {
                                 const slot = rombelSlots.find((s) => s.day_name === focusDay && s.jp_slot === row.key);
                                 return (
                                     <div key={row.key} className="rounded-sm border border-slate-200 p-3.5 bg-slate-50/50 space-y-2">
@@ -919,13 +1035,13 @@ export default function AkademikJadwal({ selectedClassFilter = 'all' }) {
                                 label="Hari KBM"
                                 value={form.day_name}
                                 onChange={(e) => setForm((p) => ({ ...p, day_name: e.target.value }))}
-                                options={DAYS.map((d) => ({ value: d, label: d }))}
+                                options={activeDays.map((d) => ({ value: d, label: d }))}
                             />
                             <Select
                                 label="Slot Jam (JP)"
                                 value={form.jp_slot}
                                 onChange={(e) => setForm((p) => ({ ...p, jp_slot: e.target.value }))}
-                                options={JP_ROWS.filter((r) => r.type === 'lesson').map((r) => ({ value: r.key, label: `${r.label} (${r.time})` }))}
+                                options={activeJpRows.filter((r) => r.type === 'lesson').map((r) => ({ value: r.key, label: `${r.label} (${r.time})` }))}
                             />
                         </div>
                         <div className="grid grid-cols-2 gap-3">
@@ -990,6 +1106,148 @@ export default function AkademikJadwal({ selectedClassFilter = 'all' }) {
                         </div>
                     </form>
                 )}
+            </Modal>
+
+            <Modal
+                open={showJpModal}
+                onClose={() => setShowJpModal(false)}
+                title="Kelola Jam Pelajaran (JP) & Istirahat"
+                subtitle="Atur jam mulai dan jam selesai per slot JP secara terpisah untuk Kampus Putra dan Kampus Putri."
+                maxWidth="max-w-2xl"
+            >
+                <form onSubmit={handleSaveJpSlots} className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                        <Select
+                            inlinePrefix="Kampus:"
+                            size="sm"
+                            value={jpModalCampus}
+                            onChange={(e) => handleSwitchJpCampus(e.target.value)}
+                            options={[
+                                { value: 'Putra', label: 'SMK Putra' },
+                                { value: 'Putri', label: 'SMK Putri' },
+                            ]}
+                        />
+                        <div className="flex items-center gap-2">
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                size="xs"
+                                leftIcon={Plus}
+                                onClick={() => {
+                                    const lessonCount = jpDraftSlots.filter((s) => s.type === 'lesson').length + 1;
+                                    setJpDraftSlots((prev) => [
+                                        ...prev,
+                                        {
+                                            key: `JP${lessonCount}`,
+                                            label: `JP ${lessonCount}`,
+                                            start_time: '11:15',
+                                            end_time: '12:00',
+                                            type: 'lesson',
+                                            note: '',
+                                        },
+                                    ]);
+                                }}
+                            >
+                                Tambah JP
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="xs"
+                                leftIcon={Plus}
+                                onClick={() => {
+                                    const breakCount = jpDraftSlots.filter((s) => s.type === 'break').length + 1;
+                                    setJpDraftSlots((prev) => [
+                                        ...prev,
+                                        {
+                                            key: breakCount === 1 ? 'BREAK' : `BREAK_${breakCount}`,
+                                            label: 'ISTIRAHAT',
+                                            start_time: '09:50',
+                                            end_time: '10:10',
+                                            type: 'break',
+                                            note: 'Istirahat',
+                                        },
+                                    ]);
+                                }}
+                            >
+                                Tambah Istirahat
+                            </Button>
+                        </div>
+                    </div>
+
+                    <div className="space-y-2.5 max-h-[55vh] overflow-y-auto pr-1">
+                        {jpDraftSlots.map((slot, idx) => (
+                            <div key={`${slot.key}-${idx}`} className="grid grid-cols-12 gap-2 items-end rounded-sm border border-slate-200 bg-slate-50/60 p-2.5">
+                                <div className="col-span-2">
+                                    <Input
+                                        label="Kode"
+                                        value={slot.key}
+                                        onChange={(e) => setJpDraftSlots((prev) => prev.map((it, i) => (i === idx ? { ...it, key: e.target.value.toUpperCase() } : it)))}
+                                        required
+                                    />
+                                </div>
+                                <div className="col-span-3">
+                                    <Input
+                                        label="Label"
+                                        value={slot.label}
+                                        onChange={(e) => setJpDraftSlots((prev) => prev.map((it, i) => (i === idx ? { ...it, label: e.target.value } : it)))}
+                                        required
+                                    />
+                                </div>
+                                <div className="col-span-2">
+                                    <Select
+                                        label="Tipe"
+                                        value={slot.type}
+                                        onChange={(e) => setJpDraftSlots((prev) => prev.map((it, i) => (i === idx ? { ...it, type: e.target.value } : it)))}
+                                        options={[
+                                            { value: 'lesson', label: 'KBM' },
+                                            { value: 'break', label: 'Istirahat' },
+                                        ]}
+                                    />
+                                </div>
+                                <div className="col-span-2">
+                                    <Input
+                                        type="time"
+                                        label="Mulai"
+                                        value={slot.start_time}
+                                        onChange={(e) => setJpDraftSlots((prev) => prev.map((it, i) => (i === idx ? { ...it, start_time: e.target.value } : it)))}
+                                        required
+                                    />
+                                </div>
+                                <div className="col-span-2">
+                                    <Input
+                                        type="time"
+                                        label="Selesai"
+                                        value={slot.end_time}
+                                        onChange={(e) => setJpDraftSlots((prev) => prev.map((it, i) => (i === idx ? { ...it, end_time: e.target.value } : it)))}
+                                        required
+                                    />
+                                </div>
+                                <div className="col-span-1 flex justify-end pb-0.5">
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="xs"
+                                        className="text-rose-600 hover:bg-rose-50"
+                                        disabled={jpDraftSlots.length <= 1}
+                                        onClick={() => setJpDraftSlots((prev) => prev.filter((_, i) => i !== idx))}
+                                    >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                    </Button>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+
+                    <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">
+                        <Button type="button" variant="secondary" size="sm" onClick={() => setShowJpModal(false)}>
+                            Batal
+                        </Button>
+                        <Button type="submit" variant="primary" size="sm" loading={isLocked}>
+                            Simpan Slot JP ({jpModalCampus})
+                        </Button>
+                    </div>
+                </form>
             </Modal>
         </AppLayout>
     );

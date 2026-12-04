@@ -11,11 +11,15 @@ use App\Models\NotificationLog;
 use App\Models\Person;
 use App\Models\PersonCredential;
 use App\Models\Semester;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class GateAttendanceService
 {
+    public function __construct(private readonly AttendanceCalendarGuardService $calendarGuard) {}
+
     /**
      * @return array<string, mixed>
      */
@@ -27,6 +31,8 @@ class GateAttendanceService
         $status = (string) ($filters['status'] ?? 'all');
         $campus = (string) ($filters['campus'] ?? 'all');
         $date = (string) ($filters['date'] ?? now()->toDateString());
+        $dateFrom = ! empty($filters['date_from']) ? (string) $filters['date_from'] : $date;
+        $dateTo = ! empty($filters['date_to']) ? (string) $filters['date_to'] : $dateFrom;
 
         $query = Attendance::query()
             ->select([
@@ -38,17 +44,20 @@ class GateAttendanceService
                 'last_check_out_at',
                 'attendance_status',
                 'verification_status',
+                'notes',
             ])
             ->with([
                 'person:id,full_name,person_type,unit_placement,identity_number',
                 'person.activeClassEnrollment:id,person_id,class_id',
                 'person.activeClassEnrollment.schoolClass:id,class_name',
             ])
-            ->whereDate('attendance_date', $date)
+            ->whereDate('attendance_date', '>=', $dateFrom)
+            ->whereDate('attendance_date', '<=', $dateTo)
             ->when($status !== 'all', fn ($q) => $q->where('attendance_status', $status))
             ->when($personType !== 'all', fn ($q) => $q->whereHas('person', fn ($pq) => $pq->where('person_type', $personType)))
             ->when($campus !== 'all', fn ($q) => $q->whereHas('person', fn ($pq) => $pq->where('unit_placement', $campus)))
             ->when($search !== '', fn ($q) => $q->whereHas('person', fn ($pq) => $pq->where('full_name', 'like', "%{$search}%")->orWhere('identity_number', 'like', "%{$search}%")))
+            ->orderByDesc('attendance_date')
             ->orderByDesc('id');
 
         $paginator = $query->paginate($perPage);
@@ -71,7 +80,7 @@ class GateAttendanceService
 
         return [
             'paginator' => $paginator,
-            'summary' => $this->getDailySummary($date, $personType),
+            'summary' => $this->getDailySummary($dateFrom, $personType, $dateTo),
             'person_options' => $personOptions,
         ];
     }
@@ -79,10 +88,12 @@ class GateAttendanceService
     /**
      * @return array<string, int>
      */
-    public function getDailySummary(string $date, string $personType = 'all'): array
+    public function getDailySummary(string $dateFrom, string $personType = 'all', ?string $dateTo = null): array
     {
+        $endDate = $dateTo ?: $dateFrom;
         $base = Attendance::query()
-            ->whereDate('attendance_date', $date)
+            ->whereDate('attendance_date', '>=', $dateFrom)
+            ->whereDate('attendance_date', '<=', $endDate)
             ->when($personType !== 'all', fn ($q) => $q->whereHas('person', fn ($pq) => $pq->where('person_type', $personType)));
 
         return [
@@ -168,7 +179,11 @@ class GateAttendanceService
         return DB::transaction(function () use ($data): array {
             $now = now();
             $credential = PersonCredential::query()
-                ->with(['person:id,full_name,person_type,educational_unit_uuid,guardian_phone,status'])
+                ->with([
+                    'person:id,full_name,person_type,educational_unit_uuid,guardian_phone,status',
+                    'person.activeClassEnrollment:id,person_id,class_id',
+                    'person.activeClassEnrollment.schoolClass:id,major_id,grade_level,class_name',
+                ])
                 ->where('credential_value', $data['card_uid'])
                 ->first();
 
@@ -181,30 +196,136 @@ class GateAttendanceService
 
             $person = $credential->person;
             if (! $credential->is_active || $credential->status === 'BLOCKED') {
-                $rejected = AttendanceEvent::query()->create([
-                    'event_uuid' => (string) Str::uuid(),
-                    'person_id' => $person->id,
-                    'credential_id' => $credential->id,
-                    'device_id' => $data['device_id'] ?? null,
-                    'event_type' => $data['event_type'],
-                    'event_time' => $now,
-                    'source' => $data['source'] ?? 'RFID',
-                    'validation_status' => 'REJECTED',
-                    'reject_reason' => 'Kartu diblokir atau nonaktif.',
-                    'created_at' => $now,
-                ]);
+                return $this->rejectGateTap($person, $credential, $data, $now, 'Kartu diblokir atau nonaktif.');
+            }
 
-                return [
-                    'ok' => false,
-                    'message' => 'Tap ditolak: Kartu diblokir atau nonaktif.',
-                    'event' => $rejected,
-                ];
+            $device = ! empty($data['device_id'])
+                ? AttendanceDevice::query()->find((int) $data['device_id'])
+                : null;
+
+            $blockingPermission = $this->calendarGuard->findBlockingApprovedPermission($now, $person);
+            if ($blockingPermission !== null) {
+                $permName = $blockingPermission->permission?->permissionType?->name ?? 'Perizinan Aktif';
+                $impact = $blockingPermission->permission?->permissionType?->attendance_impact ?? 'LEAVE';
+                $impactLabel = match ($impact) {
+                    'SICK' => 'SAKIT',
+                    'OFFICIAL_DUTY' => 'DINAS / LOMBA',
+                    default => 'IZIN',
+                };
+
+                return $this->rejectGateTap(
+                    $person,
+                    $credential,
+                    $data,
+                    $now,
+                    "Tercatat sedang {$impactLabel} (Izin disetujui: {$permName}). Tidak diperbolehkan tap di gerbang.",
+                );
+            }
+
+            $dateCheck = $this->calendarGuard->validateAttendanceDate($now, $person, null, $device);
+            if (! $dateCheck['allowed']) {
+                return $this->rejectGateTap($person, $credential, $data, $now, (string) $dateCheck['reason']);
+            }
+
+            $today = $now->toDateString();
+            $existingToday = Attendance::query()
+                ->where('person_id', $person->id)
+                ->whereDate('attendance_date', $today)
+                ->where('educational_unit_uuid', $person->educational_unit_uuid)
+                ->first();
+
+            if ($data['event_type'] === 'CHECK_IN' && $existingToday?->first_check_in_at !== null) {
+                return $this->rejectGateTap(
+                    $person,
+                    $credential,
+                    $data,
+                    $now,
+                    "Sudah melakukan Check-In hari ini pukul {$existingToday->first_check_in_at->format('H:i:s')}, tidak perlu tap ulang.",
+                );
+            }
+
+            if ($data['event_type'] === 'CHECK_OUT' && $existingToday?->last_check_out_at !== null) {
+                return $this->rejectGateTap(
+                    $person,
+                    $credential,
+                    $data,
+                    $now,
+                    "Sudah melakukan Check-Out hari ini pukul {$existingToday->last_check_out_at->format('H:i:s')}, tidak perlu tap ulang.",
+                );
             }
 
             $rule = AttendanceRule::query()
                 ->where('person_type', $person->person_type)
                 ->where('status', 'ACTIVE')
                 ->first();
+
+            $overrideEvent = $this->calendarGuard->findActiveAttendanceOverrideEvent($now, $person);
+
+            $effectiveMinCheckIn = $overrideEvent?->custom_min_check_in ?: $rule?->min_check_in;
+            $effectiveOnTimeEnd = $overrideEvent?->custom_on_time_end ?: ($rule?->on_time_end ?? '07:00:00');
+            $effectiveMaxCheckIn = $overrideEvent?->custom_max_check_in ?: $rule?->max_check_in;
+            $effectiveMinCheckOut = $overrideEvent?->custom_min_check_out ?: $rule?->min_check_out;
+            $effectiveMaxCheckOut = $overrideEvent?->custom_max_check_out ?: $rule?->max_check_out;
+            $overrideLabel = $overrideEvent ? " (Aturan Khusus: {$overrideEvent->title})" : '';
+
+            if ($rule && $rule->debounce_seconds > 0) {
+                $lastValidEvent = AttendanceEvent::query()
+                    ->where('person_id', $person->id)
+                    ->where('validation_status', 'VALID')
+                    ->latest('event_time')
+                    ->first();
+
+                if ($lastValidEvent && $lastValidEvent->event_time && $lastValidEvent->event_time->diffInSeconds($now) < $rule->debounce_seconds) {
+                    return $this->rejectGateTap(
+                        $person,
+                        $credential,
+                        $data,
+                        $now,
+                        "Jeda anti-duplikasi minimal {$rule->debounce_seconds} detik belum terpenuhi.",
+                    );
+                }
+            }
+
+            $currentTime = $now->format('H:i:s');
+            if ($data['event_type'] === 'CHECK_IN') {
+                if ($effectiveMinCheckIn && $currentTime < $effectiveMinCheckIn) {
+                    return $this->rejectGateTap(
+                        $person,
+                        $credential,
+                        $data,
+                        $now,
+                        "Belum memasuki jam minimal check-in ({$effectiveMinCheckIn}){$overrideLabel}.",
+                    );
+                }
+                if ($effectiveMaxCheckIn && $currentTime > $effectiveMaxCheckIn) {
+                    return $this->rejectGateTap(
+                        $person,
+                        $credential,
+                        $data,
+                        $now,
+                        "Melewati batas maksimal check-in ({$effectiveMaxCheckIn}){$overrideLabel}.",
+                    );
+                }
+            } else {
+                if ($effectiveMinCheckOut && $currentTime < $effectiveMinCheckOut) {
+                    return $this->rejectGateTap(
+                        $person,
+                        $credential,
+                        $data,
+                        $now,
+                        "Belum memasuki jam minimal check-out ({$effectiveMinCheckOut}){$overrideLabel}.",
+                    );
+                }
+                if ($effectiveMaxCheckOut && $currentTime > $effectiveMaxCheckOut) {
+                    return $this->rejectGateTap(
+                        $person,
+                        $credential,
+                        $data,
+                        $now,
+                        "Melewati batas maksimal check-out ({$effectiveMaxCheckOut}){$overrideLabel}.",
+                    );
+                }
+            }
 
             $event = AttendanceEvent::query()->create([
                 'event_uuid' => (string) Str::uuid(),
@@ -243,12 +364,11 @@ class GateAttendanceService
             }
 
             if ($data['event_type'] === 'CHECK_IN') {
-                $onTimeEnd = $rule?->on_time_end ?? '07:00:00';
-                $isLate = $now->format('H:i:s') > $onTimeEnd;
+                $isLate = $now->format('H:i:s') > $effectiveOnTimeEnd;
                 $attendance->first_check_in_event_id = $attendance->first_check_in_event_id ?? $event->id;
                 $attendance->first_check_in_at = $attendance->first_check_in_at ?? $now;
                 $attendance->attendance_status = $isLate ? 'LATE' : 'PRESENT';
-                $attendance->notes = $isLate ? 'Terlambat tap gerbang.' : 'Tap gerbang tepat waktu.';
+                $attendance->notes = $isLate ? "Terlambat tap gerbang{$overrideLabel}." : "Tap gerbang tepat waktu{$overrideLabel}.";
             } else {
                 $attendance->last_check_out_event_id = $event->id;
                 $attendance->last_check_out_at = $now;
@@ -288,7 +408,31 @@ class GateAttendanceService
     public function upsertManualAttendance(array $data): array
     {
         $record = DB::transaction(function () use ($data): Attendance {
-            $person = Person::query()->findOrFail((int) $data['person_id']);
+            $person = Person::query()
+                ->with([
+                    'activeClassEnrollment:id,person_id,class_id',
+                    'activeClassEnrollment.schoolClass:id,major_id,grade_level,class_name',
+                ])
+                ->findOrFail((int) $data['person_id']);
+
+            $targetDate = Carbon::parse($data['attendance_date']);
+            $dateCheck = $this->calendarGuard->validateAttendanceDate($targetDate, $person, null, null, true);
+            if (! $dateCheck['allowed']) {
+                throw ValidationException::withMessages([
+                    'attendance_date' => "Presensi manual ditolak: {$dateCheck['reason']}",
+                ]);
+            }
+
+            $existing = Attendance::query()
+                ->where('person_id', $person->id)
+                ->whereDate('attendance_date', $data['attendance_date'])
+                ->where('educational_unit_uuid', $person->educational_unit_uuid)
+                ->first();
+
+            $notePrefix = $existing && $existing->attendance_status !== $data['attendance_status']
+                ? "[Koreksi {$existing->attendance_status} -> {$data['attendance_status']}] "
+                : '';
+            $finalNotes = trim($notePrefix.(string) ($data['notes'] ?? 'Input / koreksi manual presensi.'));
             $yearId = AcademicYear::query()->where('is_active', true)->value('id')
                 ?? AcademicYear::query()->firstOrFail()->id;
             $semester = Semester::query()->where('academic_year_id', $yearId)->where('is_active', true)->first()
@@ -310,7 +454,7 @@ class GateAttendanceService
                     'attendance_status' => $data['attendance_status'],
                     'verification_status' => 'VERIFIED',
                     'evaluated_at' => now(),
-                    'notes' => $data['notes'] ?? 'Input manual presensi.',
+                    'notes' => $finalNotes,
                 ],
             );
 
@@ -340,6 +484,36 @@ class GateAttendanceService
 
         return [
             'device' => $updated,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function rejectGateTap(
+        Person $person,
+        PersonCredential $credential,
+        array $data,
+        Carbon $now,
+        string $reason,
+    ): array {
+        $rejected = AttendanceEvent::query()->create([
+            'event_uuid' => (string) Str::uuid(),
+            'person_id' => $person->id,
+            'credential_id' => $credential->id,
+            'device_id' => $data['device_id'] ?? null,
+            'event_type' => $data['event_type'],
+            'event_time' => $now,
+            'source' => $data['source'] ?? 'RFID',
+            'validation_status' => 'REJECTED',
+            'reject_reason' => $reason,
+            'created_at' => $now,
+        ]);
+
+        return [
+            'ok' => false,
+            'message' => "Tap ditolak: {$reason}",
+            'event' => $rejected,
         ];
     }
 }

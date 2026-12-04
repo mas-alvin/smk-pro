@@ -50,6 +50,7 @@ class BkFollowUpController extends Controller
             ],
             'summary' => $result['summary'],
             'student_options' => $result['student_options'],
+            'auto_triage' => $result['auto_triage'],
         ]);
     }
 

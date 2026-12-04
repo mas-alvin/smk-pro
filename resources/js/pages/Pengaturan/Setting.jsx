@@ -127,6 +127,16 @@ export default function PengaturanSetting() {
                         </div>
                     ) : (
                         <form onSubmit={handleSave} className="space-y-5">
+                            {activeGroup === 'ATTENDANCE' ? (
+                                <div className="rounded-sm border border-teal-200 bg-teal-50/70 px-3.5 py-2.5 text-xs text-teal-900 flex flex-wrap items-center justify-between gap-2">
+                                    <span>
+                                        Perubahan jam di sini otomatis disinkronkan ke aturan default siswa. Untuk mengatur batas lengkap Check-In / Check-Out per kategori (Siswa, Guru, Staf) &amp; cronjob, kelola melalui menu <strong>Jadwal Presensi &amp; Jam</strong>.
+                                    </span>
+                                    <Button variant="secondary" size="xs" href="/presensi/jadwal">
+                                        Buka Jadwal Presensi
+                                    </Button>
+                                </div>
+                            ) : null}
                             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                                 {visibleItems.map((row) => (
                                     <div key={row.setting_key} className="rounded-sm border border-slate-200 bg-slate-50/40 p-3.5">

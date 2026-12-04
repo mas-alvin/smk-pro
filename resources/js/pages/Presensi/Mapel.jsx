@@ -96,7 +96,7 @@ export default function PresensiMapel() {
                                 {row.original.subject_code}
                             </span>
                             <Link
-                                href={`/presensi/mapel/${row.original.subject_code}`}
+                                href={`/presensi/mapel/${row.original.subject_code}?schedule_id=${row.original.id}`}
                                 className="font-bold text-slate-900 hover:text-emerald-700 transition-colors"
                             >
                                 {row.original.subject_name}
@@ -163,7 +163,7 @@ export default function PresensiMapel() {
                         <Button
                             variant="outline"
                             size="xs"
-                            href={`/presensi/mapel/${row.original.subject_code}`}
+                            href={`/presensi/mapel/${row.original.subject_code}?schedule_id=${row.original.id}`}
                         >
                             Matriks P1–P16
                         </Button>
@@ -171,7 +171,7 @@ export default function PresensiMapel() {
                             variant="primary"
                             size="xs"
                             rightIcon={ArrowRight}
-                            href={`/presensi/mapel/${row.original.subject_code}/pertemuan/${Math.max(1, row.original.meetings_count || 1)}`}
+                            href={`/presensi/mapel/${row.original.subject_code}/pertemuan/${Math.max(1, row.original.meetings_count || 1)}?schedule_id=${row.original.id}`}
                         >
                             Jurnal
                         </Button>

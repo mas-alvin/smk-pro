@@ -51,6 +51,8 @@ class GateAttendanceController extends Controller
             'status',
             'campus',
             'date',
+            'date_from',
+            'date_to',
         ]));
 
         $paginator = $result['paginator'];
@@ -68,6 +70,7 @@ class GateAttendanceController extends Controller
             'last_check_out_at' => $att->last_check_out_at?->format('H:i:s'),
             'attendance_status' => $att->attendance_status,
             'verification_status' => $att->verification_status,
+            'notes' => $att->notes,
         ])->all();
 
         return response()->json([
