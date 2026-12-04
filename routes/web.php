@@ -102,9 +102,9 @@ Route::prefix('civitas')->name('civitas.')->group(function () {
     Route::post('/siswa', [StudentController::class, 'store'])->name('siswa.store');
     Route::get('/siswa/{student}/detail', [StudentController::class, 'showDetail'])->name('siswa.detail');
     Route::put('/siswa/{student}', [StudentController::class, 'update'])->whereNumber('student')->name('siswa.update');
+    Route::post('/siswa/{student}/rfid', [StudentController::class, 'pairRfid'])->whereNumber('student')->name('siswa.rfid.pair');
     Route::delete('/siswa/{student}', [StudentController::class, 'destroy'])->whereNumber('student')->name('siswa.destroy');
 
-    Route::get('/siswa/rfid', [PersonCredentialController::class, 'index'])->name('siswa.rfid');
     Route::get('/siswa/rfid/records', [PersonCredentialController::class, 'records'])->name('siswa.rfid.records');
     Route::get('/siswa/rfid/{credential}', [PersonCredentialController::class, 'show'])->whereNumber('credential')->name('siswa.rfid.show');
     Route::post('/siswa/rfid', [PersonCredentialController::class, 'store'])->name('siswa.rfid.store');
@@ -117,6 +117,7 @@ Route::prefix('civitas')->name('civitas.')->group(function () {
     Route::get('/siswa/mutasi/{mutation}', [StudentMutationController::class, 'show'])->whereNumber('mutation')->name('siswa.mutasi.show');
     Route::post('/siswa/mutasi', [StudentMutationController::class, 'store'])->name('siswa.mutasi.store');
 
+    Route::get('/siswa/rfid', fn () => abort(404));
     Route::get('/siswa/{id}', [StudentController::class, 'showPage'])->name('siswa.show');
 
     // 2. Guru & Asatidz
@@ -182,12 +183,14 @@ Route::prefix('kesiswaan')->name('kesiswaan.')->group(function () {
     Route::get('/pelanggaran/akumulasi', [StudentPointController::class, 'pelanggaranAkumulasi'])->name('pelanggaran.akumulasi');
 
     Route::get('/takzir', [StudentPointController::class, 'takzirIndex'])->name('takzir');
+    Route::get('/persetujuan-bk', [StudentPointController::class, 'bkApprovalIndex'])->name('persetujuan-bk');
 
     Route::get('/poin/records', [StudentPointController::class, 'records'])->name('poin.records');
     Route::get('/poin/leaderboard', [StudentPointController::class, 'leaderboard'])->name('poin.leaderboard');
     Route::get('/poin/{transaction}', [StudentPointController::class, 'show'])->whereNumber('transaction')->name('poin.show');
     Route::post('/poin', [StudentPointController::class, 'store'])->name('poin.store');
     Route::patch('/poin/{transaction}/toggle-status', [StudentPointController::class, 'toggleStatus'])->whereNumber('transaction')->name('poin.toggle-status');
+    Route::patch('/poin/{transaction}/decision', [StudentPointController::class, 'decide'])->whereNumber('transaction')->name('poin.decision');
     Route::delete('/poin/{transaction}', [StudentPointController::class, 'destroy'])->whereNumber('transaction')->name('poin.destroy');
 
     Route::get('/asrama', [DormitoryController::class, 'index'])->name('asrama');
@@ -202,6 +205,10 @@ Route::prefix('presensi')->name('presensi.')->group(function () {
     Route::get('/', [GateAttendanceController::class, 'monitoring'])->name('index');
     Route::get('/rekap', [BkFollowUpController::class, 'index'])->name('rekap');
     Route::get('/rekap/records', [BkFollowUpController::class, 'records'])->name('rekap.records');
+    Route::get('/rekap/siswa', [BkFollowUpController::class, 'studentRecap'])->name('rekap.siswa');
+    Route::get('/rekap/siswa/records', [BkFollowUpController::class, 'studentRecapRecords'])->name('rekap.siswa.records');
+    Route::get('/rekap/guru', [BkFollowUpController::class, 'teacherRecap'])->name('rekap.guru');
+    Route::get('/rekap/guru/records', [BkFollowUpController::class, 'teacherRecapRecords'])->name('rekap.guru.records');
     Route::get('/rekap/{followUp}', [BkFollowUpController::class, 'show'])->whereNumber('followUp')->name('rekap.show');
     Route::post('/rekap', [BkFollowUpController::class, 'store'])->name('rekap.store');
     Route::delete('/rekap/{followUp}', [BkFollowUpController::class, 'destroy'])->whereNumber('followUp')->name('rekap.destroy');

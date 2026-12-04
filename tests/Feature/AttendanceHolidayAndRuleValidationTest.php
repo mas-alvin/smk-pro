@@ -862,4 +862,96 @@ class AttendanceHolidayAndRuleValidationTest extends TestCase
             ->assertJsonPath('meeting.class_name', 'XI TBS Uji')
             ->assertJsonFragment(['person_id' => $ctx['studentTbs']->id]);
     }
+
+    public function test_student_rfid_pairing_and_unified_rekap_endpoints_work(): void
+    {
+        $ctx = $this->seedScenarioContext();
+
+        // Pairing RFID langsung dari Data Siswa
+        $this->actingAs($ctx['user'])
+            ->postJson("/civitas/siswa/{$ctx['studentPplg']->id}/rfid", [
+                'rfid_uid' => '9988776655',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.rfid_uid', '9988776655');
+
+        $this->assertDatabaseHas('person_credentials', [
+            'person_id' => $ctx['studentPplg']->id,
+            'credential_value' => '9988776655',
+            'is_active' => true,
+        ]);
+
+        // Rekap BK terpadu dengan filter rombel & follow_up_status
+        $this->actingAs($ctx['user'])
+            ->getJson("/presensi/rekap/records?class_id={$ctx['classPplgX']->id}&follow_up_status=all")
+            ->assertOk()
+            ->assertJsonStructure(['data', 'meta', 'summary', 'student_options', 'class_options'])
+            ->assertJsonFragment(['student_person_id' => $ctx['studentPplg']->id]);
+
+        // Rekap Absensi Siswa dengan filter rombel & rentang tanggal
+        $this->actingAs($ctx['user'])
+            ->getJson("/presensi/rekap/siswa/records?class_id={$ctx['classPplgX']->id}&date_from=2026-12-01&date_to=2026-12-07")
+            ->assertOk()
+            ->assertJsonStructure(['data', 'meta', 'summary', 'class_options'])
+            ->assertJsonFragment(['person_id' => $ctx['studentPplg']->id]);
+
+        // Rekap Absensi Guru dengan filter rombel & rentang tanggal
+        $this->actingAs($ctx['user'])
+            ->getJson('/presensi/rekap/guru/records?date_from=2026-12-01&date_to=2026-12-07')
+            ->assertOk()
+            ->assertJsonStructure(['data', 'meta', 'summary', 'class_options']);
+    }
+
+    public function test_bk_rekap_no_data_status_and_bk_violation_approval_flow(): void
+    {
+        $ctx = $this->seedScenarioContext();
+
+        // Siswa tanpa data absensi sama sekali -> status NO_DATA, bukan SAFE
+        $this->actingAs($ctx['user'])
+            ->getJson("/presensi/rekap/records?class_id={$ctx['classTbsXI']->id}&follow_up_status=NO_DATA")
+            ->assertOk()
+            ->assertJsonFragment([
+                'student_person_id' => $ctx['studentTbs']->id,
+                'risk_level' => 'NO_DATA',
+                'follow_up_status' => 'NO_DATA',
+            ]);
+
+        // Halaman Persetujuan BK dapat dirender
+        $this->actingAs($ctx['user'])
+            ->get('/kesiswaan/persetujuan-bk')
+            ->assertOk();
+
+        // Catat pelanggaran baru -> status Menunggu BK, belum masuk histori detail siswa
+        $txRes = $this->actingAs($ctx['user'])
+            ->postJson('/kesiswaan/poin', [
+                'kind' => 'PELANGGARAN',
+                'person_id' => $ctx['studentPplg']->id,
+                'title' => 'Tidak Membawa Buku Paket',
+                'points' => 10,
+                'recorded_at' => '2026-12-07',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.status', 'Menunggu BK');
+
+        $txId = $txRes->json('data.id');
+
+        $detailBefore = $this->actingAs($ctx['user'])
+            ->getJson("/civitas/siswa/{$ctx['studentPplg']->id}/detail?include_base=1")
+            ->assertOk();
+        $this->assertStringNotContainsString('Tidak Membawa Buku Paket', (string) $detailBefore->getContent());
+
+        // Approve oleh BK -> masuk ke histori siswa & poin bertambah
+        $this->actingAs($ctx['user'])
+            ->patchJson("/kesiswaan/poin/{$txId}/decision", [
+                'decision' => 'APPROVE',
+                'notes' => 'Pembinaan wali kelas & BK.',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'Disetujui BK');
+
+        $detailAfter = $this->actingAs($ctx['user'])
+            ->getJson("/civitas/siswa/{$ctx['studentPplg']->id}/detail?include_base=1")
+            ->assertOk();
+        $this->assertStringContainsString('Tidak Membawa Buku Paket', (string) $detailAfter->getContent());
+    }
 }

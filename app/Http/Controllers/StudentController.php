@@ -89,6 +89,25 @@ class StudentController extends Controller
         ]);
     }
 
+    public function pairRfid(Request $request, Person $student): JsonResponse
+    {
+        $validated = $request->validate([
+            'rfid_uid' => ['nullable', 'string', 'max:40'],
+        ]);
+
+        $result = $this->service->pairRfid($student, $validated['rfid_uid'] ?? null);
+        $uid = $result['record']->activeRfidCredential?->credential_value;
+
+        return response()->json([
+            'message' => $uid
+                ? "Kartu RFID {$uid} berhasil dipairing ke {$result['record']->full_name}."
+                : "Kartu RFID untuk {$result['record']->full_name} berhasil dilepas.",
+            'data' => StudentResource::make($result['record'])->resolve(),
+            'detail' => $result['detail'],
+            'summary' => $result['summary'],
+        ]);
+    }
+
     public function destroy(Person $student): JsonResponse
     {
         $result = $this->service->delete($student);

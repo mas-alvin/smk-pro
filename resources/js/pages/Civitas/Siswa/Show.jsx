@@ -336,9 +336,9 @@ export default function CivitasSiswaShow({ studentId = '1' }) {
                             </div>
 
                             <div className="pt-3 grid grid-cols-2 gap-2 border-t border-slate-100">
-                                <Link href="/civitas/siswa/rfid" className="w-full">
+                                <Link href="/civitas/siswa" className="w-full">
                                     <Button variant="secondary" size="sm" leftIcon={IdCard} className="w-full justify-center">
-                                        Kelola RFID
+                                        Pairing RFID
                                     </Button>
                                 </Link>
                                 <Button

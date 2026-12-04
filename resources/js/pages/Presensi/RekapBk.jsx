@@ -21,6 +21,11 @@ export default function PresensiRekapBk() {
     const studentOptions = useSelector((state) => state.attendance?.bkFollowUpCache?.studentOptions || []);
 
     const [riskFilter, setRiskFilter] = useState('all');
+    const [followUpStatusFilter, setFollowUpStatusFilter] = useState('all');
+    const [classFilter, setClassFilter] = useState('all');
+    const [campusFilter, setCampusFilter] = useState('all');
+    const [dateFrom, setDateFrom] = useState('');
+    const [dateTo, setDateTo] = useState('');
     const [searchQuery, setSearchQuery] = useState('');
     const [page, setPage] = useState(1);
     const [perPage, setPerPage] = useState(10);
@@ -31,7 +36,7 @@ export default function PresensiRekapBk() {
     const [selectedItem, setSelectedItem] = useState(null);
     const [detailData, setDetailData] = useState(null);
     const [isLoadingDetail, setIsLoadingDetail] = useState(false);
-    const [autoTriage, setAutoTriage] = useState([]);
+    const [classOptions, setClassOptions] = useState([]);
 
     const [form, setForm] = useState({
         student_person_id: '',
@@ -46,7 +51,10 @@ export default function PresensiRekapBk() {
     const abortRef = useRef(null);
     const seqRef = useRef(0);
 
-    const cacheKey = useMemo(() => `${riskFilter}|${page}|${perPage}|${searchQuery}`, [riskFilter, page, perPage, searchQuery]);
+    const cacheKey = useMemo(
+        () => `${riskFilter}|${followUpStatusFilter}|${classFilter}|${campusFilter}|${dateFrom}|${dateTo}|${page}|${perPage}|${searchQuery}`,
+        [riskFilter, followUpStatusFilter, classFilter, campusFilter, dateFrom, dateTo, page, perPage, searchQuery],
+    );
     const activePageData = cachedPages[cacheKey];
     const items = activePageData?.items || [];
     const meta = activePageData?.meta || { current_page: 1, last_page: 1, per_page: perPage, total: 0 };
@@ -62,9 +70,14 @@ export default function PresensiRekapBk() {
         try {
             const params = new URLSearchParams({
                 risk_level: riskFilter,
+                follow_up_status: followUpStatusFilter,
+                class_id: classFilter,
+                campus: campusFilter,
                 page: String(page),
                 per_page: String(perPage),
             });
+            if (dateFrom) params.set('date_from', dateFrom);
+            if (dateTo) params.set('date_to', dateTo);
             if (searchQuery.trim()) params.set('search', searchQuery.trim());
             const res = await fetch(`/presensi/rekap/records?${params.toString()}`, {
                 headers: { Accept: 'application/json' },
@@ -73,7 +86,7 @@ export default function PresensiRekapBk() {
             if (!res.ok) throw new Error('Gagal memuat rekap presensi BK.');
             const json = await res.json();
             if (seq !== seqRef.current) return;
-            setAutoTriage(json.auto_triage || []);
+            if (Array.isArray(json.class_options)) setClassOptions(json.class_options);
             dispatch(
                 setBkFollowUpPageCache({
                     cacheKey,
@@ -88,7 +101,7 @@ export default function PresensiRekapBk() {
         } finally {
             if (seq === seqRef.current) setIsLoading(false);
         }
-    }, [cacheKey, cachedPages, riskFilter, page, perPage, searchQuery, dispatch]);
+    }, [cacheKey, cachedPages, riskFilter, followUpStatusFilter, classFilter, campusFilter, dateFrom, dateTo, page, perPage, searchQuery, dispatch]);
 
     useEffect(() => {
         fetchRecords(false);
@@ -202,28 +215,78 @@ export default function PresensiRekapBk() {
                 header: 'Risiko',
                 accessorKey: 'risk_level',
                 cell: ({ getValue }) => {
-                    const tone = getValue() === 'CRITICAL' ? 'rose' : getValue() === 'WARNING' ? 'amber' : 'emerald';
-                    return <Badge tone={tone} dot>{getValue()}</Badge>;
+                    const val = getValue();
+                    const tone = val === 'CRITICAL' ? 'rose' : val === 'WARNING' ? 'amber' : val === 'NO_DATA' ? 'slate' : 'emerald';
+                    const label = val === 'NO_DATA' ? 'BELUM ADA DATA' : val;
+                    return <Badge tone={tone} dot>{label}</Badge>;
                 },
             },
-            { header: 'Tindak Lanjut', accessorKey: 'action_type' },
+            {
+                header: 'Status & Tindak Lanjut',
+                accessorKey: 'action_type',
+                cell: ({ row }) => (
+                    <div>
+                        <Badge tone={row.original.follow_up_status === 'NEEDS_ACTION' ? 'rose' : row.original.follow_up_status === 'FOLLOWED_UP' ? 'emerald' : row.original.follow_up_status === 'NO_DATA' ? 'slate' : 'blue'}>
+                            {row.original.follow_up_status === 'NEEDS_ACTION'
+                                ? 'Perlu Tindak Lanjut'
+                                : row.original.follow_up_status === 'FOLLOWED_UP'
+                                    ? 'Sudah Ditindaklanjuti'
+                                    : row.original.follow_up_status === 'NO_DATA'
+                                        ? 'Belum Ada Data'
+                                        : 'Aman'}
+                        </Badge>
+                        <div className="text-[11px] text-slate-500 mt-0.5">{row.original.action_type}</div>
+                    </div>
+                ),
+            },
             {
                 header: 'Alpa / Telat',
                 accessorKey: 'alpha_count',
                 cell: ({ row }) => <span className="text-xs text-slate-600">{row.original.alpha_count} alpa &bull; {row.original.late_count} telat</span>,
             },
-            { header: 'Waktu', accessorKey: 'followed_up_at', cell: ({ getValue }) => <span className="text-xs text-slate-500">{getValue()}</span> },
+            { header: 'Waktu Tindak', accessorKey: 'followed_up_at', cell: ({ getValue }) => <span className="text-xs text-slate-500">{getValue() || '-'}</span> },
             {
                 id: 'actions',
                 header: 'Aksi',
                 meta: { align: 'right' },
                 enableSorting: false,
-                cell: ({ row }) => (
-                    <div className="flex items-center justify-end gap-1">
-                        <Button variant="ghost" size="xs" leftIcon={Eye} onClick={() => handleOpenDetail(row.original)}>Catatan</Button>
-                        <Button variant="ghost" size="xs" leftIcon={Trash2} className="text-rose-600 hover:bg-rose-50" onClick={() => handleDelete(row.original)}>Hapus</Button>
-                    </div>
-                ),
+                cell: ({ row }) => {
+                    const needsAction = row.original.follow_up_status === 'NEEDS_ACTION' || row.original.risk_level === 'WARNING' || row.original.risk_level === 'CRITICAL';
+                    return (
+                        <div className="flex items-center justify-end gap-1">
+                            {needsAction ? (
+                                <Button
+                                    variant={row.original.follow_up_status === 'NEEDS_ACTION' ? 'primary' : 'outline'}
+                                    size="xs"
+                                    onClick={() => {
+                                        setForm({
+                                            student_person_id: String(row.original.student_person_id),
+                                            risk_level: row.original.risk_level === 'NO_DATA' ? 'WARNING' : (row.original.risk_level || 'WARNING'),
+                                            action_type: row.original.risk_level === 'CRITICAL' ? 'Panggilan Orang Tua / Wali' : 'Konseling Individu',
+                                            alpha_count: row.original.alpha_count ?? 0,
+                                            consecutive_alpha: row.original.consecutive_alpha ?? row.original.alpha_count ?? 0,
+                                            late_count: row.original.late_count ?? 0,
+                                            notes: '',
+                                        });
+                                        setModalOpen(true);
+                                    }}
+                                >
+                                    Tindak Lanjuti
+                                </Button>
+                            ) : (
+                                <span className="text-[11px] text-slate-400">
+                                    {row.original.follow_up_status === 'NO_DATA' ? 'Belum ada presensi' : 'Aman'}
+                                </span>
+                            )}
+                            {row.original.id ? (
+                                <>
+                                    <Button variant="ghost" size="xs" leftIcon={Eye} onClick={() => handleOpenDetail(row.original)}>Catatan</Button>
+                                    <Button variant="ghost" size="xs" leftIcon={Trash2} className="text-rose-600 hover:bg-rose-50" onClick={() => handleDelete(row.original)}>Hapus</Button>
+                                </>
+                            ) : null}
+                        </div>
+                    );
+                },
             },
         ],
         [],
@@ -249,63 +312,15 @@ export default function PresensiRekapBk() {
             />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <StatCard title="TOTAL TINDAK LANJUT" value={summary.total_follow_ups ?? 0} unit="Kasus" subtitle="Tercatat di BK" color="blue" icon={FileBarChart2} />
-                <StatCard title="RISIKO KRITIS" value={summary.critical_count ?? 0} unit="Siswa" subtitle="Perlu panggilan wali" color="orange" icon={ShieldAlert} />
-                <StatCard title="PERINGATAN (WARNING)" value={summary.warning_count ?? 0} unit="Siswa" subtitle="Dalam pembinaan BK" color="purple" icon={AlertTriangle} />
-                <StatCard title="UNIT TERPANTAU" value="2 Unit" subtitle="PPLG • Unit SMK Putra & TBS • Unit SMK Putri" color="emerald" icon={FileBarChart2} />
+                <StatCard title="TOTAL SISWA TERPANTAU" value={summary.total_students ?? 0} unit="Siswa" subtitle="Semua rombel aktif" color="blue" icon={FileBarChart2} />
+                <StatCard title="PERLU TINDAK LANJUT" value={summary.needs_action_count ?? 0} unit="Siswa" subtitle="Alpa / telat belum ditangani" color="orange" icon={ShieldAlert} />
+                <StatCard title="RISIKO KRITIS" value={summary.critical_count ?? 0} unit="Siswa" subtitle="Perlu panggilan wali" color="purple" icon={AlertTriangle} />
+                <StatCard title="SUDAH DITINDAKLANJUTI" value={summary.followed_up_count ?? 0} unit="Siswa" subtitle="Tercatat oleh Guru BK" color="emerald" icon={FileBarChart2} />
             </div>
 
-            {autoTriage.length > 0 ? (
-                <div className="bg-white rounded-sm border border-amber-200/90 p-4 shadow-2xs space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                            <h3 className="text-xs font-bold uppercase tracking-wider text-amber-800">
-                                Deteksi Otomatis Siswa Perlu Tindak Lanjut BK ({autoTriage.length})
-                            </h3>
-                            <p className="text-[11px] text-slate-500">
-                                Dihitung otomatis dari catatan Alpa dan Terlambat. Klik Tindak Lanjuti tanpa perlu input ulang angka.
-                            </p>
-                        </div>
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                        {autoTriage.map((st) => (
-                            <div key={st.id} className="flex items-center justify-between gap-2 rounded-sm border border-slate-200 bg-slate-50/70 px-3 py-2">
-                                <div className="min-w-0">
-                                    <div className="flex items-center gap-1.5">
-                                        <span className="font-semibold text-xs text-slate-900 truncate">{st.full_name}</span>
-                                        <Badge tone={st.suggested_risk === 'CRITICAL' ? 'rose' : 'amber'}>{st.suggested_risk}</Badge>
-                                    </div>
-                                    <p className="text-[11px] text-slate-500 truncate">
-                                        {st.class_name} • Alpa {st.alpha_count}x • Telat {st.late_count}x
-                                    </p>
-                                </div>
-                                <Button
-                                    variant="primary"
-                                    size="xs"
-                                    onClick={() => {
-                                        setForm({
-                                            student_person_id: String(st.id),
-                                            risk_level: st.suggested_risk || 'WARNING',
-                                            action_type: st.suggested_risk === 'CRITICAL' ? 'Panggilan Orang Tua / Wali' : 'Konseling Individu',
-                                            alpha_count: st.alpha_count ?? 0,
-                                            consecutive_alpha: st.alpha_count ?? 0,
-                                            late_count: st.late_count ?? 0,
-                                            notes: '',
-                                        });
-                                        setModalOpen(true);
-                                    }}
-                                >
-                                    Tindak Lanjuti
-                                </Button>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-            ) : null}
-
             <DataTable
-                title="Rekap Triage & Tindak Lanjut Guru BK"
-                subtitle="Daftar siswa dengan catatan alpa atau keterlambatan yang ditangani Guru BK."
+                title="Rekap Presensi Terpadu & Tindak Lanjut Guru BK"
+                subtitle="Semua siswa ditampilkan dalam satu tabel sesuai filter (perlu tindak lanjut, sudah ditindaklanjuti, maupun aman)."
                 searchPlaceholder="Cari nama siswa atau kelas..."
                 data={items}
                 columns={columns}
@@ -330,21 +345,87 @@ export default function PresensiRekapBk() {
                 preferenceKey="presensi_rekap_bk_columns"
                 persistColumns
                 filters={(
-                    <Select
-                        inlinePrefix="Risiko:"
-                        size="sm"
-                        value={riskFilter}
-                        onChange={(e) => {
-                            setRiskFilter(e.target.value);
-                            setPage(1);
-                        }}
-                        options={[
-                            { value: 'all', label: 'Semua Tingkat' },
-                            { value: 'CRITICAL', label: 'CRITICAL' },
-                            { value: 'WARNING', label: 'WARNING' },
-                            { value: 'SAFE', label: 'SAFE' },
-                        ]}
-                    />
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Select
+                            inlinePrefix="Rombel:"
+                            size="sm"
+                            value={classFilter}
+                            onChange={(e) => {
+                                setClassFilter(e.target.value);
+                                setPage(1);
+                            }}
+                            options={[
+                                { value: 'all', label: 'Semua Rombel' },
+                                ...classOptions.map((c) => ({ value: String(c.id), label: c.class_name })),
+                            ]}
+                        />
+                        <Select
+                            inlinePrefix="Kampus:"
+                            size="sm"
+                            value={campusFilter}
+                            onChange={(e) => {
+                                setCampusFilter(e.target.value);
+                                setPage(1);
+                            }}
+                            options={[
+                                { value: 'all', label: 'Semua' },
+                                { value: 'Putra', label: 'Putra' },
+                                { value: 'Putri', label: 'Putri' },
+                            ]}
+                        />
+                        <Select
+                            inlinePrefix="Status:"
+                            size="sm"
+                            value={followUpStatusFilter}
+                            onChange={(e) => {
+                                setFollowUpStatusFilter(e.target.value);
+                                setPage(1);
+                            }}
+                            options={[
+                                { value: 'all', label: 'Semua Status' },
+                                { value: 'NEEDS_ACTION', label: 'Perlu Tindak Lanjut' },
+                                { value: 'FOLLOWED_UP', label: 'Sudah Ditindaklanjuti' },
+                                { value: 'SAFE', label: 'Aman' },
+                                { value: 'NO_DATA', label: 'Belum Ada Data' },
+                            ]}
+                        />
+                        <Select
+                            inlinePrefix="Risiko:"
+                            size="sm"
+                            value={riskFilter}
+                            onChange={(e) => {
+                                setRiskFilter(e.target.value);
+                                setPage(1);
+                            }}
+                            options={[
+                                { value: 'all', label: 'Semua Tingkat' },
+                                { value: 'CRITICAL', label: 'CRITICAL' },
+                                { value: 'WARNING', label: 'WARNING' },
+                                { value: 'SAFE', label: 'SAFE' },
+                                { value: 'NO_DATA', label: 'BELUM ADA DATA' },
+                            ]}
+                        />
+                        <Input
+                            type="date"
+                            inlinePrefix="Dari:"
+                            value={dateFrom}
+                            onChange={(e) => {
+                                setDateFrom(e.target.value);
+                                setPage(1);
+                            }}
+                            className="w-40"
+                        />
+                        <Input
+                            type="date"
+                            inlinePrefix="S/d:"
+                            value={dateTo}
+                            onChange={(e) => {
+                                setDateTo(e.target.value);
+                                setPage(1);
+                            }}
+                            className="w-40"
+                        />
+                    </div>
                 )}
                 actions={(
                     <div className="flex flex-wrap items-center gap-2">
@@ -377,6 +458,12 @@ export default function PresensiRekapBk() {
                 )}
                 onResetFilters={() => {
                     setRiskFilter('all');
+                    setFollowUpStatusFilter('all');
+                    setClassFilter('all');
+                    setCampusFilter('all');
+                    setDateFrom('');
+                    setDateTo('');
+                    setSearchQuery('');
                     setPage(1);
                 }}
             />

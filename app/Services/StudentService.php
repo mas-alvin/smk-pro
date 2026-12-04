@@ -190,8 +190,12 @@ class StudentService
                 ->all();
 
             $pointLogs = StudentPointTransaction::query()
-                ->select(['id', 'person_id', 'kind', 'title', 'points', 'recorded_at'])
+                ->select(['id', 'person_id', 'kind', 'title', 'points', 'status', 'recorded_at'])
                 ->where('person_id', $loaded->id)
+                ->where(function ($q): void {
+                    $q->where('kind', 'PRESTASI')
+                        ->orWhereIn('status', ['Disetujui BK', 'Dalam Pembinaan', 'Selesai Dibina', 'Terverifikasi']);
+                })
                 ->orderByDesc('recorded_at')
                 ->orderByDesc('id')
                 ->limit(20)
@@ -200,6 +204,7 @@ class StudentService
                     'date' => $tx->recorded_at?->toDateString() ?? '-',
                     'type' => $tx->kind === 'PRESTASI' ? 'Prestasi' : 'Pelanggaran',
                     'title' => $tx->title,
+                    'status' => $tx->status,
                     'points' => $tx->kind === 'PRESTASI' ? "+{$tx->points}" : "-{$tx->points}",
                 ])
                 ->values()
@@ -471,6 +476,35 @@ class StudentService
                 'activeRfidCredential:id,person_id,credential_value,is_active',
             ])
             ->findOrFail($personId);
+    }
+
+    /**
+     * @return array{record: Person, summary: array<string, mixed>, detail: array<string, mixed>}
+     */
+    public function pairRfid(Person $student, ?string $rfidUid): array
+    {
+        $cleanUid = $rfidUid !== null ? strtoupper(trim($rfidUid)) : '';
+
+        DB::transaction(function () use ($student, $cleanUid): void {
+            if ($cleanUid === '') {
+                PersonCredential::query()
+                    ->where('person_id', $student->id)
+                    ->where('credential_type', 'RFID')
+                    ->update(['is_active' => false, 'status' => 'UNLINKED', 'person_id' => null]);
+
+                return;
+            }
+
+            $this->assignRfidCard($student, $cleanUid);
+        });
+
+        $loaded = $this->loadProjectedStudent($student->id);
+
+        return [
+            'record' => $loaded,
+            'detail' => $this->getLazyDetail($loaded),
+            'summary' => $this->getSummary(),
+        ];
     }
 
     private function assignRfidCard(Person $student, string $rfidUid): void

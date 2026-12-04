@@ -126,9 +126,25 @@ class StudentPointAndDormitoryCrudTest extends TestCase
 
         $createRes->assertCreated()
             ->assertJsonPath('data.title', 'Terlambat Apel Pagi')
+            ->assertJsonPath('data.status', 'Menunggu BK')
             ->assertJsonPath('detail.sanction', 'Membaca istighfar dan piket kelas.');
 
         $txId = $createRes->json('data.id');
+
+        // Sebelum disetujui BK, poin pelanggaran belum masuk saldo siswa
+        $this->assertDatabaseHas('student_points', [
+            'person_id' => $student->id,
+            'violation_points' => 0,
+        ]);
+
+        // Setujui oleh BK -> masuk ke poin pelanggaran siswa
+        $this->actingAs($user)
+            ->patchJson("/kesiswaan/poin/{$txId}/decision", [
+                'decision' => 'APPROVE',
+                'notes' => 'Membaca istighfar dan piket kelas.',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'Disetujui BK');
 
         $this->assertDatabaseHas('student_points', [
             'person_id' => $student->id,
