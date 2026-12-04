@@ -25,6 +25,7 @@ import {
     Search,
     Settings,
     ShieldAlert,
+    ShieldCheck,
     Trophy,
     User,
     UserCheck,
