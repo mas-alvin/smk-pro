@@ -82,6 +82,11 @@ function createEmptyEvent(dateStr = '2026-12-07', majorOptions = []) {
         major_id: majorOptions[0] ? String(majorOptions[0].id) : '',
         grade_level: 'XII',
         class_ids: [],
+        custom_min_check_in: '',
+        custom_on_time_end: '',
+        custom_max_check_in: '',
+        custom_min_check_out: '',
+        custom_max_check_out: '',
         description: '',
     };
 }
@@ -350,6 +355,11 @@ export default function AkademikKalender() {
             major_id: ev.major_id ? String(ev.major_id) : majorOptions[0] ? String(majorOptions[0].id) : '',
             grade_level: ev.grade_level || 'XII',
             class_ids: Array.isArray(ev.class_ids) ? ev.class_ids.map(String) : [],
+            custom_min_check_in: ev.custom_min_check_in ? String(ev.custom_min_check_in).slice(0, 5) : '',
+            custom_on_time_end: ev.custom_on_time_end ? String(ev.custom_on_time_end).slice(0, 5) : '',
+            custom_max_check_in: ev.custom_max_check_in ? String(ev.custom_max_check_in).slice(0, 5) : '',
+            custom_min_check_out: ev.custom_min_check_out ? String(ev.custom_min_check_out).slice(0, 5) : '',
+            custom_max_check_out: ev.custom_max_check_out ? String(ev.custom_max_check_out).slice(0, 5) : '',
         };
 
         const hasCachedDesc = Object.hasOwn(detailsCache, recordKey) || Object.hasOwn(ev, 'description');
@@ -423,6 +433,11 @@ export default function AkademikKalender() {
                 end_date: sanitizeText(form.end_date || form.start_date, 20),
                 affects_attendance: form.attendance_impact_label !== 'Hari Efektif Ujian (Wajib Tap Pagi)',
                 attendance_impact_label: sanitizeText(form.attendance_impact_label, 160),
+                custom_min_check_in: form.event_type === 'EXAM' || form.event_type === 'EVENT' ? (form.custom_min_check_in || null) : null,
+                custom_on_time_end: form.event_type === 'EXAM' || form.event_type === 'EVENT' ? (form.custom_on_time_end || null) : null,
+                custom_max_check_in: form.event_type === 'EXAM' || form.event_type === 'EVENT' ? (form.custom_max_check_in || null) : null,
+                custom_min_check_out: form.event_type === 'EXAM' || form.event_type === 'EVENT' ? (form.custom_min_check_out || null) : null,
+                custom_max_check_out: form.event_type === 'EXAM' || form.event_type === 'EVENT' ? (form.custom_max_check_out || null) : null,
                 description: sanitizeText(form.description, 1500) || null,
             };
 
@@ -1059,6 +1074,46 @@ export default function AkademikKalender() {
                                 />
                             ) : null}
                         </div>
+
+                        {(form.event_type === 'EXAM' || form.event_type === 'EVENT') ? (
+                            <div className="rounded-sm border border-slate-200 bg-slate-50/70 p-3 space-y-2.5">
+                                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                                    Aturan Jam Tap Gerbang Khusus (Opsional — kosongkan untuk ikut aturan default)
+                                </p>
+                                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                                    <Input
+                                        type="time"
+                                        label="Min Check-In"
+                                        value={form.custom_min_check_in}
+                                        onChange={(e) => setForm((p) => ({ ...p, custom_min_check_in: e.target.value }))}
+                                    />
+                                    <Input
+                                        type="time"
+                                        label="Batas Tepat Waktu"
+                                        value={form.custom_on_time_end}
+                                        onChange={(e) => setForm((p) => ({ ...p, custom_on_time_end: e.target.value }))}
+                                    />
+                                    <Input
+                                        type="time"
+                                        label="Max Check-In"
+                                        value={form.custom_max_check_in}
+                                        onChange={(e) => setForm((p) => ({ ...p, custom_max_check_in: e.target.value }))}
+                                    />
+                                    <Input
+                                        type="time"
+                                        label="Min Check-Out"
+                                        value={form.custom_min_check_out}
+                                        onChange={(e) => setForm((p) => ({ ...p, custom_min_check_out: e.target.value }))}
+                                    />
+                                    <Input
+                                        type="time"
+                                        label="Max Check-Out"
+                                        value={form.custom_max_check_out}
+                                        onChange={(e) => setForm((p) => ({ ...p, custom_max_check_out: e.target.value }))}
+                                    />
+                                </div>
+                            </div>
+                        ) : null}
 
                         <Textarea
                             label="Keterangan / Catatan Agenda (Opsional)"

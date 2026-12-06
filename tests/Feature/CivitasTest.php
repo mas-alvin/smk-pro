@@ -52,20 +52,11 @@ class CivitasTest extends TestCase
     }
 
     /**
-     * Test that Kartu Pintar RFID renders via Inertia.
+     * Test that obsolete Kartu Pintar RFID page returns 404 after moving pairing to Data Siswa.
      */
-    public function test_siswa_rfid_renders_successfully(): void
+    public function test_siswa_rfid_page_is_removed(): void
     {
-        $this->get('/civitas/siswa/rfid')
-            ->assertStatus(200)
-            ->assertInertia(fn (Assert $page): Assert => $page
-                ->component('Civitas/Siswa/Rfid')
-            );
-
-        $civitasSliceJs = file_get_contents(resource_path('js/store/slices/civitasSlice.js'));
-        $this->assertNotFalse($civitasSliceJs);
-        $this->assertStringContainsString('E2:80:68:5A', $civitasSliceJs);
-        $this->assertStringContainsString('Gate Utama Putra (Inbound-01)', $civitasSliceJs);
+        $this->get('/civitas/siswa/rfid')->assertStatus(404);
     }
 
     /**
@@ -184,11 +175,6 @@ class CivitasTest extends TestCase
         $this->assertNotFalse($guruIndexJsx);
         $this->assertStringNotContainsString('NIY', $guruIndexJsx);
         $this->assertStringNotContainsString('Homebase', $guruIndexJsx);
-
-        $rfidJsx = file_get_contents(resource_path('js/pages/Civitas/Siswa/Rfid.jsx'));
-        $this->assertNotFalse($rfidJsx);
-        $this->assertStringNotContainsString('Tipe Chip RFID', $rfidJsx);
-        $this->assertStringNotContainsString('Terminal Gate yang Diizinkan', $rfidJsx);
 
         $kenaikanJsx = file_get_contents(resource_path('js/pages/Akademik/KenaikanKelulusan.jsx'));
         $this->assertNotFalse($kenaikanJsx);

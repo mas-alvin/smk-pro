@@ -17,8 +17,11 @@ export default function PresensiGuru() {
     const cachedPages = useSelector((state) => state.attendance?.dailyAttendanceCache?.pages || {});
     const summary = useSelector((state) => state.attendance?.dailyAttendanceCache?.summaryByScope?.TEACHER || {});
 
-    const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const [dateFrom, setDateFrom] = useState(todayStr);
+    const [dateTo, setDateTo] = useState(todayStr);
     const [campusFilter, setCampusFilter] = useState('all');
+    const [statusFilter, setStatusFilter] = useState('all');
     const [searchQuery, setSearchQuery] = useState('');
     const [page, setPage] = useState(1);
     const [perPage, setPerPage] = useState(10);
@@ -31,7 +34,10 @@ export default function PresensiGuru() {
     const abortRef = useRef(null);
     const seqRef = useRef(0);
 
-    const cacheKey = useMemo(() => `GURU|${date}|${campusFilter}|${page}|${perPage}|${searchQuery}`, [date, campusFilter, page, perPage, searchQuery]);
+    const cacheKey = useMemo(
+        () => `GURU|${dateFrom}|${dateTo}|${campusFilter}|${statusFilter}|${page}|${perPage}|${searchQuery}`,
+        [dateFrom, dateTo, campusFilter, statusFilter, page, perPage, searchQuery],
+    );
     const activePageData = cachedPages[cacheKey];
     const items = activePageData?.items || [];
     const meta = activePageData?.meta || { current_page: 1, last_page: 1, per_page: perPage, total: 0 };
@@ -46,9 +52,11 @@ export default function PresensiGuru() {
         setIsLoading(true);
         try {
             const params = new URLSearchParams({
-                date,
+                date_from: dateFrom,
+                date_to: dateTo,
                 person_type: 'TEACHER',
                 campus: campusFilter,
+                status: statusFilter,
                 page: String(page),
                 per_page: String(perPage),
             });
@@ -74,7 +82,7 @@ export default function PresensiGuru() {
         } finally {
             if (seq === seqRef.current) setIsLoading(false);
         }
-    }, [cacheKey, cachedPages, date, campusFilter, page, perPage, searchQuery, dispatch]);
+    }, [cacheKey, cachedPages, dateFrom, dateTo, campusFilter, statusFilter, page, perPage, searchQuery, dispatch]);
 
     useEffect(() => {
         fetchDaily(false);
@@ -97,7 +105,7 @@ export default function PresensiGuru() {
                 },
                 body: JSON.stringify({
                     person_id: selectedTeacher.person_id,
-                    attendance_date: date,
+                    attendance_date: selectedTeacher.attendance_date || dateTo,
                     attendance_status: statusValue,
                     notes: noteValue,
                 }),
@@ -126,17 +134,18 @@ export default function PresensiGuru() {
                     </div>
                 ),
             },
+            { header: 'Tanggal', accessorKey: 'attendance_date', cell: ({ getValue }) => <span className="font-mono text-xs text-slate-600">{getValue() || '-'}</span> },
             { header: 'Lokasi Tugas', accessorKey: 'unit_placement', cell: ({ getValue }) => `Unit SMK ${getValue() || '-'}` },
             { header: 'Tap Masuk', accessorKey: 'first_check_in_at', cell: ({ getValue }) => <span className="font-mono font-semibold text-emerald-700">{getValue() || '-'}</span> },
             { header: 'Tap Pulang', accessorKey: 'last_check_out_at', cell: ({ getValue }) => <span className="font-mono text-slate-700">{getValue() || '-'}</span> },
             {
                 header: 'Status',
                 accessorKey: 'attendance_status',
-                cell: ({ getValue }) => (
-                    <Badge tone={getValue() === 'LATE' ? 'amber' : 'emerald'} dot>
-                        {getValue()}
-                    </Badge>
-                ),
+                cell: ({ getValue }) => {
+                    const st = getValue();
+                    const tone = st === 'LATE' ? 'amber' : st === 'ABSENT' ? 'rose' : st === 'SICK' || st === 'LEAVE' ? 'blue' : 'emerald';
+                    return <Badge tone={tone} dot>{st}</Badge>;
+                },
             },
             {
                 id: 'actions',
@@ -149,7 +158,7 @@ export default function PresensiGuru() {
                         onClick={() => {
                             setSelectedTeacher(row.original);
                             setStatusValue(row.original.attendance_status || 'PRESENT');
-                            setNoteValue('');
+                            setNoteValue(row.original.notes || '');
                         }}
                         className="text-emerald-700 font-semibold text-xs cursor-pointer"
                     >
@@ -203,12 +212,27 @@ export default function PresensiGuru() {
                     <div className="flex flex-wrap items-center gap-2">
                         <Input
                             type="date"
-                            value={date}
+                            inlinePrefix="Dari:"
+                            value={dateFrom}
                             onChange={(e) => {
-                                setDate(e.target.value);
+                                const val = e.target.value;
+                                setDateFrom(val);
+                                if (val > dateTo) setDateTo(val);
                                 setPage(1);
                             }}
-                            className="w-36"
+                            className="w-40"
+                        />
+                        <Input
+                            type="date"
+                            inlinePrefix="S/d:"
+                            value={dateTo}
+                            onChange={(e) => {
+                                const val = e.target.value;
+                                setDateTo(val);
+                                if (val < dateFrom) setDateFrom(val);
+                                setPage(1);
+                            }}
+                            className="w-40"
                         />
                         <Select
                             inlinePrefix="Kampus:"
@@ -224,10 +248,31 @@ export default function PresensiGuru() {
                                 { value: 'Putri', label: 'Putri' },
                             ]}
                         />
+                        <Select
+                            inlinePrefix="Status:"
+                            size="sm"
+                            value={statusFilter}
+                            onChange={(e) => {
+                                setStatusFilter(e.target.value);
+                                setPage(1);
+                            }}
+                            options={[
+                                { value: 'all', label: 'Semua' },
+                                { value: 'PRESENT', label: 'PRESENT' },
+                                { value: 'LATE', label: 'LATE' },
+                                { value: 'SICK', label: 'SICK (Sakit)' },
+                                { value: 'LEAVE', label: 'LEAVE (Izin)' },
+                                { value: 'OFFICIAL_DUTY', label: 'OFFICIAL_DUTY' },
+                                { value: 'ABSENT', label: 'ABSENT (Alpa)' },
+                            ]}
+                        />
                     </div>
                 )}
                 onResetFilters={() => {
+                    setDateFrom(todayStr);
+                    setDateTo(todayStr);
                     setCampusFilter('all');
+                    setStatusFilter('all');
                     setSearchQuery('');
                     setPage(1);
                 }}
@@ -245,6 +290,7 @@ export default function PresensiGuru() {
                             { value: 'OFFICIAL_DUTY', label: 'Tugas Luar / Dinas' },
                             { value: 'LEAVE', label: 'Izin' },
                             { value: 'SICK', label: 'Sakit' },
+                            { value: 'ABSENT', label: 'Alpa' },
                         ]}
                     />
                     <Textarea label="Catatan Koreksi" rows={2} value={noteValue} onChange={(e) => setNoteValue(e.target.value)} />

@@ -8,11 +8,15 @@ use App\Models\ClassStudent;
 use App\Models\JournalAttendance;
 use App\Models\LessonMeeting;
 use App\Models\Person;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class LessonJournalService
 {
+    public function __construct(private readonly AttendanceCalendarGuardService $calendarGuard) {}
+
     /**
      * @return array<string, mixed>
      */
@@ -107,7 +111,7 @@ class LessonJournalService
     /**
      * @return array<string, mixed>
      */
-    public function getSubjectMatrix(string $subjectCode): array
+    public function getSubjectMatrix(string $subjectCode, ?int $scheduleId = null): array
     {
         $schedule = AcademicSchedule::query()
             ->select(['id', 'academic_year_id', 'class_id', 'subject_id', 'teacher_name', 'campus_unit', 'day_name', 'time_range', 'jp_count', 'room_name'])
@@ -117,7 +121,11 @@ class LessonJournalService
                 'schoolClass.major:id,code,name',
                 'subject:id,subject_code,subject_name,weekly_hours',
             ])
-            ->whereHas('subject', fn ($q) => $q->where('subject_code', $subjectCode))
+            ->when(
+                $scheduleId !== null,
+                fn ($q) => $q->where('id', $scheduleId),
+                fn ($q) => $q->whereHas('subject', fn ($sq) => $sq->where('subject_code', $subjectCode)),
+            )
             ->first();
 
         if (! $schedule) {
@@ -278,18 +286,26 @@ class LessonJournalService
     /**
      * @return array<string, mixed>
      */
-    public function getMeetingDetail(string $subjectCode, int $meetingNumber): array
+    public function getMeetingDetail(string $subjectCode, int $meetingNumber, ?int $scheduleId = null): array
     {
         $meeting = LessonMeeting::query()
             ->with(['schoolClass:id,class_name', 'subject:id,subject_code,subject_name', 'teacher:id,full_name'])
-            ->whereHas('subject', fn ($q) => $q->where('subject_code', $subjectCode))
+            ->when(
+                $scheduleId !== null,
+                fn ($q) => $q->where('schedule_id', $scheduleId),
+                fn ($q) => $q->whereHas('subject', fn ($sq) => $sq->where('subject_code', $subjectCode)),
+            )
             ->where('meeting_number', $meetingNumber)
             ->first();
 
         if (! $meeting) {
             $schedule = AcademicSchedule::query()
                 ->with(['schoolClass:id,class_name', 'subject:id,subject_code,subject_name'])
-                ->whereHas('subject', fn ($q) => $q->where('subject_code', $subjectCode))
+                ->when(
+                    $scheduleId !== null,
+                    fn ($q) => $q->where('id', $scheduleId),
+                    fn ($q) => $q->whereHas('subject', fn ($sq) => $sq->where('subject_code', $subjectCode)),
+                )
                 ->first();
 
             if (! $schedule) {
@@ -402,6 +418,22 @@ class LessonJournalService
      */
     public function saveMeetingAttendance(LessonMeeting $meeting, array $data): array
     {
+        if ($meeting->meeting_date) {
+            $meeting->loadMissing('schoolClass:id,major_id,grade_level,class_name');
+            $blockingEvent = $this->calendarGuard->findBlockingCalendarEvent(
+                Carbon::parse($meeting->meeting_date),
+                null,
+                $meeting->schoolClass,
+                $meeting->schoolClass?->academic_year_id,
+            );
+
+            if ($blockingEvent !== null) {
+                throw ValidationException::withMessages([
+                    'meeting_date' => "Jurnal pertemuan ditolak karena hari libur / pengecualian kalender akademik: {$blockingEvent->title}.",
+                ]);
+            }
+        }
+
         DB::transaction(function () use ($meeting, $data): void {
             foreach ($data['entries'] as $entry) {
                 $existing = JournalAttendance::query()
@@ -444,10 +476,24 @@ class LessonJournalService
     {
         $meeting = DB::transaction(function () use ($subjectCode, $meetingNumber, $data): LessonMeeting {
             $schedule = ! empty($data['schedule_id'])
-                ? AcademicSchedule::query()->findOrFail((int) $data['schedule_id'])
+                ? AcademicSchedule::query()->with('schoolClass:id,major_id,grade_level,class_name,academic_year_id')->findOrFail((int) $data['schedule_id'])
                 : AcademicSchedule::query()
+                    ->with('schoolClass:id,major_id,grade_level,class_name,academic_year_id')
                     ->whereHas('subject', fn ($q) => $q->where('subject_code', $subjectCode))
                     ->firstOrFail();
+
+            $targetDate = Carbon::parse($data['meeting_date'] ?? now()->toDateString());
+            $blockingEvent = $this->calendarGuard->findBlockingCalendarEvent(
+                $targetDate,
+                null,
+                $schedule->schoolClass,
+                $schedule->academic_year_id,
+            );
+            if ($blockingEvent !== null) {
+                throw ValidationException::withMessages([
+                    'meeting_date' => "Jurnal pertemuan ditolak karena hari libur / pengecualian kalender akademik: {$blockingEvent->title}.",
+                ]);
+            }
 
             $teacher = Person::query()
                 ->where('person_type', 'TEACHER')

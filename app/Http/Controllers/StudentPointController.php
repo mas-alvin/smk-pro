@@ -9,6 +9,7 @@ use App\Models\StudentPointTransaction;
 use App\Services\StudentPointService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -39,6 +40,11 @@ class StudentPointController extends Controller
     public function takzirIndex(): Response
     {
         return Inertia::render('Kesiswaan/Takzir');
+    }
+
+    public function bkApprovalIndex(): Response
+    {
+        return Inertia::render('Kesiswaan/PersetujuanBk');
     }
 
     public function records(Request $request): JsonResponse
@@ -99,6 +105,29 @@ class StudentPointController extends Controller
 
         return response()->json([
             'message' => 'Status pembinaan berhasil diperbarui.',
+            'data' => StudentPointTransactionResource::make($result['record'])->resolve(),
+            'summary' => $result['summary'],
+        ]);
+    }
+
+    public function decide(Request $request, StudentPointTransaction $transaction): JsonResponse
+    {
+        $validated = $request->validate([
+            'decision' => ['required', Rule::in(['APPROVE', 'REJECT'])],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $result = $this->service->decideViolation(
+            $transaction,
+            $validated['decision'],
+            $validated['notes'] ?? null,
+            $request->user()?->name,
+        );
+
+        return response()->json([
+            'message' => $validated['decision'] === 'APPROVE'
+                ? 'Pelanggaran disetujui BK dan dicatat ke histori siswa.'
+                : 'Pelanggaran ditolak oleh BK.',
             'data' => StudentPointTransactionResource::make($result['record'])->resolve(),
             'summary' => $result['summary'],
         ]);

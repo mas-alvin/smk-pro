@@ -28,7 +28,18 @@ class AcademicCalendarEventResource extends JsonResource
         $attributes = $this->resource->getAttributes();
         $payload = ['id' => $this->id];
 
-        foreach (['title', 'event_type', 'scope_type', 'grade_level', 'attendance_impact_label'] as $field) {
+        foreach ([
+            'title',
+            'event_type',
+            'scope_type',
+            'grade_level',
+            'attendance_impact_label',
+            'custom_min_check_in',
+            'custom_on_time_end',
+            'custom_max_check_in',
+            'custom_min_check_out',
+            'custom_max_check_out',
+        ] as $field) {
             if (array_key_exists($field, $attributes)) {
                 $payload[$field] = $this->{$field};
             }

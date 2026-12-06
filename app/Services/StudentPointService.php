@@ -207,17 +207,15 @@ class StudentPointService
                 'points' => $points,
                 'handler_name' => ($data['handler_name'] ?? null) ?: ($actorName ?: ($isPositive ? 'Waka Kesiswaan' : 'Guru BK & Kesiswaan')),
                 'sanction' => $isPositive ? '-' : (($data['sanction'] ?? null) ?: 'Pembinaan wali kelas & BK'),
-                'status' => $isPositive ? 'Terverifikasi' : 'Dalam Pembinaan',
+                'status' => $isPositive ? 'Terverifikasi' : 'Menunggu BK',
                 'recorded_at' => $data['recorded_at'] ?? now()->toDateString(),
             ]);
 
             if ($isPositive) {
                 $header->achievement_points += $points;
-            } else {
-                $header->violation_points += $points;
+                $header->net_points = $header->achievement_points - $header->violation_points;
+                $header->save();
             }
-            $header->net_points = $header->achievement_points - $header->violation_points;
-            $header->save();
 
             return $tx;
         });
@@ -246,6 +244,62 @@ class StudentPointService
     }
 
     /**
+     * Setujui atau tolak catatan pelanggaran oleh Guru BK.
+     *
+     * @return array{record: StudentPointTransaction, summary: array<string, int>}
+     */
+    public function decideViolation(
+        StudentPointTransaction $transaction,
+        string $decision,
+        ?string $notes = null,
+        ?string $actorName = null,
+    ): array {
+        if ($transaction->is_positive) {
+            throw ValidationException::withMessages([
+                'decision' => 'Hanya catatan pelanggaran yang memerlukan persetujuan BK.',
+            ]);
+        }
+
+        $approvedStatuses = ['Disetujui BK', 'Dalam Pembinaan', 'Selesai Dibina', 'Terverifikasi'];
+
+        DB::transaction(function () use ($transaction, $decision, $notes, $actorName, $approvedStatuses): void {
+            $wasApproved = in_array($transaction->status, $approvedStatuses, true);
+            $header = StudentPoint::query()->find($transaction->student_point_id);
+
+            if ($decision === 'APPROVE') {
+                if ($header && ! $wasApproved) {
+                    $header->violation_points += $transaction->points;
+                    $header->net_points = $header->achievement_points - $header->violation_points;
+                    $header->save();
+                }
+
+                $transaction->update([
+                    'status' => 'Disetujui BK',
+                    'handler_name' => $actorName ?: $transaction->handler_name,
+                    'sanction' => $notes ? trim($notes) : $transaction->sanction,
+                ]);
+            } else {
+                if ($header && $wasApproved) {
+                    $header->violation_points = max(0, $header->violation_points - $transaction->points);
+                    $header->net_points = $header->achievement_points - $header->violation_points;
+                    $header->save();
+                }
+
+                $transaction->update([
+                    'status' => 'Ditolak BK',
+                    'handler_name' => $actorName ?: $transaction->handler_name,
+                    'sanction' => $notes ? "Ditolak BK: {$notes}" : $transaction->sanction,
+                ]);
+            }
+        });
+
+        return [
+            'record' => $this->loadProjected($transaction->id, $transaction->kind),
+            'summary' => $this->getSummary($transaction->kind),
+        ];
+    }
+
+    /**
      * Hapus transaksi poin dan perbarui header saldo student_points secara atomik.
      *
      * @return array{deleted_id: int, summary: array<string, int>}
@@ -254,13 +308,14 @@ class StudentPointService
     {
         $kind = $transaction->kind;
         $deletedId = $transaction->id;
+        $approvedStatuses = ['Disetujui BK', 'Dalam Pembinaan', 'Selesai Dibina', 'Terverifikasi'];
 
-        DB::transaction(function () use ($transaction): void {
+        DB::transaction(function () use ($transaction, $approvedStatuses): void {
             $header = StudentPoint::query()->find($transaction->student_point_id);
             if ($header) {
                 if ($transaction->is_positive) {
                     $header->achievement_points = max(0, $header->achievement_points - $transaction->points);
-                } else {
+                } elseif (in_array($transaction->status, $approvedStatuses, true)) {
                     $header->violation_points = max(0, $header->violation_points - $transaction->points);
                 }
                 $header->net_points = $header->achievement_points - $header->violation_points;

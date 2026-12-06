@@ -17,9 +17,11 @@ const QUICK_STATUS_BUTTONS = [
     { code: 'ALPA', short: 'A', label: 'Alpa', activeCls: 'bg-rose-600 text-white border-rose-600' },
 ];
 
-export default function PresensiMapelMeeting({ code = 'PPLG-WEB', meetingNumber = 1 }) {
+export default function PresensiMapelMeeting({ code = 'PPLG-WEB', meetingNumber = 1, scheduleId = null }) {
+    const resolvedScheduleId = scheduleId ?? (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('schedule_id') : null);
+    const scheduleQuery = resolvedScheduleId ? `?schedule_id=${encodeURIComponent(resolvedScheduleId)}` : '';
     const dispatch = useDispatch();
-    const detailKey = `${code}|${meetingNumber}`;
+    const detailKey = `${code}|${resolvedScheduleId || 'default'}|${meetingNumber}`;
     const cached = useSelector((state) => state.attendance?.lessonMeetingCache?.meetingDetail?.[detailKey]);
 
     const [meeting, setMeeting] = useState(cached?.meeting || null);
@@ -41,7 +43,7 @@ export default function PresensiMapelMeeting({ code = 'PPLG-WEB', meetingNumber 
         }
         setIsLoading(true);
         try {
-            const res = await fetch(`/presensi/mapel/${encodeURIComponent(code)}/pertemuan/${meetingNumber}/detail`, {
+            const res = await fetch(`/presensi/mapel/${encodeURIComponent(code)}/pertemuan/${meetingNumber}/detail${scheduleQuery}`, {
                 headers: { Accept: 'application/json' },
             });
             if (!res.ok) throw new Error('Gagal memuat data pertemuan.');
@@ -56,7 +58,7 @@ export default function PresensiMapelMeeting({ code = 'PPLG-WEB', meetingNumber 
         } finally {
             setIsLoading(false);
         }
-    }, [code, meetingNumber, detailKey, cached, dispatch]);
+    }, [code, meetingNumber, scheduleQuery, detailKey, cached, dispatch]);
 
     useEffect(() => {
         fetchDetail(false);
@@ -219,14 +221,14 @@ export default function PresensiMapelMeeting({ code = 'PPLG-WEB', meetingNumber 
             breadcrumb={[
                 { label: 'Presensi Harian & Mapel', href: '/presensi/mapel' },
                 { label: 'Absensi & Jurnal Mapel', href: '/presensi/mapel' },
-                { label: code, href: `/presensi/mapel/${code}` },
+                { label: code, href: `/presensi/mapel/${code}${scheduleQuery}` },
                 { label: `Pertemuan ke-${meetingNumber}` },
             ]}
         >
             <PageHeader
                 variant="detail"
                 icon={BookOpen}
-                backHref={`/presensi/mapel/${code}`}
+                backHref={`/presensi/mapel/${code}${scheduleQuery}`}
                 backTooltip="Kembali ke matriks pertemuan"
                 title={`Pertemuan ke-${meetingNumber} • ${code}`}
                 description="Validasi kehadiran siswa 1-klik berdasarkan tap gerbang hari ini. Siswa yang belum tap otomatis Alpa sampai disesuaikan guru."

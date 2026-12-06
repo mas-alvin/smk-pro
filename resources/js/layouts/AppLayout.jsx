@@ -25,6 +25,7 @@ import {
     Search,
     Settings,
     ShieldAlert,
+    ShieldCheck,
     Trophy,
     User,
     UserCheck,
@@ -253,13 +254,10 @@ function SidebarContent({ mobile = false }) {
                 >
                     <SidebarSubItem
                         href="/civitas/siswa"
-                        active={isExact('/civitas/siswa') || isExact('/siswa') || (isPath('/civitas/siswa') && !isPath('/civitas/siswa/rfid') && !isPath('/civitas/siswa/mutasi'))}
+                        active={isExact('/civitas/siswa') || isExact('/siswa') || (isPath('/civitas/siswa') && !isPath('/civitas/siswa/mutasi'))}
                         onClick={closeMobile}
                     >
                         Data {terms.student || 'Siswa'}
-                    </SidebarSubItem>
-                    <SidebarSubItem href="/civitas/siswa/rfid" active={isPath('/civitas/siswa/rfid')} onClick={closeMobile}>
-                        Kartu RFID {terms.student || 'Siswa'}
                     </SidebarSubItem>
                     <SidebarSubItem href="/civitas/siswa/mutasi" active={isPath('/civitas/siswa/mutasi')} onClick={closeMobile}>
                         Mutasi &amp; Alumni
@@ -357,13 +355,22 @@ function SidebarContent({ mobile = false }) {
                     icon={ClipboardCheck}
                     onClick={closeMobile}
                 />
-                <SidebarNavItem
-                    href="/presensi/rekap"
-                    active={isPath('/presensi/rekap')}
-                    title="Rekap Presensi (BK)"
+                <SidebarNavGroup
+                    title="Rekap Absensi"
                     icon={FileBarChart2}
-                    onClick={closeMobile}
-                />
+                    active={isPath('/presensi/rekap')}
+                    defaultOpen={isPath('/presensi/rekap')}
+                >
+                    <SidebarSubItem href="/presensi/rekap" active={isExact('/presensi/rekap')} onClick={closeMobile}>
+                        Rekap &amp; Tindak Lanjut BK
+                    </SidebarSubItem>
+                    <SidebarSubItem href="/presensi/rekap/siswa" active={isPath('/presensi/rekap/siswa')} onClick={closeMobile}>
+                        Rekap Absensi {terms.student || 'Siswa'}
+                    </SidebarSubItem>
+                    <SidebarSubItem href="/presensi/rekap/guru" active={isPath('/presensi/rekap/guru')} onClick={closeMobile}>
+                        Rekap Absensi {terms.teacher_label || 'Guru'}
+                    </SidebarSubItem>
+                </SidebarNavGroup>
                 <SidebarNavGroup
                     title="Presensi Harian & Mapel"
                     icon={BookOpen}
@@ -450,6 +457,13 @@ function SidebarContent({ mobile = false }) {
                         Akumulasi Poin Pelanggaran
                     </SidebarSubItem>
                 </SidebarNavGroup>
+                <SidebarNavItem
+                    href="/kesiswaan/persetujuan-bk"
+                    active={isPath('/kesiswaan/persetujuan-bk')}
+                    title="Persetujuan BK"
+                    icon={ShieldCheck}
+                    onClick={closeMobile}
+                />
 
                 <NavSectionLabel label="PENGATURAN & INTEGRASI" />
                 <SidebarNavGroup
@@ -536,11 +550,14 @@ const QUICK_LINKS = [
     { label: 'Kenaikan & Kelulusan', desc: 'Promosi kelas & penetapan alumni', href: '/akademik/kenaikan', icon: GraduationCap },
     { label: 'Kalender Akademik', desc: 'Event PKL/Magang, ujian & target rombel', href: '/akademik/kalender', icon: Calendar },
     { label: 'Presensi RFID Gerbang', desc: 'Mesin tap kartu siswa & guru real-time', href: '/presensi/rfid', icon: ScanLine },
-    { label: 'Rekap Presensi (BK)', desc: 'Rekapitulasi alpa, telat & tindak lanjut Guru BK', href: '/presensi/rekap', icon: FileBarChart2 },
+    { label: 'Rekap & Tindak Lanjut BK', desc: 'Rekapitulasi alpa, telat & tindak lanjut Guru BK', href: '/presensi/rekap', icon: FileBarChart2 },
+    { label: 'Rekap Absensi Siswa', desc: 'Akumulasi kehadiran siswa per rombel & tanggal', href: '/presensi/rekap/siswa', icon: FileBarChart2 },
+    { label: 'Rekap Absensi Guru', desc: 'Akumulasi kehadiran guru per rombel & tanggal', href: '/presensi/rekap/guru', icon: FileBarChart2 },
     { label: 'Jadwal Presensi & Jam', desc: 'Minimal check-in, terlambat & maksimal check-out', href: '/presensi/jadwal', icon: Clock },
     { label: 'Presensi Otomatis', desc: 'Jadwal piket sekolah & tugas operasional terus-menerus', href: '/presensi/otomatis', icon: Zap },
     { label: 'Absensi & Jurnal Mapel', desc: 'Matriks P1-P16 & tarik data tap gerbang', href: '/presensi/mapel', icon: BookOpen },
     { label: 'Manajemen Perizinan', desc: 'Pengajuan izin siswa & sinkronisasi gerbang', href: '/kesiswaan/perizinan', icon: ClipboardCheck },
+    { label: 'Persetujuan BK', desc: 'Approve pelanggaran & perizinan siswa oleh BK', href: '/kesiswaan/persetujuan-bk', icon: ShieldCheck },
     { label: 'Jenis Perizinan', desc: 'Master jenis izin, syarat surat & dampak presensi', href: '/kesiswaan/perizinan/jenis', icon: ClipboardCheck },
     { label: 'Prestasi & Pelanggaran', desc: 'Catatan poin positif & negatif siswa', href: '/kesiswaan/prestasi', icon: Trophy },
     { label: 'Notifikasi Wali & Pesan', desc: 'WhatsApp & Aplikasi Pesan Wali Mandiri', href: '/presensi/notifikasi', icon: MessageSquare },

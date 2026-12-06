@@ -2,13 +2,18 @@
 
 namespace Tests\Feature;
 
+use App\Models\AcademicSchedule;
 use App\Models\AcademicYear;
 use App\Models\AttendanceDevice;
 use App\Models\AttendanceRule;
+use App\Models\Major;
 use App\Models\Person;
 use App\Models\PersonCredential;
+use App\Models\SchoolClass;
+use App\Models\Subject;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
@@ -117,12 +122,54 @@ class AttendanceCoreAndGateCrudTest extends TestCase
     public function test_gate_tap_creates_event_attendance_and_notification(): void
     {
         $user = User::factory()->create();
-        AcademicYear::query()->firstOrCreate(
+        $this->travelTo(Carbon::parse('2026-12-07 06:50:00'));
+
+        $year = AcademicYear::query()->firstOrCreate(
             ['is_active' => true],
             ['name' => '2026/2027', 'is_active' => true],
         );
 
-        AttendanceRule::query()->firstOrCreate(
+        $major = Major::query()->firstOrCreate(
+            ['code' => 'PPLG-TEST'],
+            ['name' => 'PPLG Test', 'campus_scope' => 'Putra & Putri', 'head_name' => 'Kepala Uji', 'status' => 'ACTIVE'],
+        );
+        $schoolClass = SchoolClass::query()->firstOrCreate(
+            ['class_code' => 'TEST-SENIN-01'],
+            [
+                'academic_year_id' => $year->id,
+                'major_id' => $major->id,
+                'class_name' => 'X Test Senin',
+                'grade_level' => 10,
+                'campus_unit' => 'Putra',
+                'homeroom_teacher_name' => 'Wali Uji',
+                'capacity' => 30,
+                'status' => 'ACTIVE',
+            ],
+        );
+        $subject = Subject::query()->firstOrCreate(
+            ['subject_code' => 'TEST-SUBJ-01'],
+            ['subject_name' => 'Mapel Uji', 'subject_type' => 'UMUM', 'weekly_hours' => 2, 'lead_teacher_name' => 'Guru Uji', 'status' => 'ACTIVE'],
+        );
+        AcademicSchedule::query()->firstOrCreate(
+            [
+                'academic_year_id' => $year->id,
+                'class_id' => $schoolClass->id,
+                'subject_id' => $subject->id,
+                'day_name' => 'SENIN',
+                'jp_slot' => 'JP1',
+            ],
+            [
+                'teacher_name' => 'Guru Uji',
+                'campus_unit' => 'Putra',
+                'time_range' => '07:30 - 08:40',
+                'jp_count' => 2,
+                'category' => 'UMUM',
+                'room_name' => 'R. Uji',
+                'status' => 'ACTIVE',
+            ],
+        );
+
+        AttendanceRule::query()->updateOrCreate(
             ['rule_code' => 'RULE-STUDENT-DEFAULT'],
             [
                 'person_type' => 'STUDENT',

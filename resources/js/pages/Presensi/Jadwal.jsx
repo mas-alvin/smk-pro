@@ -115,7 +115,7 @@ export default function PresensiJadwal() {
         }
         if (t < activeRule.min_check_out) return { label: 'DITOLAK (Belum Jam Pulang)', tone: 'rose' };
         if (t <= activeRule.max_check_out) return { label: 'VALID (Check-Out Normal)', tone: 'emerald' };
-        return { label: 'VALID (Pulang Terlambat)', tone: 'amber' };
+        return { label: 'DITOLAK (Melewati Batas Check-Out)', tone: 'rose' };
     }, [simTime, simType, activeRule]);
 
     const openCreate = () => {

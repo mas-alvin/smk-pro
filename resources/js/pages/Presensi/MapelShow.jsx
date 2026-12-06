@@ -46,7 +46,9 @@ function renderMarkSymbol(mark) {
     return <span className="text-slate-300 font-medium">-</span>;
 }
 
-export default function PresensiMapelShow({ code = 'PPLG-WEB' }) {
+export default function PresensiMapelShow({ code = 'PPLG-WEB', scheduleId = null }) {
+    const resolvedScheduleId = scheduleId ?? (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('schedule_id') : null);
+    const scheduleQuery = resolvedScheduleId ? `?schedule_id=${encodeURIComponent(resolvedScheduleId)}` : '';
     const { runLocked } = useActionLock();
     const [subjectInfo, setSubjectInfo] = useState({
         code,
@@ -76,7 +78,7 @@ export default function PresensiMapelShow({ code = 'PPLG-WEB' }) {
     const fetchMatrix = useCallback(async () => {
         setIsLoading(true);
         try {
-            const res = await fetch(`/presensi/mapel/${encodeURIComponent(code)}/matrix`, {
+            const res = await fetch(`/presensi/mapel/${encodeURIComponent(code)}/matrix${scheduleQuery}`, {
                 headers: { Accept: 'application/json' },
             });
             if (!res.ok) throw new Error('Gagal memuat matriks pertemuan.');
@@ -89,7 +91,7 @@ export default function PresensiMapelShow({ code = 'PPLG-WEB' }) {
         } finally {
             setIsLoading(false);
         }
-    }, [code]);
+    }, [code, scheduleQuery]);
 
     useEffect(() => {
         fetchMatrix();
@@ -348,7 +350,7 @@ export default function PresensiMapelShow({ code = 'PPLG-WEB' }) {
                                 realizedMeetings.map((m) => (
                                     <div key={m.num} className="px-2.5 py-1.5 flex items-center justify-between gap-2 hover:bg-slate-50">
                                         <Link
-                                            href={`/presensi/mapel/${subjectInfo.code}/pertemuan/${m.num}`}
+                                            href={`/presensi/mapel/${subjectInfo.code}/pertemuan/${m.num}${scheduleQuery}`}
                                             className="inline-flex items-center gap-1.5 text-sky-700 hover:text-emerald-700 hover:underline font-medium truncate"
                                         >
                                             <CalendarDays className="w-3.5 h-3.5 text-slate-400 shrink-0" />
@@ -386,7 +388,7 @@ export default function PresensiMapelShow({ code = 'PPLG-WEB' }) {
                         variant="secondary"
                         size="sm"
                         leftIcon={Edit3}
-                        href={`/presensi/mapel/${subjectInfo.code}/pertemuan/${Math.max(realizedCount, 1)}`}
+                        href={`/presensi/mapel/${subjectInfo.code}/pertemuan/${Math.max(realizedCount, 1)}${scheduleQuery}`}
                     >
                         Edit Pertemuan (Ke-{Math.max(realizedCount, 1)})
                     </Button>
@@ -443,7 +445,7 @@ export default function PresensiMapelShow({ code = 'PPLG-WEB' }) {
                                     return (
                                         <th key={m.num} className={`border border-white/25 p-0 min-w-[40px] ${bgCls}`}>
                                             <Link
-                                                href={`/presensi/mapel/${subjectInfo.code}/pertemuan/${m.num}`}
+                                                href={`/presensi/mapel/${subjectInfo.code}/pertemuan/${m.num}${scheduleQuery}`}
                                                 className="block px-1 py-1.5 text-white hover:underline"
                                                 title={`Buka jurnal & absensi pertemuan ke-${m.num}`}
                                             >

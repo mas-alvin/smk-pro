@@ -21,16 +21,24 @@ class LessonJournalController extends Controller
         return Inertia::render('Presensi/Mapel');
     }
 
-    public function showSubject(string $code): Response
+    public function showSubject(Request $request, string $code): Response
     {
-        return Inertia::render('Presensi/MapelShow', ['code' => $code]);
+        $scheduleId = $request->filled('schedule_id') ? (int) $request->integer('schedule_id') : null;
+
+        return Inertia::render('Presensi/MapelShow', [
+            'code' => $code,
+            'scheduleId' => $scheduleId,
+        ]);
     }
 
-    public function showMeeting(string $code, int $meeting = 1): Response
+    public function showMeeting(Request $request, string $code, int $meeting = 1): Response
     {
+        $scheduleId = $request->filled('schedule_id') ? (int) $request->integer('schedule_id') : null;
+
         return Inertia::render('Presensi/MapelMeeting', [
             'code' => $code,
             'meetingNumber' => max(1, min(16, $meeting)),
+            'scheduleId' => $scheduleId,
         ]);
     }
 
@@ -123,16 +131,19 @@ class LessonJournalController extends Controller
         ], 201);
     }
 
-    public function meetingDetail(string $code, int $meeting): JsonResponse
+    public function meetingDetail(Request $request, string $code, int $meeting): JsonResponse
     {
-        $detail = $this->service->getMeetingDetail($code, $meeting);
+        $scheduleId = $request->filled('schedule_id') ? (int) $request->integer('schedule_id') : null;
+        $detail = $this->service->getMeetingDetail($code, $meeting, $scheduleId);
 
         return response()->json($detail);
     }
 
-    public function subjectMatrix(string $code): JsonResponse
+    public function subjectMatrix(Request $request, string $code): JsonResponse
     {
-        return response()->json($this->service->getSubjectMatrix($code));
+        $scheduleId = $request->filled('schedule_id') ? (int) $request->integer('schedule_id') : null;
+
+        return response()->json($this->service->getSubjectMatrix($code, $scheduleId));
     }
 
     public function saveMeetingAttendance(StoreJournalAttendanceRequest $request, LessonMeeting $meeting): JsonResponse

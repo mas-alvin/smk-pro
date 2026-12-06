@@ -1,14 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, usePage } from '@inertiajs/react';
 import { useDispatch, useSelector } from 'react-redux';
-import { Camera, Edit3, Eye, IdCard, Plus, Printer, Trash2, UserCheck, Users } from 'lucide-react';
+import { Camera, Edit3, Eye, IdCard, Plus, Radio, Trash2, UserCheck, Users } from 'lucide-react';
 import { toast } from 'react-toastify';
 import AppLayout from '../../../layouts/AppLayout';
 import PageHeader from '../../../components/common/PageHeader';
 import StatCard from '../../../components/common/StatCard';
 import DataTable from '../../../components/tables/DataTable';
 import Modal from '../../../components/common/Modal';
-import CardPrintModal from '../../../components/common/CardPrintModal';
 import { Badge, Button, Combobox, Input, Select, Tabs } from '../../../components/ui';
 import {
     patchStudentAfterMutation,
@@ -81,7 +80,9 @@ export default function CivitasSiswaIndex() {
     const [isTableLoading, setIsTableLoading] = useState(true);
 
     const [showModal, setShowModal] = useState(false);
-    const [printStudent, setPrintStudent] = useState(null);
+    const [pairingStudent, setPairingStudent] = useState(null);
+    const [pairingUid, setPairingUid] = useState('');
+    const pairingInputRef = useRef(null);
     const [isEditLoading, setIsEditLoading] = useState(false);
     const [editingId, setEditingId] = useState(null);
     const [formTab, setFormTab] = useState('personal');
@@ -423,11 +424,15 @@ export default function CivitasSiswaIndex() {
                     <div className="inline-flex items-center justify-end gap-1">
                         <button
                             type="button"
-                            title="Cetak Kartu Siswa"
-                            onClick={() => setPrintStudent(row.original)}
+                            title="Pairing / Scan Kartu RFID"
+                            onClick={() => {
+                                setPairingStudent(row.original);
+                                setPairingUid(row.original.rfid_uid === 'BELUM-TAUT' ? '' : (row.original.rfid_uid || ''));
+                                setTimeout(() => pairingInputRef.current?.focus(), 80);
+                            }}
                             className="p-1.5 rounded-sm text-slate-400 hover:text-purple-700 hover:bg-purple-50 transition-colors cursor-pointer"
                         >
-                            <Printer className="w-3.5 h-3.5" />
+                            <Radio className="w-3.5 h-3.5" />
                         </button>
                         <Link
                             href={`/civitas/siswa/${row.original.id}`}
@@ -795,12 +800,85 @@ export default function CivitasSiswaIndex() {
                 )}
             </Modal>
 
-            <CardPrintModal
-                open={Boolean(printStudent)}
-                onClose={() => setPrintStudent(null)}
-                person={printStudent}
-                targetType="STUDENT"
-            />
+            <Modal
+                open={Boolean(pairingStudent)}
+                onClose={() => setPairingStudent(null)}
+                title={`Pairing Kartu RFID — ${pairingStudent?.full_name || ''}`}
+                subtitle="Tempelkan kartu RFID pada USB reader (otomatis scan & Enter) atau ketik UID kartu secara manual."
+                maxWidth="max-w-md"
+            >
+                <form
+                    onSubmit={(e) => {
+                        e.preventDefault();
+                        if (!pairingStudent) return;
+                        runLocked(async () => {
+                            try {
+                                const res = await fetch(`/civitas/siswa/${pairingStudent.id}/rfid`, {
+                                    method: 'POST',
+                                    headers: {
+                                        'Content-Type': 'application/json',
+                                        Accept: 'application/json',
+                                        'X-CSRF-TOKEN': getCsrfToken(),
+                                    },
+                                    body: JSON.stringify({
+                                        rfid_uid: sanitizeCode(pairingUid, 40) || null,
+                                    }),
+                                });
+                                const json = await res.json();
+                                if (!res.ok) {
+                                    const firstErr = Object.values(json.errors || {})[0]?.[0];
+                                    throw new Error(firstErr || json.message || 'Gagal melakukan pairing RFID.');
+                                }
+                                dispatch(patchStudentAfterMutation({ summary: json.summary, detail: json.detail }));
+                                toast.success(json.message || 'Pairing RFID berhasil disimpan.');
+                                setPairingStudent(null);
+                            } catch (err) {
+                                toast.error(err.message || 'Gagal menyimpan pairing RFID.');
+                            }
+                        });
+                    }}
+                    className="space-y-4"
+                >
+                    <div className="rounded-sm border border-slate-200 bg-slate-50/70 p-3 text-xs space-y-1">
+                        <div className="font-semibold text-slate-800">{pairingStudent?.full_name}</div>
+                        <div className="text-slate-500">
+                            NISN: <span className="font-mono">{pairingStudent?.identity_number || '-'}</span> • Kelas: {pairingStudent?.class_name || '-'}
+                        </div>
+                        <div className="text-slate-500">
+                            UID Saat Ini: <span className="font-mono font-semibold text-slate-700">{pairingStudent?.rfid_uid || 'BELUM-TAUT'}</span>
+                        </div>
+                    </div>
+
+                    <Input
+                        ref={pairingInputRef}
+                        label="UID Kartu RFID (Scan atau Ketik)"
+                        placeholder="Tempelkan kartu pada RFID reader..."
+                        value={pairingUid}
+                        onChange={(e) => setPairingUid(e.target.value)}
+                    />
+
+                    <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-100">
+                        {pairingStudent?.rfid_uid && pairingStudent.rfid_uid !== 'BELUM-TAUT' ? (
+                            <Button
+                                type="button"
+                                variant="danger"
+                                size="sm"
+                                onClick={() => setPairingUid('')}
+                            >
+                                Kosongkan / Lepas
+                            </Button>
+                        ) : <span />}
+                        <div className="flex items-center gap-2">
+                            <Button type="button" variant="secondary" size="sm" onClick={() => setPairingStudent(null)}>
+                                Batal
+                            </Button>
+                            <Button type="submit" variant="primary" size="sm" leftIcon={Radio} loading={isLocked}>
+                                Simpan Pairing RFID
+                            </Button>
+                        </div>
+                    </div>
+                </form>
+            </Modal>
         </AppLayout>
     );
 }

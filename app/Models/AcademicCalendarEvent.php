@@ -30,6 +30,11 @@ class AcademicCalendarEvent extends Model
         'end_date',
         'affects_attendance',
         'attendance_impact_label',
+        'custom_min_check_in',
+        'custom_on_time_end',
+        'custom_max_check_in',
+        'custom_min_check_out',
+        'custom_max_check_out',
     ];
 
     /**
@@ -59,6 +64,11 @@ class AcademicCalendarEvent extends Model
         'end_date',
         'affects_attendance',
         'attendance_impact_label',
+        'custom_min_check_in',
+        'custom_on_time_end',
+        'custom_max_check_in',
+        'custom_min_check_out',
+        'custom_max_check_out',
         'description',
     ];
 
@@ -76,6 +86,11 @@ class AcademicCalendarEvent extends Model
         'end_date',
         'affects_attendance',
         'attendance_impact_label',
+        'custom_min_check_in',
+        'custom_on_time_end',
+        'custom_max_check_in',
+        'custom_min_check_out',
+        'custom_max_check_out',
         'description',
     ];
 

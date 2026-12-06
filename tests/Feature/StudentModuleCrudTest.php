@@ -57,10 +57,6 @@ class StudentModuleCrudTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('Civitas/Siswa/Index'));
 
-        $this->get(route('civitas.siswa.rfid'))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->component('Civitas/Siswa/Rfid'));
-
         $this->get(route('civitas.siswa.mutasi'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('Civitas/Siswa/Mutasi'));
