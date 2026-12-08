@@ -1,0 +1,119 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: smkpro-app
+    restart: on-failure
+    working_dir: /var/www/html
+    volumes:
+      - .:/var/www/html
+    environment:
+      APP_TIMEZONE: Asia/Jakarta
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_DATABASE: ${DB_DATABASE:-smk_pro}
+      DB_USERNAME: ${DB_USERNAME:-smk_pro}
+      DB_PASSWORD: ${DB_PASSWORD:-secret}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - smkpro-net
+
+  web:
+    image: nginx:1.27-alpine
+    container_name: smkpro-nginx
+    restart: on-failure
+    ports:
+      - "${APP_PORT:-8011}:80"
+    volumes:
+      - .:/var/www/html:ro
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - app
+    networks:
+      - smkpro-net
+
+  vite:
+    image: node:22-alpine
+    container_name: smkpro-vite
+    restart: on-failure
+    working_dir: /var/www/html
+    command: sh -c "npm install --no-audit --no-fund && npm run dev -- --host 0.0.0.0"
+    ports:
+      - "${VITE_PORT:-5173}:5173"
+    volumes:
+      - .:/var/www/html
+      - vite_node_modules:/var/www/html/node_modules
+    networks:
+      - smkpro-net
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: smkpro-postgres
+    restart: on-failure
+    ports:
+      - "${DB_FORWARD_PORT:-5432}:5432"
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-smk_pro}
+      POSTGRES_USER: ${DB_USERNAME:-smk_pro}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-secret}
+      TZ: Asia/Jakarta
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-smk_pro} -d ${DB_DATABASE:-smk_pro}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - smkpro-net
+
+  adminer:
+    image: adminer:4-standalone
+    container_name: smkpro-adminer
+    restart: on-failure
+    ports:
+      - "${ADMINER_PORT:-8080}:8080"
+    environment:
+      ADMINER_DEFAULT_SERVER: postgres
+      ADMINER_DESIGN: pepa-linha
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - smkpro-net
+
+  scheduler:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: smkpro-scheduler
+    restart: on-failure
+    working_dir: /var/www/html
+    command: php artisan schedule:work
+    volumes:
+      - .:/var/www/html
+    environment:
+      APP_TIMEZONE: Asia/Jakarta
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_DATABASE: ${DB_DATABASE:-smk_pro}
+      DB_USERNAME: ${DB_USERNAME:-smk_pro}
+      DB_PASSWORD: ${DB_PASSWORD:-secret}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - smkpro-net
+
+volumes:
+  pgdata:
+  vite_node_modules:
+
+networks:
+  smkpro-net:
+    driver: bridge
