@@ -109,7 +109,7 @@ services:
         condition: service_healthy
     networks:
       - smkpro-net
-
+  
 volumes:
   pgdata:
   vite_node_modules:

@@ -233,7 +233,7 @@ class AcademicCalendarEventService
             ->selectRaw('COUNT(*) as total_count')
             ->selectRaw("SUM(CASE WHEN event_type = 'PKL' THEN 1 ELSE 0 END) as pkl_count")
             ->selectRaw("SUM(CASE WHEN event_type = 'EXAM' THEN 1 ELSE 0 END) as exam_count")
-            ->selectRaw('SUM(CASE WHEN affects_attendance = 1 THEN 1 ELSE 0 END) as rfid_exception_count')
+            ->selectRaw('SUM(CASE WHEN affects_attendance = TRUE THEN 1 ELSE 0 END) as rfid_exception_count')
             ->first();
 
         return [
