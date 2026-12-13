@@ -188,6 +188,7 @@ function SidebarContent({ mobile = false }) {
         isPath('/presensi/siswa') || isPath('/presensi/mapel') || isPath('/presensi/guru');
     const isPresensiRfidActive =
         isPath('/presensi/rfid') ||
+        isPath('/presensi/timeline') ||
         isPath('/presensi/gate') ||
         isPath('/presensi/jadwal') ||
         isPath('/presensi/otomatis') ||
@@ -396,6 +397,9 @@ function SidebarContent({ mobile = false }) {
                 >
                     <SidebarSubItem href="/presensi/rfid" active={isPath('/presensi/rfid')} onClick={closeMobile}>
                         Presensi RFID Gerbang
+                    </SidebarSubItem>
+                    <SidebarSubItem href="/presensi/timeline" active={isPath('/presensi/timeline')} onClick={closeMobile}>
+                        Stand Absen (Timeline)
                     </SidebarSubItem>
                     <SidebarSubItem href="/presensi/gate" active={isPath('/presensi/gate')} onClick={closeMobile}>
                         Terminal Gerbang

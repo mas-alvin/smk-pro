@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AcademicCalendarEvent;
 use App\Models\AcademicYear;
 use App\Models\Attendance;
 use App\Models\AttendanceDevice;
@@ -11,6 +12,7 @@ use App\Models\NotificationLog;
 use App\Models\Person;
 use App\Models\PersonCredential;
 use App\Models\Semester;
+use App\Models\SystemSetting;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -396,7 +398,12 @@ class GateAttendanceService
             return [
                 'ok' => true,
                 'message' => "Tap {$data['event_type']} berhasil untuk {$person->full_name}.",
-                'event' => $event->load(['person:id,full_name,person_type,unit_placement', 'device:id,device_code,device_name,location_description']),
+                'event' => $event->load([
+                    'person:id,full_name,person_type,unit_placement',
+                    'person.activeClassEnrollment:id,person_id,class_id',
+                    'person.activeClassEnrollment.schoolClass:id,class_name',
+                    'device:id,device_code,device_name,location_description',
+                ]),
                 'attendance' => $attendance,
             ];
         });
@@ -484,6 +491,201 @@ class GateAttendanceService
 
         return [
             'device' => $updated,
+        ];
+    }
+
+    /**
+     * Ambil snapshot data real-time untuk dashboard stand absen (timeline).
+     *
+     * @return array<string, mixed>
+     */
+    public function getTimelineDashboardData(): array
+    {
+        $now = now();
+        $today = $now->toDateString();
+
+        $settings = SystemSetting::query()
+            ->whereIn('setting_key', ['school_name', 'institution_name', 'school_address', 'institution_address'])
+            ->pluck('setting_value', 'setting_key');
+
+        $schoolName = (string) ($settings['school_name'] ?? $settings['institution_name'] ?? 'SMK PRO');
+        $schoolAddress = (string) ($settings['school_address'] ?? $settings['institution_address'] ?? 'Sistem Presensi Digital Terpadu');
+
+        $rule = AttendanceRule::query()
+            ->where('person_type', 'STUDENT')
+            ->where('status', 'ACTIVE')
+            ->first();
+
+        $specialEvent = AcademicCalendarEvent::query()
+            ->whereDate('start_date', '<=', $today)
+            ->whereDate('end_date', '>=', $today)
+            ->where(function ($q): void {
+                $q->where('affects_attendance', true)
+                    ->orWhere('event_type', 'EXAM');
+            })
+            ->orderBy('id')
+            ->first();
+
+        $isHoliday = $specialEvent && $specialEvent->event_type === 'HOLIDAY' && $specialEvent->affects_attendance;
+
+        $totalStudents = Person::query()
+            ->where('person_type', 'STUDENT')
+            ->where('status', 'ACTIVE')
+            ->count();
+
+        $todayAttendances = Attendance::query()
+            ->select([
+                'id',
+                'person_id',
+                'attendance_date',
+                'first_check_in_at',
+                'last_check_out_at',
+                'attendance_status',
+                'updated_at',
+            ])
+            ->with([
+                'person:id,full_name,person_type',
+                'person.activeClassEnrollment:id,person_id,class_id',
+                'person.activeClassEnrollment.schoolClass:id,class_name',
+            ])
+            ->whereDate('attendance_date', $today)
+            ->whereHas('person', fn ($q) => $q->where('person_type', 'STUDENT'))
+            ->orderByDesc('updated_at')
+            ->get();
+
+        $minCheckOut = $specialEvent?->custom_min_check_out ?: ($rule?->min_check_out ?? '15:00:00');
+        $onTimeEnd = $specialEvent?->custom_on_time_end ?: ($rule?->on_time_end ?? '07:00:00');
+
+        $alpaList = [];
+        $izinSakitList = [];
+        $tepatList = [];
+        $terlambatList = [];
+
+        $alpaCount = 0;
+        $izinCount = 0;
+        $sakitCount = 0;
+        $hadirCount = 0;
+        $keluarCount = 0;
+        $tepatInCount = 0;
+        $terlambatCount = 0;
+        $tepatOutCount = 0;
+        $lebihAwalCount = 0;
+
+        foreach ($todayAttendances as $att) {
+            $status = (string) $att->attendance_status;
+            $checkIn = $att->first_check_in_at?->format('H:i:s');
+            $checkOut = $att->last_check_out_at?->format('H:i:s');
+            $item = [
+                'id' => $att->id,
+                'person_id' => $att->person_id,
+                'name' => $att->person?->full_name ?? 'Siswa',
+                'class_name' => $att->person?->activeClassEnrollment?->schoolClass?->class_name ?? '-',
+                'check_in' => $checkIn,
+                'check_out' => $checkOut,
+                'status' => $status,
+                'time' => $checkIn ?? $att->updated_at?->format('H:i:s') ?? '--:--:--',
+            ];
+
+            if ($status === 'ABSENT') {
+                $alpaCount++;
+                $alpaList[] = $item;
+            } elseif ($status === 'SICK') {
+                $sakitCount++;
+                $item['badge'] = 'SAKIT';
+                $izinSakitList[] = $item;
+            } elseif (in_array($status, ['LEAVE', 'EXCUSED', 'OFFICIAL_DUTY'], true)) {
+                $izinCount++;
+                $item['badge'] = $status === 'OFFICIAL_DUTY' ? 'DINAS' : 'IZIN';
+                $izinSakitList[] = $item;
+            } elseif ($status === 'LATE') {
+                $hadirCount++;
+                $terlambatCount++;
+                $terlambatList[] = $item;
+            } else {
+                $hadirCount++;
+                $tepatInCount++;
+                $tepatList[] = $item;
+            }
+
+            if ($checkOut !== null) {
+                $keluarCount++;
+                if ($minCheckOut && $checkOut < $minCheckOut) {
+                    $lebihAwalCount++;
+                } else {
+                    $tepatOutCount++;
+                }
+            }
+        }
+
+        $belumHadirCount = max(0, $totalStudents - $hadirCount - $alpaCount - $izinCount - $sakitCount);
+        $belumKeluarCount = max(0, $hadirCount - $keluarCount);
+
+        $announcements = AcademicCalendarEvent::query()
+            ->select(['id', 'title', 'event_type', 'start_date', 'end_date', 'description'])
+            ->whereDate('end_date', '>=', $today)
+            ->whereDate('start_date', '<=', $now->copy()->addDays(14)->toDateString())
+            ->orderBy('start_date')
+            ->limit(10)
+            ->get()
+            ->map(fn (AcademicCalendarEvent $ev): array => [
+                'id' => $ev->id,
+                'badge' => match ($ev->event_type) {
+                    'EXAM' => 'UJIAN',
+                    'PKL' => 'PKL',
+                    'HOLIDAY' => 'LIBUR',
+                    default => 'AGENDA',
+                },
+                'title' => $ev->title,
+                'description' => $ev->description ?: 'Informasi resmi kalender akademik sekolah.',
+                'date_label' => Carbon::parse($ev->start_date)->locale('id')->translatedFormat('d F Y'),
+            ])
+            ->values()
+            ->all();
+
+        return [
+            'school' => [
+                'name' => $schoolName,
+                'address' => $schoolAddress,
+            ],
+            'server_time' => $now->toIso8601String(),
+            'schedule' => [
+                'min_check_in' => $specialEvent?->custom_min_check_in ?: ($rule?->min_check_in ?? '05:30:00'),
+                'on_time_end' => $onTimeEnd,
+                'max_check_in' => $specialEvent?->custom_max_check_in ?: ($rule?->max_check_in ?? '09:00:00'),
+                'min_check_out' => $minCheckOut,
+                'max_check_out' => $specialEvent?->custom_max_check_out ?: ($rule?->max_check_out ?? '17:00:00'),
+                'is_holiday' => $isHoliday,
+                'special_event' => $specialEvent && ! $isHoliday ? [
+                    'title' => $specialEvent->title,
+                    'event_type' => $specialEvent->event_type,
+                    'target_time' => $specialEvent->custom_max_check_out ?: $minCheckOut,
+                ] : null,
+            ],
+            'stats' => [
+                'total' => $totalStudents,
+                'alpa' => $alpaCount,
+                'izin' => $izinCount,
+                'sakit' => $sakitCount,
+                'hadir' => $hadirCount,
+                'keluar' => $keluarCount,
+                'belum_hadir' => $belumHadirCount,
+                'belum_keluar' => $belumKeluarCount,
+                'tepat_in' => $tepatInCount,
+                'tepat_out' => $tepatOutCount,
+                'terlambat' => $terlambatCount,
+                'lebih_awal' => $lebihAwalCount,
+                'sp_total' => $specialEvent && ! $isHoliday ? $totalStudents : 0,
+                'sp_hadir' => $specialEvent && ! $isHoliday ? $hadirCount : 0,
+                'sp_belum' => $specialEvent && ! $isHoliday ? $belumHadirCount : 0,
+                'sp_keluar' => $specialEvent && ! $isHoliday ? $keluarCount : 0,
+            ],
+            'announcements' => $announcements,
+            'timelines' => [
+                'alpa' => $alpaList,
+                'izin_sakit' => $izinSakitList,
+                'tepat' => $tepatList,
+                'terlambat' => $terlambatList,
+            ],
         ];
     }
 
