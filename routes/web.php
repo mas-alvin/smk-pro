@@ -231,6 +231,8 @@ Route::prefix('presensi')->name('presensi.')->group(function () {
     Route::get('/mapel/{code}/pertemuan/{meeting}', [LessonJournalController::class, 'showMeeting'])->whereNumber('meeting')->name('mapel.meeting');
 
     Route::get('/rfid', [GateAttendanceController::class, 'rfid'])->name('rfid');
+    Route::get('/timeline', [GateAttendanceController::class, 'timeline'])->name('timeline');
+    Route::get('/timeline/data', [GateAttendanceController::class, 'timelineData'])->name('timeline.data');
     Route::get('/gate', [GateAttendanceController::class, 'gate'])->name('gate');
     Route::get('/gate/records', [GateAttendanceController::class, 'gateRecords'])->name('gate.records');
     Route::post('/gate/tap', [GateAttendanceController::class, 'tap'])->name('gate.tap');

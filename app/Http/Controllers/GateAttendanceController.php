@@ -42,6 +42,18 @@ class GateAttendanceController extends Controller
         return Inertia::render('Presensi/TerminalGate');
     }
 
+    public function timeline(): Response
+    {
+        return Inertia::render('Presensi/Timeline', [
+            'initialData' => $this->service->getTimelineDashboardData(),
+        ]);
+    }
+
+    public function timelineData(): JsonResponse
+    {
+        return response()->json($this->service->getTimelineDashboardData());
+    }
+
     public function dailyRecords(Request $request): JsonResponse
     {
         $result = $this->service->getDailyAttendances($request->only([
@@ -162,9 +174,16 @@ class GateAttendanceController extends Controller
             ], 422);
         }
 
+        $attendance = $result['attendance'] ?? null;
+
         return response()->json([
             'message' => $result['message'],
             'event' => $result['event'],
+            'attendance' => $attendance ? [
+                'attendance_status' => $attendance->attendance_status,
+                'first_check_in_at' => $attendance->first_check_in_at?->format('H:i:s'),
+                'last_check_out_at' => $attendance->last_check_out_at?->format('H:i:s'),
+            ] : null,
         ], 201);
     }
 
