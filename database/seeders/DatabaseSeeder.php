@@ -17,7 +17,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             SystemSettingsModuleSeeder::class,
             CleanMasterSeeder::class,
-            BackofficeSyncSeeder::class,
+            BackofficeDatacenterSyncSeeder::class,
         ]);
     }
 }

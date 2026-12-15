@@ -14,17 +14,16 @@ use App\Models\HomeroomAssignment;
 use App\Models\Major;
 use App\Models\PermissionType;
 use App\Models\Person;
-use App\Models\PersonCredential;
 use App\Models\RbacRole;
 use App\Models\RbacUserRole;
 use App\Models\SchoolClass;
 use App\Models\Semester;
-use App\Models\StaffProfile;
 use App\Models\StudentProfile;
 use App\Models\Subject;
 use App\Models\TeacherProfile;
 use App\Models\User;
 use App\Models\ViolationCategory;
+use App\Services\DatacenterSyncService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
 
@@ -97,142 +96,24 @@ class CleanMasterSeeder extends Seeder
             ],
         );
 
-        // 4. Guru (terdaftar di tahun ajaran sekarang)
-        $teacherDefs = [
-            ['Ahmad Fauzi, S.Kom., M.T.', 'L', 'Putra', 'Pemrograman Web & Basis Data'],
-            ['Budi Santoso, S.T.', 'L', 'Putra', 'Pemrograman Gim & Mobile'],
-            ['Hendra Wijaya, S.Pd.', 'L', 'Putra', 'Matematika Terapan'],
-            ['M. Arif Rahman, S.Ag.', 'L', 'Putra', 'Pendidikan Agama Islam'],
-            ['Rizky Pratama, S.Kom.', 'L', 'Putra', 'Jaringan & Cloud Computing'],
-            ['Dedi Kurniawan, S.Pd.', 'L', 'Putra', 'Bahasa Indonesia'],
-            ['Fajar Nugroho, S.Pd.', 'L', 'Putra', 'Pendidikan Jasmani'],
-            ['Imam Syafi\'i, S.Pd.', 'L', 'Putra', 'Bahasa Inggris'],
-            ['Siti Nurhaliza, S.Pd.', 'P', 'Putri', 'Bahasa Inggris'],
-            ['Dewi Sartika, S.Sn.', 'P', 'Putri', 'Desain Busana & Pola'],
-            ['Rina Wulandari, S.Kom.', 'P', 'Putri', 'Pemrograman Berorientasi Objek'],
-            ['Nurul Hidayah, S.Pd.', 'P', 'Putri', 'Matematika Terapan'],
-            ['Fatimah Az-Zahra, S.Pd.I.', 'P', 'Putri', 'Pendidikan Agama Islam'],
-            ['Kartika Sari, S.Sn.', 'P', 'Putri', 'Teknologi Menjahit & Tekstil'],
-            ['Lestari Putri, S.Pd.', 'P', 'Putri', 'Bahasa Indonesia'],
-            ['Ayu Permatasari, S.Kom.', 'P', 'Putri', 'Desain Antarmuka UI/UX'],
-            ['Maya Puspita, S.Pd.', 'P', 'Putri', 'PKK & Kewirausahaan'],
-            ['Ustadz Hanif, S.Psi.', 'L', 'Putra', 'Bimbingan Konseling'],
-        ];
-
-        $teacherCities = ['Surabaya', 'Malang', 'Sidoarjo', 'Gresik', 'Pasuruan', 'Mojokerto', 'Jombang', 'Kediri'];
-        $teacherStreets = [
-            'Jl. Ahmad Yani No. 12',
-            'Jl. Diponegoro No. 45',
-            'Jl. Sudirman No. 88',
-            'Jl. Merdeka Selatan No. 19',
-            'Jl. KH. Hasyim Asy\'ari No. 7',
-            'Jl. Sunan Ampel No. 23',
-        ];
-
-        $teachers = [];
-        foreach ($teacherDefs as $idx => [$name, $gender, $campus, $subject]) {
-            $unitUuid = $campus === 'Putra' ? '11111111-1111-4111-8111-111111111101' : '22222222-2222-4222-8222-222222222202';
-            $nip = '1988'.str_pad((string) ($idx + 101), 14, '0', STR_PAD_LEFT);
-            $city = $teacherCities[$idx % count($teacherCities)];
-            $street = $teacherStreets[$idx % count($teacherStreets)];
-            $birthYear = 1982 + ($idx % 12);
-            $birthMonth = str_pad((string) (($idx % 12) + 1), 2, '0', STR_PAD_LEFT);
-            $birthDay = str_pad((string) (($idx % 25) + 1), 2, '0', STR_PAD_LEFT);
-            $phone = '0813'.str_pad((string) (50000000 + $idx), 8, '0', STR_PAD_LEFT);
-            $ssoSlug = Str::slug(explode(',', $name)[0], '.');
-
-            $person = Person::query()->firstOrCreate(
-                ['identity_number' => $nip],
-                [
-                    'central_user_uuid' => (string) Str::uuid(),
-                    'educational_unit_uuid' => $unitUuid,
-                    'unit_code' => $campus === 'Putra' ? 'UNIT-SMK-PA' : 'UNIT-SMK-PI',
-                    'unit_placement' => $campus,
-                    'person_type' => 'TEACHER',
-                    'full_name' => $name,
-                    'gender' => $gender,
-                    'guardian_phone' => $phone,
-                    'status' => 'ACTIVE',
-                ],
-            );
-            TeacherProfile::query()->updateOrCreate(
-                ['person_id' => $person->id],
-                [
-                    'teacher_category' => 'GURU_TETAP',
-                    'main_subject' => $subject,
-                    'role_title' => 'Guru Pengampu',
-                    'phone' => $phone,
-                    'education' => str_contains($name, 'M.T.') ? 'S2 Teknik Informatika' : 'S1 Pendidikan / Kejuruan',
-                    'employment_status' => 'GTY',
-                    'join_year' => '2024',
-                    'birth_place' => $city,
-                    'birth_date' => "{$birthYear}-{$birthMonth}-{$birthDay}",
-                    'address' => "{$street}, {$city}, Jawa Timur",
-                    'sso_account' => "{$ssoSlug}@smkpro.sch.id",
-                    'cross_campus' => false,
-                ],
-            );
-            PersonCredential::query()->firstOrCreate(
-                ['person_id' => $person->id, 'credential_type' => 'RFID'],
-                [
-                    'credential_value' => 'RFID-GRU-'.str_pad((string) ($idx + 1), 4, '0', STR_PAD_LEFT),
-                    'is_active' => true,
-                    'status' => 'ACTIVE',
-                    'issued_at' => now(),
-                ],
-            );
-            $teachers[] = $person;
-        }
-
-        // Pengurus / Staf
-        $staffDefs = [
-            ['H. Mulyadi, S.E.', 'L', 'Putra', 'Kepala Tata Usaha'],
-            ['Siti Aminah, A.Md.', 'P', 'Putri', 'Staf Administrasi & Keuangan'],
-        ];
-        foreach ($staffDefs as $idx => [$name, $gender, $campus, $roleTitle]) {
-            $unitUuid = $campus === 'Putra' ? '11111111-1111-4111-8111-111111111101' : '22222222-2222-4222-8222-222222222202';
-            $person = Person::query()->firstOrCreate(
-                ['identity_number' => 'STF-2026-0'.($idx + 1)],
-                [
-                    'central_user_uuid' => (string) Str::uuid(),
-                    'educational_unit_uuid' => $unitUuid,
-                    'unit_code' => $campus === 'Putra' ? 'UNIT-SMK-PA' : 'UNIT-SMK-PI',
-                    'unit_placement' => $campus,
-                    'person_type' => 'STAFF',
-                    'full_name' => $name,
-                    'gender' => $gender,
-                    'status' => 'ACTIVE',
-                ],
-            );
-            StaffProfile::query()->firstOrCreate(
-                ['person_id' => $person->id],
-                [
-                    'position_title' => $roleTitle,
-                    'work_unit' => 'Tata Usaha',
-                    'campus_location' => $campus,
-                    'duty_status' => 'ACTIVE',
-                ],
-            );
-        }
-
-        // 5. Mata Pelajaran
+        // 4. Mata Pelajaran
         $subjectDefs = [
-            ['UMM-PAI', 'Pendidikan Agama & Budi Pekerti', null, 'UMUM', 3, 'M. Arif Rahman, S.Ag.'],
-            ['UMM-BIND', 'Bahasa Indonesia', null, 'UMUM', 3, 'Dedi Kurniawan, S.Pd.'],
-            ['UMM-BING', 'Bahasa Inggris', null, 'UMUM', 3, 'Siti Nurhaliza, S.Pd.'],
-            ['UMM-MTK', 'Matematika Terapan', null, 'UMUM', 4, 'Hendra Wijaya, S.Pd.'],
-            ['UMM-PJOK', 'Pendidikan Jasmani & Olahraga', null, 'UMUM', 2, 'Fajar Nugroho, S.Pd.'],
-            ['UMM-PKK', 'Projek Kreatif & Kewirausahaan', null, 'UMUM', 3, 'Maya Puspita, S.Pd.'],
-            ['PPLG-WEB', 'Pemrograman Web & API', $pplg->id, 'KEJURUAN', 6, 'Ahmad Fauzi, S.Kom., M.T.'],
-            ['PPLG-PBO', 'Pemrograman Berorientasi Objek', $pplg->id, 'KEJURUAN', 4, 'Rina Wulandari, S.Kom.'],
-            ['PPLG-DB', 'Basis Data & SQL', $pplg->id, 'KEJURUAN', 4, 'Ahmad Fauzi, S.Kom., M.T.'],
-            ['PPLG-GIM', 'Pengembangan Gim & Mobile', $pplg->id, 'KEJURUAN', 4, 'Budi Santoso, S.T.'],
-            ['PPLG-UIUX', 'Desain Antarmuka UI/UX', $pplg->id, 'KEJURUAN', 3, 'Ayu Permatasari, S.Kom.'],
-            ['PPLG-CLD', 'Infrastruktur Cloud & DevOps', $pplg->id, 'KEJURUAN', 3, 'Rizky Pratama, S.Kom.'],
-            ['TBS-POLA', 'Pembuatan Pola & Desain Busana', $tbs->id, 'KEJURUAN', 6, 'Dewi Sartika, S.Sn.'],
-            ['TBS-JAHIT', 'Teknologi Menjahit Industri', $tbs->id, 'KEJURUAN', 6, 'Kartika Sari, S.Sn.'],
-            ['TBS-TEKSTIL', 'Pengetahuan Bahan Tekstil', $tbs->id, 'KEJURUAN', 4, 'Kartika Sari, S.Sn.'],
-            ['TBS-BUTIK', 'Produksi Busana Butik & Kebaya', $tbs->id, 'KEJURUAN', 4, 'Dewi Sartika, S.Sn.'],
+            ['UMM-PAI', 'Pendidikan Agama & Budi Pekerti', null, 'UMUM', 3, 'Guru PAI'],
+            ['UMM-BIND', 'Bahasa Indonesia', null, 'UMUM', 3, 'Guru Bahasa Indonesia'],
+            ['UMM-BING', 'Bahasa Inggris', null, 'UMUM', 3, 'Guru Bahasa Inggris'],
+            ['UMM-MTK', 'Matematika Terapan', null, 'UMUM', 4, 'Guru Matematika'],
+            ['UMM-PJOK', 'Pendidikan Jasmani & Olahraga', null, 'UMUM', 2, 'Guru PJOK'],
+            ['UMM-PKK', 'Projek Kreatif & Kewirausahaan', null, 'UMUM', 3, 'Guru PKK'],
+            ['PPLG-WEB', 'Pemrograman Web & API', $pplg->id, 'KEJURUAN', 6, 'Guru Produktif RPL'],
+            ['PPLG-PBO', 'Pemrograman Berorientasi Objek', $pplg->id, 'KEJURUAN', 4, 'Guru Produktif RPL'],
+            ['PPLG-DB', 'Basis Data & SQL', $pplg->id, 'KEJURUAN', 4, 'Guru Produktif RPL'],
+            ['PPLG-GIM', 'Pengembangan Gim & Mobile', $pplg->id, 'KEJURUAN', 4, 'Guru Produktif RPL'],
+            ['PPLG-UIUX', 'Desain Antarmuka UI/UX', $pplg->id, 'KEJURUAN', 3, 'Guru Produktif RPL'],
+            ['PPLG-CLD', 'Infrastruktur Cloud & DevOps', $pplg->id, 'KEJURUAN', 3, 'Guru Produktif RPL'],
+            ['TBS-POLA', 'Pembuatan Pola & Desain Busana', $tbs->id, 'KEJURUAN', 6, 'Guru Produktif TBS'],
+            ['TBS-JAHIT', 'Teknologi Menjahit Industri', $tbs->id, 'KEJURUAN', 6, 'Guru Produktif TBS'],
+            ['TBS-TEKSTIL', 'Pengetahuan Bahan Tekstil', $tbs->id, 'KEJURUAN', 4, 'Guru Produktif TBS'],
+            ['TBS-BUTIK', 'Produksi Busana Butik & Kebaya', $tbs->id, 'KEJURUAN', 4, 'Guru Produktif TBS'],
         ];
 
         $subjects = [];
@@ -250,172 +131,152 @@ class CleanMasterSeeder extends Seeder
             );
         }
 
-        // 6. Rombel & Siswa (PPLG Putra 1-3, PPLG Putri 1-3, TBS Putri 1-3)
-        $classSpecs = [
-            ['PPLG-PA-10', 'X PPLG Putra', 10, 'Putra', $pplg->id, 27],
-            ['PPLG-PA-11', 'XI PPLG Putra', 11, 'Putra', $pplg->id, 26],
-            ['PPLG-PA-12', 'XII PPLG Putra', 12, 'Putra', $pplg->id, 28],
-            ['PPLG-PI-10', 'X PPLG Putri', 10, 'Putri', $pplg->id, 27],
-            ['PPLG-PI-11', 'XI PPLG Putri', 11, 'Putri', $pplg->id, 26],
-            ['PPLG-PI-12', 'XII PPLG Putri', 12, 'Putri', $pplg->id, 28],
-            ['TBS-PI-10', 'X TBS Putri', 10, 'Putri', $tbs->id, 26],
-            ['TBS-PI-11', 'XI TBS Putri', 11, 'Putri', $tbs->id, 27],
-            ['TBS-PI-12', 'XII TBS Putri', 12, 'Putri', $tbs->id, 25],
-        ];
+        // 5. Sinkronisasi Civitas (Siswa, Guru, Staf) & Rombel langsung dari Data Center Backoffice
+        $syncResult = app(DatacenterSyncService::class)->syncAllFromDatacenter(pruneNonMatching: true);
 
-        $maleNames = ['Ahmad', 'Randi', 'Faris', 'Bagus', 'Ilham', 'Zaky', 'Rizki', 'Fajar', 'Dimas', 'Reza', 'Hafiz', 'Arif', 'Naufal', 'Bayu', 'Dani'];
-        $femaleNames = ['Aisyah', 'Salsa', 'Siti', 'Putri', 'Dewi', 'Nadia', 'Zahra', 'Fitri', 'Kartika', 'Rahma', 'Indah', 'Lestari', 'Maya', 'Nisa', 'Rina'];
-        $lastNames = ['Pratama', 'Hidayatullah', 'Saputra', 'Ramadhani', 'Azzahra', 'Setiawan', 'Fauzan', 'Kurniawan', 'Nugroho', 'Salsabila'];
+        // Fallback minimal khusus environment PHPUnit terisolasi tanpa koneksi db_simponi
+        if (! $syncResult['ok'] && app()->runningUnitTests()) {
+            $testTeacher = Person::query()->firstOrCreate(
+                ['identity_number' => 'TEST-GRU-001'],
+                [
+                    'central_user_uuid' => (string) Str::uuid(),
+                    'educational_unit_uuid' => DatacenterSyncService::UNIT_UUID_PUTRA,
+                    'unit_code' => 'UNIT-SMK-PA',
+                    'unit_placement' => 'Putra',
+                    'person_type' => 'TEACHER',
+                    'full_name' => 'Guru Uji Terisolasi',
+                    'gender' => 'L',
+                    'guardian_phone' => '081300000001',
+                    'status' => 'ACTIVE',
+                ],
+            );
+            TeacherProfile::query()->firstOrCreate(
+                ['person_id' => $testTeacher->id],
+                [
+                    'teacher_category' => 'Pendidik (Guru)',
+                    'main_subject' => 'Rekayasa Perangkat Lunak',
+                    'role_title' => 'Guru Mata Pelajaran',
+                    'phone' => '081300000001',
+                    'education' => 'S1',
+                    'employment_status' => 'GTY',
+                    'join_year' => '2024',
+                    'birth_place' => 'Pamekasan',
+                    'birth_date' => '1990-01-01',
+                    'address' => 'Pamekasan, Jawa Timur',
+                ],
+            );
 
-        $counselor = $teachers[count($teachers) - 1];
-        $currClasses = [];
+            $testClass = SchoolClass::query()->firstOrCreate(
+                ['academic_year_id' => $currYear->id, 'campus_unit' => 'Putra', 'class_code' => 'X-RPL-A'],
+                [
+                    'class_uuid' => (string) Str::uuid(),
+                    'major_id' => $pplg->id,
+                    'class_name' => 'X RPL A',
+                    'grade_level' => 'X',
+                    'homeroom_teacher_name' => $testTeacher->full_name,
+                    'capacity' => 36,
+                    'students_count' => 1,
+                    'status' => 'ACTIVE',
+                ],
+            );
 
-        foreach ([$currYear] as $yearObj) {  // HANYA 2026/2027 GANJIL
-            $yearPrefix = '26';
-            $isCurr = true;
+            $testStudent = Person::query()->firstOrCreate(
+                ['identity_number' => 'TEST-SIS-001'],
+                [
+                    'central_user_uuid' => (string) Str::uuid(),
+                    'educational_unit_uuid' => DatacenterSyncService::UNIT_UUID_PUTRA,
+                    'unit_code' => 'UNIT-SMK-PA',
+                    'unit_placement' => 'Putra',
+                    'person_type' => 'STUDENT',
+                    'full_name' => 'Siswa Uji Terisolasi',
+                    'gender' => 'L',
+                    'guardian_phone' => '085200000001',
+                    'status' => 'ACTIVE',
+                ],
+            );
+            StudentProfile::query()->firstOrCreate(
+                ['person_id' => $testStudent->id],
+                [
+                    'birth_place' => 'Pamekasan',
+                    'birth_date' => '2009-01-01',
+                    'religion' => 'Islam',
+                    'phone' => '085200000001',
+                    'address' => 'Pamekasan, Jawa Timur',
+                    'entry_year' => '2026',
+                ],
+            );
+            ClassStudent::query()->firstOrCreate(
+                ['academic_year_id' => $currYear->id, 'class_id' => $testClass->id, 'person_id' => $testStudent->id],
+                ['start_date' => $currYear->start_date, 'enrollment_status' => 'ACTIVE'],
+            );
+        }
 
-            foreach ($classSpecs as $cIdx => [$codeSuffix, $className, $grade, $campus, $majorId, $studentCount]) {
-                $teacher = $teachers[$cIdx % (count($teachers) - 1)];
-                $fullClassCode = "{$yearPrefix}-{$codeSuffix}";
-                $fullClassName = $isCurr ? $className : "$className ({$yearObj->name})";
+        // 6. Plotting Wali Kelas & Jadwal KBM untuk kelas yang sudah tersinkronisasi
+        $teachers = Person::query()->where('person_type', 'TEACHER')->orderBy('id')->get();
+        $activeClasses = SchoolClass::query()
+            ->where('academic_year_id', $currYear->id)
+            ->where('status', 'ACTIVE')
+            ->orderBy('id')
+            ->get();
 
-                $schoolClass = SchoolClass::query()->firstOrCreate(
-                    ['class_code' => $fullClassCode],
-                    [
-                        'class_uuid' => (string) Str::uuid(),
-                        'academic_year_id' => $yearObj->id,
-                        'major_id' => $majorId,
-                        'class_name' => $fullClassName,
-                        'grade_level' => $grade,
-                        'campus_unit' => $campus,
-                        'homeroom_teacher_name' => $teacher->full_name,
-                        'capacity' => 30,
-                        'students_count' => $studentCount,
-                        'status' => $isCurr ? 'ACTIVE' : 'ARCHIVED',
-                    ],
-                );
+        if ($teachers->isNotEmpty() && $activeClasses->isNotEmpty()) {
+            $counselor = $teachers->last();
 
-                // Plotting Wali Kelas (diperbolehkan)
+            foreach ($activeClasses as $cIdx => $schoolClass) {
+                $teacher = $teachers[$cIdx % $teachers->count()];
+                if ($schoolClass->homeroom_teacher_name === 'Belum Ditentukan') {
+                    $schoolClass->update(['homeroom_teacher_name' => $teacher->full_name]);
+                }
+
                 HomeroomAssignment::query()->firstOrCreate(
-                    ['class_id' => $schoolClass->id, 'academic_year_id' => $yearObj->id],
+                    ['class_id' => $schoolClass->id, 'academic_year_id' => $currYear->id],
                     [
                         'assignment_uuid' => (string) Str::uuid(),
                         'homeroom_person_id' => $teacher->id,
                         'counselor_person_id' => $counselor->id,
-                        'sk_number' => "SK-WK/{$yearPrefix}/0".($cIdx + 1),
-                        'start_date' => $yearObj->start_date,
-                        'end_date' => $yearObj->end_date,
-                        'is_active' => $isCurr,
+                        'sk_number' => 'SK-WK/26/0'.($cIdx + 1),
+                        'start_date' => $currYear->start_date,
+                        'end_date' => $currYear->end_date,
+                        'is_active' => true,
                     ],
                 );
-
-                if ($isCurr) {
-                    $currClasses[$codeSuffix] = $schoolClass;
-                }
-
-                $existingCount = ClassStudent::query()->where('class_id', $schoolClass->id)->count();
-                if ($existingCount === 0) {
-                    $unitUuid = $campus === 'Putra' ? '11111111-1111-4111-8111-111111111101' : '22222222-2222-4222-8222-222222222202';
-                    $firstPool = $campus === 'Putra' ? $maleNames : $femaleNames;
-
-                    for ($s = 1; $s <= $studentCount; $s++) {
-                        $nisn = "00{$yearPrefix}".str_pad((string) ($cIdx + 1), 2, '0', STR_PAD_LEFT).str_pad((string) $s, 4, '0', STR_PAD_LEFT);
-                        $fullName = $firstPool[($s + $cIdx) % count($firstPool)].' '.$lastNames[($s * 3 + $cIdx) % count($lastNames)].' '.$s;
-                        $birthCities = ['Surabaya', 'Sidoarjo', 'Malang', 'Pasuruan', 'Gresik', 'Lamongan', 'Mojokerto', 'Kediri', 'Blitar', 'Jember'];
-                        $guardianJobs = ['Wiraswasta', 'Guru', 'Pegawai Swasta', 'Petani', 'Pedagang', 'ASN / PNS'];
-                        $city = $birthCities[($s + $cIdx) % count($birthCities)];
-                        $birthYear = 2008 + (12 - $grade);
-                        $birthMonth = str_pad((string) ((($s + $cIdx) % 12) + 1), 2, '0', STR_PAD_LEFT);
-                        $birthDay = str_pad((string) ((($s * 2) % 28) + 1), 2, '0', STR_PAD_LEFT);
-                        $studentPhone = '0857'.str_pad((string) ($cIdx * 1000 + $s), 8, '0', STR_PAD_LEFT);
-
-                        $student = Person::query()->create([
-                            'central_user_uuid' => (string) Str::uuid(),
-                            'educational_unit_uuid' => $unitUuid,
-                            'unit_code' => $campus === 'Putra' ? 'UNIT-SMK-PA' : 'UNIT-SMK-PI',
-                            'unit_placement' => $campus,
-                            'person_type' => 'STUDENT',
-                            'full_name' => $fullName,
-                            'gender' => $campus === 'Putra' ? 'L' : 'P',
-                            'identity_number' => $nisn,
-                            'guardian_phone' => '0812'.str_pad((string) ($cIdx * 100 + $s), 8, '0', STR_PAD_LEFT),
-                            'status' => $isCurr ? 'ACTIVE' : 'GRADUATED',
-                        ]);
-
-                        StudentProfile::query()->create([
-                            'person_id' => $student->id,
-                            'birth_place' => $city,
-                            'birth_date' => "{$birthYear}-{$birthMonth}-{$birthDay}",
-                            'religion' => 'Islam',
-                            'phone' => $studentPhone,
-                            'address' => 'Jl. Pesantren No. '.(($s % 40) + 1).", Kel. Sumberrejo, {$city}, Jawa Timur",
-                            'entry_year' => '20'.$yearPrefix,
-                            'guardian_name' => 'Bpk/Ibu '.$lastNames[($s * 3 + $cIdx) % count($lastNames)],
-                            'guardian_relation' => 'Orang Tua',
-                            'guardian_job' => $guardianJobs[($s + $cIdx) % count($guardianJobs)],
-                            'sso_account' => strtolower(str_replace(' ', '.', $fullName)).'@siswa.smkpro.sch.id',
-                        ]);
-
-                        PersonCredential::query()->create([
-                            'person_id' => $student->id,
-                            'credential_type' => 'RFID',
-                            'credential_value' => "RFID-SIS-{$nisn}",
-                            'is_active' => true,
-                            'status' => 'ACTIVE',
-                            'issued_at' => now(),
-                        ]);
-
-                        ClassStudent::query()->create([
-                            'class_id' => $schoolClass->id,
-                            'person_id' => $student->id,
-                            'academic_year_id' => $yearObj->id,
-                            'enrollment_status' => $isCurr ? 'ACTIVE' : 'COMPLETED',
-                            'start_date' => $yearObj->start_date,
-                        ]);
-                    }
-                }
             }
-        }
 
-        // 7. Jadwal KBM Harian (Tanpa Bentrok Guru, Rombel, Maupun Ruangan) — Lengkap Putra & Putri Semua Hari
-        if (AcademicSchedule::query()->count() === 0) {
-            $days = ['SABTU', 'AHAD', 'SENIN', 'SELASA', 'RABU', 'KAMIS'];
-            $slots = [
-                ['JP1', '07:30 - 08:40'],
-                ['JP2', '08:40 - 09:50'],
-                ['JP3', '10:10 - 11:15'],
-            ];
+            if (AcademicSchedule::query()->count() === 0) {
+                $days = ['SABTU', 'AHAD', 'SENIN', 'SELASA', 'RABU', 'KAMIS'];
+                $slots = [
+                    ['JP1', '07:30 - 08:40'],
+                    ['JP2', '08:40 - 09:50'],
+                    ['JP3', '10:10 - 11:15'],
+                ];
 
-            $classKeys = array_keys($currClasses);
-            $pplgCodes = ['PPLG-WEB', 'PPLG-PBO', 'PPLG-DB', 'PPLG-GIM', 'PPLG-UIUX', 'PPLG-CLD', 'UMM-PAI', 'UMM-BIND', 'UMM-BING', 'UMM-MTK', 'UMM-PJOK', 'UMM-PKK'];
-            $tbsCodes = ['TBS-POLA', 'TBS-JAHIT', 'TBS-TEKSTIL', 'TBS-BUTIK', 'UMM-PAI', 'UMM-BIND', 'UMM-BING', 'UMM-MTK', 'UMM-PKK'];
+                $pplgCodes = ['PPLG-WEB', 'PPLG-PBO', 'PPLG-DB', 'PPLG-GIM', 'PPLG-UIUX', 'PPLG-CLD', 'UMM-PAI', 'UMM-BIND', 'UMM-BING', 'UMM-MTK', 'UMM-PJOK', 'UMM-PKK'];
+                $tbsCodes = ['TBS-POLA', 'TBS-JAHIT', 'TBS-TEKSTIL', 'TBS-BUTIK', 'UMM-PAI', 'UMM-BIND', 'UMM-BING', 'UMM-MTK', 'UMM-PKK'];
 
-            foreach ($days as $dIdx => $day) {
-                foreach ($slots as $sIdx => [$jpSlot, $timeRange]) {
-                    foreach ($classKeys as $rIdx => $cKey) {
-                        $schoolClass = $currClasses[$cKey];
-                        $isTbs = str_starts_with($cKey, 'TBS');
-                        $pool = $isTbs ? $tbsCodes : $pplgCodes;
-                        $subCode = $pool[($dIdx * 3 + $sIdx + $rIdx) % count($pool)];
-                        $subject = $subjects[$subCode];
+                foreach ($days as $dIdx => $day) {
+                    foreach ($slots as $sIdx => [$jpSlot, $timeRange]) {
+                        foreach ($activeClasses as $rIdx => $schoolClass) {
+                            $isTbs = str_contains(strtoupper($schoolClass->class_code), 'TBS');
+                            $pool = $isTbs ? $tbsCodes : $pplgCodes;
+                            $subCode = $pool[($dIdx * 3 + $sIdx + $rIdx) % count($pool)];
+                            $subject = $subjects[$subCode];
+                            $teacher = $teachers[($rIdx + $dIdx * 3 + $sIdx) % $teachers->count()];
 
-                        // Pastikan guru unik pada slot (day, jpSlot) dengan offset rIdx
-                        $teacher = $teachers[($rIdx + $dIdx * 3 + $sIdx) % count($teachers)];
-
-                        AcademicSchedule::query()->create([
-                            'schedule_uuid' => (string) Str::uuid(),
-                            'academic_year_id' => $currYear->id,
-                            'class_id' => $schoolClass->id,
-                            'subject_id' => $subject->id,
-                            'teacher_name' => $teacher->full_name,
-                            'campus_unit' => $schoolClass->campus_unit,
-                            'day_name' => $day,
-                            'jp_slot' => $jpSlot,
-                            'time_range' => $timeRange,
-                            'jp_count' => 2,
-                            'category' => $subject->subject_type,
-                            'room_name' => "R. {$schoolClass->class_name}",
-                        ]);
+                            AcademicSchedule::query()->create([
+                                'schedule_uuid' => (string) Str::uuid(),
+                                'academic_year_id' => $currYear->id,
+                                'class_id' => $schoolClass->id,
+                                'subject_id' => $subject->id,
+                                'teacher_name' => $teacher->full_name,
+                                'campus_unit' => $schoolClass->campus_unit,
+                                'day_name' => $day,
+                                'jp_slot' => $jpSlot,
+                                'time_range' => $timeRange,
+                                'jp_count' => 2,
+                                'category' => $subject->subject_type,
+                                'room_name' => "R. {$schoolClass->class_name}",
+                            ]);
+                        }
                     }
                 }
             }
