@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AcademicSchedule;
 use App\Models\AcademicYear;
 use App\Models\ClassStudent;
 use App\Models\Major;
@@ -605,9 +606,12 @@ class DatacenterSyncService
         }
 
         // Bersihkan kelas kosong bekas seeder dummy (yang sudah tidak punya siswa aktif & jadwal)
+        $classIdsWithStudents = ClassStudent::query()->select('class_id');
+        $classIdsWithSchedules = AcademicSchedule::query()->select('class_id');
+
         SchoolClass::query()
-            ->whereDoesntHave('classStudents')
-            ->whereDoesntHave('schedules')
+            ->whereNotIn('id', $classIdsWithStudents)
+            ->whereNotIn('id', $classIdsWithSchedules)
             ->delete();
     }
 
