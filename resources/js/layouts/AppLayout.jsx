@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { useDispatch, useSelector } from 'react-redux';
 import {
+    ArrowRight,
     Bell,
     BookOpen,
     Building2,
@@ -135,23 +136,33 @@ function SidebarNavGroup({ title, icon: Icon, active, defaultOpen, children }) {
     );
 }
 
-function SidebarSubItem({ href, active, children, onClick }) {
-    return (
-        <Link
-            href={href}
-            onClick={onClick}
-            className={`group/sub relative flex items-center text-xs w-full pl-11 pr-4 py-2 border-l-[3px] rounded-none transition-colors truncate ${active
-                    ? 'border-lime-300 bg-black/25 text-lime-300 font-semibold'
-                    : 'border-transparent font-medium text-white/70 hover:text-white hover:bg-white/10'
+function SidebarSubItem({ href, active, children, onClick, external = false }) {
+    const className = `group/sub relative flex items-center text-xs w-full pl-11 pr-4 py-2 border-l-[3px] rounded-none transition-colors truncate ${active
+            ? 'border-lime-300 bg-black/25 text-lime-300 font-semibold'
+            : 'border-transparent font-medium text-white/70 hover:text-white hover:bg-white/10'
+        }`;
+    const indicator = (
+        <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute left-[23px] top-1/2 -translate-y-1/2 w-3 h-px transition-colors ${active
+                    ? 'bg-lime-300/90'
+                    : 'bg-white/30 group-hover/sub:bg-white/60'
                 }`}
-        >
-            <span
-                aria-hidden="true"
-                className={`pointer-events-none absolute left-[23px] top-1/2 -translate-y-1/2 w-3 h-px transition-colors ${active
-                        ? 'bg-lime-300/90'
-                        : 'bg-white/30 group-hover/sub:bg-white/60'
-                    }`}
-            />
+        />
+    );
+
+    if (external) {
+        return (
+            <a href={href} onClick={onClick} className={className}>
+                {indicator}
+                <span className="truncate">{children}</span>
+            </a>
+        );
+    }
+
+    return (
+        <Link href={href} onClick={onClick} className={className}>
+            {indicator}
             <span className="truncate">{children}</span>
         </Link>
     );
@@ -163,6 +174,9 @@ function SidebarContent({ mobile = false }) {
     const institution = props.institution || {};
     const terms = institution.terms || {};
     const user = props.auth?.user || { name: 'Super Admin', role: 'Administrator Pusat', initials: 'SA' };
+    const profileUrl = props.auth?.profile_url || 'http://localhost:5251/profile';
+    const logoutUrl = props.auth?.logout_url || '/auth/logout';
+    const institutionLabel = user.institution_name || "SMKS Al-Mujtama'";
 
     const closeMobile = () => {
         if (mobile) dispatch(setMobileSidebarOpen(false));
@@ -503,7 +517,7 @@ function SidebarContent({ mobile = false }) {
                     >
                         Pengaturan Sistem
                     </SidebarSubItem>
-                    <SidebarSubItem href="/profil" active={isPath('/profil')} onClick={closeMobile}>
+                    <SidebarSubItem href={profileUrl} external active={isPath('/profil')} onClick={closeMobile}>
                         Profil Akun Saya
                     </SidebarSubItem>
                 </SidebarNavGroup>
@@ -512,7 +526,7 @@ function SidebarContent({ mobile = false }) {
             {/* Dark Sidebar Profile Footer */}
             <div className="p-3 border-t border-white/15 shrink-0 bg-black/15">
                 <div className="desktop-sidebar-profile-wrap flex items-center justify-between gap-2">
-                    <Link href="/profil" onClick={closeMobile} className="flex items-center gap-2.5 min-w-0 hover:opacity-90 transition-opacity">
+                    <a href={profileUrl} onClick={closeMobile} title="Buka Profil &amp; Katalog SSO" className="flex items-center gap-2.5 min-w-0 hover:opacity-90 transition-opacity">
                         <div className="relative shrink-0">
                             <img
                                 src={user.avatar_url || '/images/default-avatar.svg'}
@@ -525,22 +539,25 @@ function SidebarContent({ mobile = false }) {
                             <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-lime-400 border-2 border-[#044735] rounded-full" />
                         </div>
 
-                        <div className="desktop-sidebar-hide-collapsed overflow-hidden whitespace-nowrap max-w-[125px]">
+                        <div className="desktop-sidebar-hide-collapsed overflow-hidden whitespace-nowrap max-w-[135px]">
                             <p className="font-semibold text-xs text-white truncate leading-tight">{user.name}</p>
-                            <p className="text-[10px] text-emerald-100/90 font-medium truncate leading-tight mt-0.5">
+                            <p className="text-[10px] text-lime-200 font-medium truncate leading-tight mt-0.5">
                                 {user.role}
                             </p>
+                            <p className="text-[9px] text-emerald-100/75 truncate leading-tight mt-0.5">
+                                {institutionLabel}
+                            </p>
                         </div>
-                    </Link>
+                    </a>
 
-                    <Link
-                        href="/"
-                        title="Keluar Sistem"
-                        aria-label="Keluar Sistem"
+                    <a
+                        href={logoutUrl}
+                        title="Keluar Sistem (SSO Logout)"
+                        aria-label="Keluar Sistem (SSO Logout)"
                         className="desktop-sidebar-hide-collapsed p-1.5 rounded-sm text-white/80 hover:text-white hover:bg-white/10 transition-colors shrink-0 inline-flex"
                     >
                         <LogOut className="w-4 h-4" />
-                    </Link>
+                    </a>
                 </div>
             </div>
         </aside>
@@ -567,7 +584,7 @@ const QUICK_LINKS = [
     { label: 'Notifikasi Wali & Pesan', desc: 'WhatsApp & Aplikasi Pesan Wali Mandiri', href: '/presensi/notifikasi', icon: MessageSquare },
     { label: 'Role & Hak Akses', desc: 'RBAC multi-role lintas modul', href: '/pengaturan/rbac', icon: Lock },
     { label: 'Manajemen Kartu', desc: 'Upload template kartu & atur posisi layout', href: '/pengaturan/kartu', icon: CreditCard },
-    { label: 'Profil Akun Saya', desc: 'Ubah data profil, foto, dan kata sandi akun aktif', href: '/profil', icon: User },
+    { label: 'Profil Akun Saya', desc: 'Kelola biodata, password, dan katalog aplikasi di Portal Auth SSO', href: '/profil', icon: User, external: true },
 ];
 
 export default function AppLayout({ title, breadcrumb = [], children }) {
@@ -575,12 +592,21 @@ export default function AppLayout({ title, breadcrumb = [], children }) {
     const { props } = usePage();
     const { sidebarCollapsed, mobileSidebarOpen, searchOpen, searchQuery } = useSelector((state) => state.ui);
     const [notifOpen, setNotifOpen] = useState(false);
+    const [appsOpen, setAppsOpen] = useState(false);
 
     useEffect(() => {
         if (props.auth?.user || props.institution) {
-            dispatch(syncAuthContext({ user: props.auth?.user, institution: props.institution }));
+            dispatch(
+                syncAuthContext({
+                    user: props.auth?.user,
+                    institution: props.institution,
+                    applications: props.auth?.applications,
+                    currentApp: props.auth?.current_app,
+                    profileUrl: props.auth?.profile_url,
+                }),
+            );
         }
-    }, [dispatch, props.auth?.user, props.institution]);
+    }, [dispatch, props.auth?.user, props.institution, props.auth?.applications, props.auth?.current_app, props.auth?.profile_url]);
 
     useEffect(() => {
         const handleKeyDown = (e) => {
@@ -590,6 +616,7 @@ export default function AppLayout({ title, breadcrumb = [], children }) {
             } else if (e.key === 'Escape') {
                 dispatch(setSearchOpen(false));
                 setNotifOpen(false);
+                setAppsOpen(false);
             }
         };
         window.addEventListener('keydown', handleKeyDown);
@@ -615,6 +642,10 @@ export default function AppLayout({ title, breadcrumb = [], children }) {
     const institutionName = props.institution?.name || "E-SMK AMT";
     const copyright = props.institution?.copyright || "Hak Cipta © 2026 E-SMK AMT";
     const user = props.auth?.user || { name: 'Super Admin', role: 'ADMIN_LEMBAGA', initials: 'SA' };
+    const profileUrl = props.auth?.profile_url || 'http://localhost:5251/profile';
+    const applications = props.auth?.applications || [];
+    const currentAppCode = props.auth?.current_app?.code || 'SMKS-API';
+    const activeInstitutionLabel = user.institution_name || props.auth?.current_app?.institution?.name || "SMKS Al-Mujtama'";
     const visibleBreadcrumb = breadcrumb
         .map((c) => (typeof c === 'string' ? { label: c } : c))
         .filter((c) => c?.label && c.label !== 'Beranda');
@@ -658,6 +689,18 @@ export default function AppLayout({ title, breadcrumb = [], children }) {
                         >
                             <Menu className="w-5 h-5" />
                         </button>
+
+                        <div
+                            title="Aplikasi & Lembaga Aktif"
+                            className="hidden md:inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-900 shrink-0"
+                        >
+                            <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                            <span className="text-[11px] font-bold tracking-tight">SMK Pro</span>
+                            <span className="text-emerald-300">•</span>
+                            <span className="text-[11px] font-medium text-emerald-800 max-w-[180px] truncate">
+                                {activeInstitutionLabel}
+                            </span>
+                        </div>
 
                         {visibleBreadcrumb.length > 0 ? (
                             <>
@@ -710,7 +753,101 @@ export default function AppLayout({ title, breadcrumb = [], children }) {
                         <div className="relative">
                             <button
                                 type="button"
-                                onClick={() => setNotifOpen((v) => !v)}
+                                onClick={() => {
+                                    setAppsOpen((v) => !v);
+                                    setNotifOpen(false);
+                                }}
+                                aria-label="Pindah Aplikasi & Penugasan"
+                                title="Pindah Aplikasi & Lihat Penugasan"
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm text-slate-600 hover:text-emerald-800 hover:bg-emerald-50 border border-transparent hover:border-emerald-200 transition-colors cursor-pointer text-xs font-semibold"
+                            >
+                                <LayoutGrid className="w-4 h-4 text-emerald-700" />
+                                <span className="hidden xl:inline">Aplikasi</span>
+                            </button>
+
+                            {appsOpen ? (
+                                <div className="absolute right-0 mt-1.5 w-80 max-w-[calc(100vw-1.5rem)] bg-white rounded-md shadow-xl border border-slate-200/90 overflow-hidden z-30 text-xs">
+                                    <div className="px-3.5 py-2.5 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
+                                        <div>
+                                            <p className="font-bold text-slate-900">Aplikasi &amp; Tugas Anda</p>
+                                            <p className="text-[11px] text-slate-500">Berpindah cepat tanpa login ulang</p>
+                                        </div>
+                                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                                            {applications.length} Akses
+                                        </span>
+                                    </div>
+
+                                    <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                                        {applications.length > 0 ? (
+                                            applications.map((app) => {
+                                                const isCurrent = app.code === currentAppCode;
+                                                const roleLabels = Array.isArray(app.roles)
+                                                    ? [...new Set(app.roles.map((r) => r.name).filter(Boolean))].join(', ')
+                                                    : '';
+                                                return (
+                                                    <a
+                                                        key={app.id}
+                                                        href={app.launch_url || app.base_url || '#'}
+                                                        onClick={() => setAppsOpen(false)}
+                                                        className={`block px-3.5 py-2.5 hover:bg-emerald-50/60 transition-colors ${isCurrent ? 'bg-emerald-50/40' : ''}`}
+                                                    >
+                                                        <div className="flex items-center justify-between gap-2">
+                                                            <span className="font-bold text-slate-900 truncate">{app.name || app.code}</span>
+                                                            {isCurrent ? (
+                                                                <span className="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-600 text-white">
+                                                                    Aktif
+                                                                </span>
+                                                            ) : (
+                                                                <span className="shrink-0 text-[10px] font-semibold text-slate-400">
+                                                                    {app.code}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                        <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">
+                                                            {app.description || "Layanan terintegrasi SSO Al-Mujtama'."}
+                                                        </p>
+                                                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                                                            {app.institution?.name ? (
+                                                                <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">
+                                                                    {app.institution.name}
+                                                                </span>
+                                                            ) : null}
+                                                            {roleLabels ? (
+                                                                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 text-amber-800">
+                                                                    {roleLabels}
+                                                                </span>
+                                                            ) : null}
+                                                        </div>
+                                                    </a>
+                                                );
+                                            })
+                                        ) : (
+                                            <div className="px-3.5 py-4 text-center text-slate-500">
+                                                Daftar aplikasi tersedia melalui Portal Profil SSO.
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    <div className="px-3.5 py-2 bg-slate-50 border-t border-slate-100">
+                                        <a
+                                            href={profileUrl}
+                                            className="flex items-center justify-between text-xs font-semibold text-emerald-700 hover:text-emerald-900"
+                                        >
+                                            <span>Buka Katalog &amp; Profil Lengkap</span>
+                                            <ArrowRight className="w-3.5 h-3.5" />
+                                        </a>
+                                    </div>
+                                </div>
+                            ) : null}
+                        </div>
+
+                        <div className="relative">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setNotifOpen((v) => !v);
+                                    setAppsOpen(false);
+                                }}
                                 aria-label="Notifikasi"
                                 className="relative p-2 rounded-sm text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
                             >
@@ -740,9 +877,9 @@ export default function AppLayout({ title, breadcrumb = [], children }) {
                             ) : null}
                         </div>
 
-                        <Link
-                            href="/profil"
-                            title="Buka Profil Akun"
+                        <a
+                            href={profileUrl}
+                            title={`Buka Profil & Katalog SSO (${activeInstitutionLabel})`}
                             className="hidden sm:flex items-center gap-2 pl-2.5 border-l border-slate-200 hover:opacity-85 transition-opacity"
                         >
                             <img
@@ -755,12 +892,12 @@ export default function AppLayout({ title, breadcrumb = [], children }) {
                             />
                             <div className="leading-tight hidden lg:block">
                                 <p className="text-xs font-semibold text-slate-800 truncate max-w-[160px]">{user.name}</p>
-                                <p className="text-[10px] font-medium text-emerald-700 flex items-center gap-1">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block" />
-                                    SSO Aktif ({user.role})
+                                <p className="text-[10px] font-medium text-emerald-700 flex items-center gap-1 truncate max-w-[200px]">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block shrink-0" />
+                                    {user.role} • {activeInstitutionLabel}
                                 </p>
                             </div>
-                        </Link>
+                        </a>
                     </div>
                 </header>
 
@@ -809,13 +946,8 @@ export default function AppLayout({ title, breadcrumb = [], children }) {
                             </p>
                             {filteredQuickLinks.map((item) => {
                                 const ItemIcon = item.icon;
-                                return (
-                                    <Link
-                                        key={item.href}
-                                        href={item.href}
-                                        onClick={() => dispatch(setSearchOpen(false))}
-                                        className="flex items-center gap-3 px-3 py-2.5 rounded-sm hover:bg-slate-50 text-slate-700 transition-colors"
-                                    >
+                                const content = (
+                                    <>
                                         <span className="w-8 h-8 rounded-sm bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100 shrink-0">
                                             <ItemIcon className="w-4 h-4" />
                                         </span>
@@ -823,6 +955,28 @@ export default function AppLayout({ title, breadcrumb = [], children }) {
                                             <p className="font-semibold text-slate-800 text-xs">{item.label}</p>
                                             <p className="text-[11px] text-slate-500">{item.desc}</p>
                                         </div>
+                                    </>
+                                );
+                                if (item.external) {
+                                    return (
+                                        <a
+                                            key={item.href}
+                                            href={profileUrl}
+                                            onClick={() => dispatch(setSearchOpen(false))}
+                                            className="flex items-center gap-3 px-3 py-2.5 rounded-sm hover:bg-slate-50 text-slate-700 transition-colors"
+                                        >
+                                            {content}
+                                        </a>
+                                    );
+                                }
+                                return (
+                                    <Link
+                                        key={item.href}
+                                        href={item.href}
+                                        onClick={() => dispatch(setSearchOpen(false))}
+                                        className="flex items-center gap-3 px-3 py-2.5 rounded-sm hover:bg-slate-50 text-slate-700 transition-colors"
+                                    >
+                                        {content}
                                     </Link>
                                 );
                             })}

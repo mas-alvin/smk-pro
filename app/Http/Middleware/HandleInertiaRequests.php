@@ -53,6 +53,20 @@ class HandleInertiaRequests extends Middleware
             // Fallback ke profil default saat environment test tidak memiliki driver DB aktif
         }
 
+        $ssoRoles = session('sso_roles', []);
+        $ssoApplication = session('sso_application');
+        $ssoApplications = session('sso_applications', []);
+        $profileUrl = session('sso_profile_url') ?: (rtrim((string) config('sso.auth_url', 'http://localhost:5251'), '/').'/profile');
+
+        $ssoRoleNames = collect($ssoRoles)->pluck('name')->filter()->unique()->values();
+        $resolvedRole = $ssoRoleNames->isNotEmpty()
+            ? $ssoRoleNames->implode(', ')
+            : ($roleAssignment?->role?->role_name ?? 'Administrator Pusat');
+
+        $resolvedInstitution = data_get($ssoApplication, 'institution.name')
+            ?? data_get($ssoRoles, '0.institution.name')
+            ?? "SMKS Al-Mujtama'";
+
         $displayName = $activeUser?->name ?? 'Super Admin';
         $words = preg_split('/\s+/', trim($displayName)) ?: ['SA'];
         $initials = strtoupper(
@@ -85,12 +99,21 @@ class HandleInertiaRequests extends Middleware
                     'phone' => $activeUser?->phone ?? '',
                     'bio' => $activeUser?->bio ?? '',
                     'avatar_url' => $activeUser?->avatar_path,
-                    'role' => $roleAssignment?->role?->role_name ?? 'Administrator Pusat',
+                    'role' => $resolvedRole,
                     'role_code' => $roleAssignment?->role?->role_code ?? 'SUPER_ADMIN',
                     'unit_scope' => $roleAssignment?->unit_scope ?? 'Semua Unit',
+                    'institution_name' => $resolvedInstitution,
                     'permissions' => $roleAssignment?->role?->permissions_json ?? [],
                     'initials' => $initials,
                 ],
+                'profile_url' => $profileUrl,
+                'logout_url' => route('sso.logout'),
+                'current_app' => $ssoApplication ?? [
+                    'code' => 'SMKS-API',
+                    'name' => 'SMK Pro Akademik',
+                    'institution' => ['name' => $resolvedInstitution],
+                ],
+                'applications' => $ssoApplications,
             ],
         ];
     }
