@@ -18,6 +18,7 @@ import PageHeader from '../../../components/common/PageHeader';
 import DataTable from '../../../components/tables/DataTable';
 import Modal from '../../../components/common/Modal';
 import CardPrintModal from '../../../components/common/CardPrintModal';
+import ImageCropModal from '../../../components/common/ImageCropModal';
 import { Badge, Button, Input, Select, Tabs } from '../../../components/ui';
 import {
     patchStudentAfterMutation,
@@ -59,6 +60,7 @@ export default function CivitasSiswaShow({ studentId = '1' }) {
     const [isLoading, setIsLoading] = useState(!hasCompleteDetail);
     const [activeTab, setActiveTab] = useState('biodata');
     const [photoPreview, setPhotoPreview] = useState(cachedDetail?.photo || null);
+    const [cropImageSrc, setCropImageSrc] = useState(null);
     const [showEditModal, setShowEditModal] = useState(false);
     const [showPrintModal, setShowPrintModal] = useState(false);
     const [profileForm, setProfileForm] = useState({});
@@ -140,6 +142,7 @@ export default function CivitasSiswaShow({ studentId = '1' }) {
 
     const handlePhotoChange = (e) => {
         const file = e.target.files?.[0];
+        e.target.value = '';
         if (!file) return;
         const validation = validateImageFile(file);
         if (!validation.valid) {
@@ -149,11 +152,17 @@ export default function CivitasSiswaShow({ studentId = '1' }) {
         const reader = new FileReader();
         reader.onload = () => {
             if (isSafeImageDataUrl(reader.result) && studentData.id) {
-                setPhotoPreview(reader.result);
-                saveProfileUpdate({ photo: reader.result }, `Foto profil ${studentData.full_name} diperbarui.`);
+                setCropImageSrc(reader.result);
             }
         };
         reader.readAsDataURL(file);
+    };
+
+    const handleConfirmCroppedPhoto = (croppedDataUrl) => {
+        if (!isSafeImageDataUrl(croppedDataUrl) || !studentData.id) return;
+        setCropImageSrc(null);
+        setPhotoPreview(croppedDataUrl);
+        saveProfileUpdate({ photo: croppedDataUrl }, `Foto profil ${studentData.full_name} diperbarui.`);
     };
 
     const saveProfileUpdate = (overrideFields = {}, successMessage = null) => {
@@ -509,6 +518,15 @@ export default function CivitasSiswaShow({ studentId = '1' }) {
                 onClose={() => setShowPrintModal(false)}
                 person={{ ...studentData, photo: photoPreview }}
                 targetType="STUDENT"
+            />
+
+            <ImageCropModal
+                open={Boolean(cropImageSrc)}
+                imageSrc={cropImageSrc}
+                onClose={() => setCropImageSrc(null)}
+                onConfirm={handleConfirmCroppedPhoto}
+                title={`Crop Foto Siswa — ${studentData.full_name || ''}`}
+                defaultAspect="3:4"
             />
         </AppLayout>
     );

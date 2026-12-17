@@ -55,6 +55,7 @@ const settingsSlice = createSlice({
         },
         invalidateCardTemplateCache(state, action) {
             state.cardTemplateCache.pages = {};
+            state.cardTemplateCache.details = {};
             if (action.payload?.summary) state.cardTemplateCache.summary = action.payload.summary;
         },
     },

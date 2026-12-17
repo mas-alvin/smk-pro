@@ -130,20 +130,18 @@ class StudentService
     {
         $student = $this->resolveStudent($identifier);
 
-        $columns = $includeBase
-            ? array_values(array_unique([...Person::STUDENT_LIST_COLUMNS, ...Person::STUDENT_LAZY_DETAIL_COLUMNS]))
-            : Person::STUDENT_LAZY_DETAIL_COLUMNS;
-
         $relations = [
             'studentProfile:'.implode(',', StudentProfile::LAZY_DETAIL_COLUMNS),
+            'activeClassEnrollment:id,person_id,class_id,enrollment_status',
+            'activeClassEnrollment.schoolClass:id,class_name,major_id,homeroom_teacher_name',
+            'activeClassEnrollment.schoolClass.major:id,code,name',
+            'activeRfidCredential:id,person_id,credential_value,is_active',
         ];
 
-        if ($includeBase) {
-            $relations[] = 'activeClassEnrollment:id,person_id,class_id,enrollment_status';
-            $relations[] = 'activeClassEnrollment.schoolClass:id,class_name,major_id,homeroom_teacher_name';
-            $relations[] = 'activeClassEnrollment.schoolClass.major:id,code,name';
-            $relations[] = 'activeRfidCredential:id,person_id,credential_value,is_active';
-        }
+        $columns = array_values(array_unique([
+            ...Person::STUDENT_LIST_COLUMNS,
+            ...Person::STUDENT_LAZY_DETAIL_COLUMNS,
+        ]));
 
         $loaded = Person::query()
             ->select($columns)
@@ -151,9 +149,17 @@ class StudentService
             ->findOrFail($student->id);
 
         $profile = $loaded->studentProfile;
+        $schoolClass = $loaded->activeClassEnrollment?->schoolClass;
 
         $payload = [
             'id' => $loaded->id,
+            'full_name' => $loaded->full_name,
+            'identity_number' => $loaded->identity_number,
+            'unit_placement' => $loaded->unit_placement,
+            'class_name' => $schoolClass?->class_name,
+            'major_code' => $schoolClass?->major?->code,
+            'major_name' => $schoolClass?->major?->name,
+            'rfid_uid' => $loaded->activeRfidCredential?->credential_value ?? 'BELUM-TAUT',
             'guardian_phone' => $loaded->guardian_phone,
             'notes' => $loaded->notes,
             'birth_place' => $profile?->birth_place ?? '',
@@ -171,7 +177,6 @@ class StudentService
         ];
 
         if ($includeBase) {
-            $schoolClass = $loaded->activeClassEnrollment?->schoolClass;
             $attendanceHistory = Attendance::query()
                 ->select(['id', 'person_id', 'attendance_date', 'first_check_in_event_id', 'first_check_in_at', 'last_check_out_at', 'attendance_status'])
                 ->with(['firstCheckInEvent:id,device_id', 'firstCheckInEvent.device:id,device_name'])

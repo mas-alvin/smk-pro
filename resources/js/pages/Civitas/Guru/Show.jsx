@@ -7,6 +7,7 @@ import PageHeader from '../../../components/common/PageHeader';
 import DataTable from '../../../components/tables/DataTable';
 import Modal from '../../../components/common/Modal';
 import CardPrintModal from '../../../components/common/CardPrintModal';
+import ImageCropModal from '../../../components/common/ImageCropModal';
 import { Badge, Button, Input, Select, Tabs } from '../../../components/ui';
 import {
     patchTeacherAfterMutation,
@@ -33,6 +34,7 @@ export default function CivitasGuruShow({ teacherId = '1' }) {
     const [isLoading, setIsLoading] = useState(!hasCompleteDetail);
     const [activeTab, setActiveTab] = useState('biodata');
     const [photoPreview, setPhotoPreview] = useState(cachedDetail?.photo || null);
+    const [cropImageSrc, setCropImageSrc] = useState(null);
     const [showEditModal, setShowEditModal] = useState(false);
     const [showPrintModal, setShowPrintModal] = useState(false);
     const [editForm, setEditForm] = useState({});
@@ -160,6 +162,7 @@ export default function CivitasGuruShow({ teacherId = '1' }) {
 
     const handlePhotoChange = (e) => {
         const file = e.target.files?.[0];
+        e.target.value = '';
         if (!file) return;
         const validation = validateImageFile(file);
         if (!validation.valid) {
@@ -169,11 +172,17 @@ export default function CivitasGuruShow({ teacherId = '1' }) {
         const reader = new FileReader();
         reader.onload = () => {
             if (isSafeImageDataUrl(reader.result) && teacherData.id) {
-                setPhotoPreview(reader.result);
-                saveTeacherUpdate({ photo: reader.result }, `Foto profil ${teacherData.full_name} diperbarui.`);
+                setCropImageSrc(reader.result);
             }
         };
         reader.readAsDataURL(file);
+    };
+
+    const handleConfirmCroppedPhoto = (croppedDataUrl) => {
+        if (!isSafeImageDataUrl(croppedDataUrl) || !teacherData.id) return;
+        setCropImageSrc(null);
+        setPhotoPreview(croppedDataUrl);
+        saveTeacherUpdate({ photo: croppedDataUrl }, `Foto profil ${teacherData.full_name} diperbarui.`);
     };
 
     const teachingSchedule = teacherData.teaching_schedules || [];
@@ -424,6 +433,15 @@ export default function CivitasGuruShow({ teacherId = '1' }) {
                 onClose={() => setShowPrintModal(false)}
                 person={{ ...teacherData, photo: photoPreview }}
                 targetType="TEACHER"
+            />
+
+            <ImageCropModal
+                open={Boolean(cropImageSrc)}
+                imageSrc={cropImageSrc}
+                onClose={() => setCropImageSrc(null)}
+                onConfirm={handleConfirmCroppedPhoto}
+                title={`Crop Foto Guru — ${teacherData.full_name || ''}`}
+                defaultAspect="3:4"
             />
         </AppLayout>
     );

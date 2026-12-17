@@ -76,7 +76,6 @@ export default function AkademikJadwal({
 
     const [selectedClassId, setSelectedClassId] = useState('');
     const [selectedYearId, setSelectedYearId] = useState('');
-    const [campusShift, setCampusShift] = useState('Putra');
     const [viewMode, setViewMode] = useState('matrix');
     const [weeklyHolidays, setWeeklyHolidays] = useState(
         Array.isArray(initialWeeklyHolidays) ? initialWeeklyHolidays : ['JUMAT'],
@@ -89,25 +88,10 @@ export default function AkademikJadwal({
         Putra: initialJpSlotsByCampus?.Putra?.length ? initialJpSlotsByCampus.Putra : DEFAULT_JP_SLOTS,
         Putri: initialJpSlotsByCampus?.Putri?.length ? initialJpSlotsByCampus.Putri : DEFAULT_JP_SLOTS,
     }));
-    const activeJpRows = useMemo(() => {
-        const list = jpSlotsByCampus[campusShift] || DEFAULT_JP_SLOTS;
-        return list.map((item) => ({
-            ...item,
-            time: `${item.start_time} - ${item.end_time}`,
-            note: item.note || `${item.label} (${item.start_time} - ${item.end_time})`,
-        }));
-    }, [jpSlotsByCampus, campusShift]);
 
     const [showJpModal, setShowJpModal] = useState(false);
     const [jpModalCampus, setJpModalCampus] = useState('Putra');
     const [jpDraftSlots, setJpDraftSlots] = useState([]);
-
-    const openJpModal = () => {
-        const currentCampus = campusShift === 'Putri' ? 'Putri' : 'Putra';
-        setJpModalCampus(currentCampus);
-        setJpDraftSlots((jpSlotsByCampus[currentCampus] || DEFAULT_JP_SLOTS).map((s) => ({ ...s })));
-        setShowJpModal(true);
-    };
 
     const handleSwitchJpCampus = (nextCampus) => {
         setJpModalCampus(nextCampus);
@@ -359,6 +343,23 @@ export default function AkademikJadwal({
         },
         [classOptions, effectiveClassId],
     );
+
+    const activeCampusUnit = activeClassInfo.campus_unit === 'Putri' ? 'Putri' : 'Putra';
+
+    const activeJpRows = useMemo(() => {
+        const list = jpSlotsByCampus[activeCampusUnit] || DEFAULT_JP_SLOTS;
+        return list.map((item) => ({
+            ...item,
+            time: `${item.start_time} - ${item.end_time}`,
+            note: item.note || `${item.label} (${item.start_time} - ${item.end_time})`,
+        }));
+    }, [jpSlotsByCampus, activeCampusUnit]);
+
+    const openJpModal = () => {
+        setJpModalCampus(activeCampusUnit);
+        setJpDraftSlots((jpSlotsByCampus[activeCampusUnit] || DEFAULT_JP_SLOTS).map((s) => ({ ...s })));
+        setShowJpModal(true);
+    };
 
     const rombelSlots = currentMatrixEntry?.items || [];
 
@@ -629,50 +630,26 @@ export default function AkademikJadwal({
                 description="Penyusunan jadwal mingguan bebas bentrok guru, ruangan, dan jam kosong per rombel."
             />
 
-            <div className="bg-white rounded-sm border border-slate-200/90 shadow-2xs p-4 space-y-3">
-                <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
-                    <div className="flex flex-wrap items-center gap-2.5">
-                        <div className="flex items-center gap-2">
-                            <span className="text-xs font-semibold text-slate-600 whitespace-nowrap">Filter Kelas / Rombel:</span>
-                            <Combobox
-                                size="sm"
-                                className="w-48"
-                                clearable={false}
-                                options={rombelComboOptions}
-                                value={effectiveClassId}
-                                onChange={(val) => {
-                                    if (val) {
-                                        setSelectedClassId(val);
-                                        setPage(1);
-                                    }
-                                }}
-                                placeholder="Pilih rombel..."
-                            />
-                        </div>
-
-                        <div className="inline-flex rounded-sm border border-slate-200 bg-slate-50 p-0.5 text-[11px] font-semibold">
-                            <button
-                                type="button"
-                                onClick={() => setCampusShift('Putra')}
-                                className={`px-2.5 py-1 rounded-sm cursor-pointer transition-colors ${
-                                    campusShift === 'Putra' ? 'bg-blue-600 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-                                }`}
-                            >
-                                • Putra (07:30 - 11:15)
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setCampusShift('Putri')}
-                                className={`px-2.5 py-1 rounded-sm cursor-pointer transition-colors ${
-                                    campusShift === 'Putri' ? 'bg-purple-600 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-                                }`}
-                            >
-                                • Putri (07:35 - 11:20)
-                            </button>
-                        </div>
+            <div className="bg-white rounded-sm border border-slate-200/90 shadow-2xs p-4 space-y-3.5">
+                <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 flex-1 lg:max-w-3xl">
+                        <Combobox
+                            label="Kelas / Rombel"
+                            size="sm"
+                            clearable={false}
+                            options={rombelComboOptions}
+                            value={effectiveClassId}
+                            onChange={(val) => {
+                                if (val) {
+                                    setSelectedClassId(val);
+                                    setPage(1);
+                                }
+                            }}
+                            placeholder="Pilih rombel..."
+                        />
 
                         <Select
-                            inlinePrefix="T.A.:"
+                            label="Tahun Ajaran"
                             size="sm"
                             value={effectiveYearId}
                             onChange={(e) => {
@@ -684,16 +661,17 @@ export default function AkademikJadwal({
                                 label: y.is_active ? `${y.name} (Aktif)` : y.name,
                             }))}
                         />
-                    </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
                         <Select
-                            inlinePrefix="Libur:"
+                            label="Hari Libur Mingguan"
                             size="sm"
                             value={holidayPresetValue}
                             onChange={(e) => handleChangeWeeklyHoliday(e.target.value)}
                             options={WEEKLY_HOLIDAY_PRESETS}
                         />
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
                         <Button
                             variant="secondary"
                             size="sm"

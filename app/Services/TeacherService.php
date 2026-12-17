@@ -96,13 +96,9 @@ class TeacherService
     {
         $teacher = $this->resolveTeacher($identifier);
 
-        $personColumns = $includeBase
-            ? array_values(array_unique([...Person::TEACHER_LIST_COLUMNS, ...Person::TEACHER_LAZY_DETAIL_COLUMNS]))
-            : Person::TEACHER_LAZY_DETAIL_COLUMNS;
+        $personColumns = array_values(array_unique([...Person::TEACHER_LIST_COLUMNS, ...Person::TEACHER_LAZY_DETAIL_COLUMNS]));
 
-        $profileColumns = $includeBase
-            ? array_values(array_unique([...TeacherProfile::LIST_COLUMNS, ...TeacherProfile::LAZY_DETAIL_COLUMNS]))
-            : TeacherProfile::LAZY_DETAIL_COLUMNS;
+        $profileColumns = array_values(array_unique([...TeacherProfile::LIST_COLUMNS, ...TeacherProfile::LAZY_DETAIL_COLUMNS]));
 
         $loaded = Person::query()
             ->select($personColumns)
@@ -116,6 +112,10 @@ class TeacherService
 
         $payload = [
             'id' => $loaded->id,
+            'full_name' => $loaded->full_name,
+            'identity_number' => $loaded->identity_number,
+            'unit_placement' => $loaded->unit_placement,
+            'main_subject' => $profile?->main_subject ?? '',
             'notes' => $loaded->notes ?? '',
             'education' => $profile?->education ?? '',
             'employment_status' => $profile?->employment_status ?? '',

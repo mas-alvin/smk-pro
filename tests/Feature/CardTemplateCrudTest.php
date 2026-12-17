@@ -13,6 +13,15 @@ class CardTemplateCrudTest extends TestCase
 {
     use DatabaseTransactions;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        if (config('database.default') === 'sqlite') {
+            $this->artisan('migrate');
+        }
+    }
+
     protected function setUpTraits(): array
     {
         if (! extension_loaded('pdo_sqlite')) {
@@ -32,8 +41,11 @@ class CardTemplateCrudTest extends TestCase
         $user = User::factory()->create();
 
         $layout = [
-            'photo' => ['label' => 'Foto Profil', 'x' => 10, 'y' => 20, 'fontSize' => 12, 'color' => '#0f172a', 'visible' => true],
+            'photo' => ['label' => 'Foto Profil', 'x' => 10, 'y' => 20, 'width' => 35, 'height' => 55, 'layer' => 'behind', 'borderRadius' => 12, 'fontSize' => 12, 'color' => '#0f172a', 'visible' => true],
             'full_name' => ['label' => 'Nama Lengkap', 'x' => 35, 'y' => 30, 'fontSize' => 14, 'color' => '#0f172a', 'visible' => true],
+            'major' => ['label' => 'Jurusan / Bidang', 'x' => 35, 'y' => 54, 'fontSize' => 10, 'color' => '#0f172a', 'visible' => true],
+            'birth_place_date' => ['label' => 'Tempat, Tanggal Lahir', 'x' => 35, 'y' => 64, 'fontSize' => 10, 'color' => '#334155', 'visible' => true],
+            'qr_code' => ['label' => 'QR Code', 'x' => 75, 'y' => 56, 'size' => 84, 'visible' => true],
         ];
 
         $tinyPng = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
@@ -62,20 +74,49 @@ class CardTemplateCrudTest extends TestCase
         $this->actingAs($user)
             ->getJson("/pengaturan/kartu/{$templateId}")
             ->assertOk()
-            ->assertJsonPath('data.notes', 'Template uji portrait.');
+            ->assertJsonPath('data.notes', 'Template uji portrait.')
+            ->assertJsonPath('data.layout_config_json.photo.layer', 'behind')
+            ->assertJsonPath('data.layout_config_json.photo.width', 35)
+            ->assertJsonPath('data.layout_config_json.qr_code.size', 84)
+            ->assertJsonPath('data.layout_config_json.major.visible', true)
+            ->assertJsonPath('data.layout_config_json.birth_place_date.visible', true);
 
         $updatedLayout = $layout;
         $updatedLayout['full_name']['x'] = 42;
+        $updatedLayout['photo']['x'] = 18;
+        $updatedLayout['photo']['width'] = 42;
+        $updatedLayout['photo']['layer'] = 'above';
+        $updatedLayout['identity_number'] = [
+            'label' => 'NISN / NIP',
+            'x' => 42,
+            'y' => 48,
+            'fontSize' => 11,
+            'color' => '#334155',
+            'visible' => true,
+        ];
 
         $this->actingAs($user)
             ->post("/pengaturan/kartu/{$templateId}", [
                 'name' => 'Kartu Pelajar Uji Landscape',
                 'orientation' => 'LANDSCAPE',
                 'target_type' => 'STUDENT',
+                'is_active' => false,
                 'layout_config_json' => json_encode($updatedLayout),
             ], ['Accept' => 'application/json'])
             ->assertOk()
-            ->assertJsonPath('data.orientation', 'LANDSCAPE');
+            ->assertJsonPath('data.orientation', 'LANDSCAPE')
+            ->assertJsonPath('data.is_active', false)
+            ->assertJsonPath('data.layout_config_json.photo.x', 18)
+            ->assertJsonPath('data.layout_config_json.identity_number.x', 42);
+
+        $this->actingAs($user)
+            ->getJson("/pengaturan/kartu/{$templateId}")
+            ->assertOk()
+            ->assertJsonPath('data.layout_config_json.photo.x', 18)
+            ->assertJsonPath('data.layout_config_json.photo.width', 42)
+            ->assertJsonPath('data.layout_config_json.photo.layer', 'above')
+            ->assertJsonPath('data.layout_config_json.identity_number.x', 42)
+            ->assertJsonPath('data.layout_config_json.identity_number.y', 48);
 
         $this->actingAs($user)
             ->patchJson("/pengaturan/kartu/{$templateId}/activate")
