@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\AcademicSchedule;
 use App\Models\AcademicYear;
 use App\Models\ClassStudent;
 use App\Models\Major;
@@ -605,14 +604,20 @@ class DatacenterSyncService
             Person::query()->whereIn('id', $staleIds)->delete();
         }
 
-        // Bersihkan kelas kosong bekas seeder dummy (yang sudah tidak punya siswa aktif & jadwal)
+        // Bersihkan kelas dummy lama yang sudah tidak punya siswa aktif (beserta jadwal dummy-nya via cascade)
         $classIdsWithStudents = ClassStudent::query()->select('class_id');
-        $classIdsWithSchedules = AcademicSchedule::query()->select('class_id');
 
-        SchoolClass::query()
+        $dummyClassIds = SchoolClass::query()
             ->whereNotIn('id', $classIdsWithStudents)
-            ->whereNotIn('id', $classIdsWithSchedules)
-            ->delete();
+            ->get(['id', 'class_code', 'notes'])
+            ->filter(fn (SchoolClass $c): bool => str_starts_with((string) $c->class_code, '26-')
+                || $c->notes !== 'Rombel tersinkronisasi dari Data Center Backoffice')
+            ->pluck('id')
+            ->all();
+
+        if ($dummyClassIds !== []) {
+            SchoolClass::query()->whereIn('id', $dummyClassIds)->delete();
+        }
     }
 
     private function extractRombel(?string $rombel, ?string $notes): ?string

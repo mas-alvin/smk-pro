@@ -243,42 +243,7 @@ class CleanMasterSeeder extends Seeder
             }
 
             if (AcademicSchedule::query()->count() === 0) {
-                $days = ['SABTU', 'AHAD', 'SENIN', 'SELASA', 'RABU', 'KAMIS'];
-                $slots = [
-                    ['JP1', '07:30 - 08:40'],
-                    ['JP2', '08:40 - 09:50'],
-                    ['JP3', '10:10 - 11:15'],
-                ];
-
-                $pplgCodes = ['PPLG-WEB', 'PPLG-PBO', 'PPLG-DB', 'PPLG-GIM', 'PPLG-UIUX', 'PPLG-CLD', 'UMM-PAI', 'UMM-BIND', 'UMM-BING', 'UMM-MTK', 'UMM-PJOK', 'UMM-PKK'];
-                $tbsCodes = ['TBS-POLA', 'TBS-JAHIT', 'TBS-TEKSTIL', 'TBS-BUTIK', 'UMM-PAI', 'UMM-BIND', 'UMM-BING', 'UMM-MTK', 'UMM-PKK'];
-
-                foreach ($days as $dIdx => $day) {
-                    foreach ($slots as $sIdx => [$jpSlot, $timeRange]) {
-                        foreach ($activeClasses as $rIdx => $schoolClass) {
-                            $isTbs = str_contains(strtoupper($schoolClass->class_code), 'TBS');
-                            $pool = $isTbs ? $tbsCodes : $pplgCodes;
-                            $subCode = $pool[($dIdx * 3 + $sIdx + $rIdx) % count($pool)];
-                            $subject = $subjects[$subCode];
-                            $teacher = $teachers[($rIdx + $dIdx * 3 + $sIdx) % $teachers->count()];
-
-                            AcademicSchedule::query()->create([
-                                'schedule_uuid' => (string) Str::uuid(),
-                                'academic_year_id' => $currYear->id,
-                                'class_id' => $schoolClass->id,
-                                'subject_id' => $subject->id,
-                                'teacher_name' => $teacher->full_name,
-                                'campus_unit' => $schoolClass->campus_unit,
-                                'day_name' => $day,
-                                'jp_slot' => $jpSlot,
-                                'time_range' => $timeRange,
-                                'jp_count' => 2,
-                                'category' => $subject->subject_type,
-                                'room_name' => "R. {$schoolClass->class_name}",
-                            ]);
-                        }
-                    }
-                }
+                $this->call(AcademicScheduleSeeder::class);
             }
         }
 

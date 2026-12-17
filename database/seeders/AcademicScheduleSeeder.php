@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\AcademicSchedule;
 use App\Models\AcademicYear;
+use App\Models\Person;
 use App\Models\SchoolClass;
 use App\Models\Subject;
 use Illuminate\Database\Seeder;
@@ -12,7 +13,7 @@ use Illuminate\Support\Str;
 class AcademicScheduleSeeder extends Seeder
 {
     /**
-     * Run the database seeds.
+     * Isi jadwal KBM untuk seluruh rombel aktif menggunakan guru & mapel yang tersedia (hasil sinkronisasi Backoffice).
      */
     public function run(): void
     {
@@ -23,79 +24,89 @@ class AcademicScheduleSeeder extends Seeder
             return;
         }
 
-        $classes = SchoolClass::query()->pluck('id', 'class_code');
-        $subjects = Subject::query()->pluck('id', 'subject_code');
+        $activeClasses = SchoolClass::query()
+            ->where('academic_year_id', $activeYearId)
+            ->where('status', 'ACTIVE')
+            ->orderBy('id')
+            ->get();
 
-        if ($classes->isEmpty() || $subjects->isEmpty()) {
+        $subjects = Subject::query()->get()->keyBy('subject_code');
+
+        if ($activeClasses->isEmpty() || $subjects->isEmpty()) {
             return;
         }
 
-        $jpTimes = [
-            'JP1' => '07:30 - 08:40',
-            'JP2' => '08:40 - 09:50',
-            'JP3' => '10:10 - 11:15',
-        ];
+        $teachers = Person::query()
+            ->where('person_type', 'TEACHER')
+            ->where('status', 'ACTIVE')
+            ->orderBy('id')
+            ->pluck('full_name')
+            ->values();
 
-        $xPplg1 = $classes['X-PPLG-1'] ?? $classes->first();
-        $xiPplg1 = $classes['XI-PPLG-1'] ?? $xPplg1;
-        $xiiPplg1 = $classes['XII-PPLG-1'] ?? $xPplg1;
-        $xTbs1 = $classes['X-TBS-1'] ?? $xPplg1;
+        if ($teachers->isNotEmpty()) {
+            // Bersihkan jadwal lama yang masih memakai nama guru dummy
+            AcademicSchedule::query()
+                ->where('academic_year_id', $activeYearId)
+                ->whereNotIn('teacher_name', $teachers->all())
+                ->delete();
+        } else {
+            $teachers = collect(['Guru Pengampu SMK']);
+        }
 
-        $pplgWeb = $subjects['PPLG-301'] ?? $subjects->first();
-        $pplgDb = $subjects['PPLG-202'] ?? $pplgWeb;
-        $pplgBase = $subjects['PPLG-104'] ?? $pplgWeb;
-        $tbsDes = $subjects['TBS-103'] ?? $pplgWeb;
-        $mtk = $subjects['UMUM-02'] ?? $pplgWeb;
-        $pai = $subjects['PAI-SMK'] ?? $pplgWeb;
-        $eng = $subjects['ENG-SMK'] ?? $pplgWeb;
-        $pkk = $subjects['PKK-301'] ?? $pplgWeb;
-
+        $days = ['SABTU', 'AHAD', 'SENIN', 'SELASA', 'RABU', 'KAMIS'];
         $slots = [
-            // X PPLG 1 (Putra)
-            [$xPplg1, 'Putra', 'SABTU', 'JP1', $pplgBase, 'Budi Santoso, S.T.', 'PRODUKTIF', 'Lab PPLG Putra 1'],
-            [$xPplg1, 'Putra', 'SABTU', 'JP2', $pplgDb, 'Siti Aminah, M.Kom.', 'PRODUKTIF', 'Ruang Teori X PPLG 1'],
-            [$xPplg1, 'Putra', 'SABTU', 'JP3', $mtk, 'Agus Priyono, M.Si.', 'ADAPTIF', 'Ruang Teori X PPLG 1'],
-            [$xPplg1, 'Putra', 'AHAD', 'JP1', $pai, 'Drs. H. Moh. Hasan Basri, M.Pd.I.', 'NORMATIF', 'Ruang Teori X PPLG 1'],
-            [$xPplg1, 'Putra', 'AHAD', 'JP2', $pplgBase, 'Budi Santoso, S.T.', 'PRODUKTIF', 'Lab PPLG Putra 1'],
-            [$xPplg1, 'Putra', 'AHAD', 'JP3', $eng, 'Siti Nurhaliza, S.Pd.', 'ADAPTIF', 'Ruang Teori X PPLG 1'],
-            [$xPplg1, 'Putra', 'SENIN', 'JP1', $pplgDb, 'Siti Aminah, M.Kom.', 'PRODUKTIF', 'Lab PPLG Putra 1'],
-            [$xPplg1, 'Putra', 'SENIN', 'JP2', $mtk, 'Agus Priyono, M.Si.', 'ADAPTIF', 'Ruang Teori X PPLG 1'],
-            [$xPplg1, 'Putra', 'SENIN', 'JP3', $pkk, 'Hendra Wijaya, S.Pd.', 'PRODUKTIF', 'Ruang Teori X PPLG 1'],
-            [$xPplg1, 'Putra', 'SELASA', 'JP1', $pplgBase, 'Budi Santoso, S.T.', 'PRODUKTIF', 'Lab PPLG Putra 1'],
-            [$xPplg1, 'Putra', 'SELASA', 'JP2', $pai, 'Drs. H. Moh. Hasan Basri, M.Pd.I.', 'NORMATIF', 'Ruang Teori X PPLG 1'],
-            [$xPplg1, 'Putra', 'RABU', 'JP1', $eng, 'Siti Nurhaliza, S.Pd.', 'ADAPTIF', 'Ruang Teori X PPLG 1'],
-            [$xPplg1, 'Putra', 'KAMIS', 'JP1', $pplgDb, 'Siti Aminah, M.Kom.', 'PRODUKTIF', 'Lab PPLG Putra 1'],
-            // XI PPLG 1 & XII PPLG 1
-            [$xiPplg1, 'Putra', 'SENIN', 'JP1', $pplgWeb, 'Ahmad Fauzi, S.Kom., M.T.', 'PRODUKTIF', 'Lab PPLG Putra 2'],
-            [$xiPplg1, 'Putra', 'SELASA', 'JP2', $pplgDb, 'Siti Aminah, M.Kom.', 'PRODUKTIF', 'Lab PPLG Putra 2'],
-            [$xiiPplg1, 'Putra', 'SENIN', 'JP2', $pplgWeb, 'Ahmad Fauzi, S.Kom., M.T.', 'PRODUKTIF', 'Lab Software Dev'],
-            [$xiiPplg1, 'Putra', 'KAMIS', 'JP2', $pkk, 'Hendra Wijaya, S.Pd.', 'PRODUKTIF', 'Ruang Proyek XII'],
-            // X TBS 1 (Putri)
-            [$xTbs1, 'Putri', 'SENIN', 'JP1', $tbsDes, 'Dewi Sartika, S.Sn.', 'PRODUKTIF', 'Studio TBS Putri'],
-            [$xTbs1, 'Putri', 'SELASA', 'JP1', $pai, 'Drs. H. Moh. Hasan Basri, M.Pd.I.', 'NORMATIF', 'Ruang Teori X TBS 1'],
+            ['JP1', '07:30 - 08:40'],
+            ['JP2', '08:40 - 09:50'],
+            ['JP3', '10:10 - 11:15'],
         ];
 
-        foreach ($slots as [$classId, $unit, $day, $jpSlot, $subjectId, $teacher, $cat, $room]) {
-            AcademicSchedule::query()->updateOrCreate(
-                [
-                    'academic_year_id' => $activeYearId,
-                    'class_id' => $classId,
-                    'day_name' => $day,
-                    'jp_slot' => $jpSlot,
-                ],
-                [
-                    'schedule_uuid' => (string) Str::uuid(),
-                    'subject_id' => $subjectId,
-                    'teacher_name' => $teacher,
-                    'campus_unit' => $unit,
-                    'time_range' => $jpTimes[$jpSlot] ?? '07:30 - 08:40',
-                    'jp_count' => 2,
-                    'category' => $cat,
-                    'room_name' => $room,
-                    'notes' => "Jadwal resmi {$day} sesi {$jpSlot} di {$room}.",
-                    'status' => 'ACTIVE',
-                ],
-            );
+        $fallbackSubject = $subjects->first();
+        $pplgPool = collect(['PPLG-WEB', 'PPLG-PBO', 'PPLG-DB', 'PPLG-GIM', 'PPLG-UIUX', 'PPLG-CLD', 'UMM-PAI', 'UMM-BIND', 'UMM-BING', 'UMM-MTK', 'UMM-PJOK', 'UMM-PKK'])
+            ->map(fn ($code) => $subjects->get($code))
+            ->filter()
+            ->values();
+
+        $tbsPool = collect(['TBS-POLA', 'TBS-JAHIT', 'TBS-TEKSTIL', 'TBS-BUTIK', 'UMM-PAI', 'UMM-BIND', 'UMM-BING', 'UMM-MTK', 'UMM-PKK'])
+            ->map(fn ($code) => $subjects->get($code))
+            ->filter()
+            ->values();
+
+        if ($pplgPool->isEmpty()) {
+            $pplgPool = $subjects->values();
+        }
+        if ($tbsPool->isEmpty()) {
+            $tbsPool = $subjects->values();
+        }
+
+        foreach ($days as $dIdx => $day) {
+            foreach ($slots as $sIdx => [$jpSlot, $timeRange]) {
+                foreach ($activeClasses as $rIdx => $schoolClass) {
+                    $isTbs = str_contains(strtoupper((string) $schoolClass->class_code), 'TBS');
+                    $pool = $isTbs ? $tbsPool : $pplgPool;
+                    $subject = $pool->get(($dIdx * 3 + $sIdx + $rIdx) % $pool->count()) ?? $fallbackSubject;
+                    $teacherName = $teachers->get(($rIdx + $dIdx * 3 + $sIdx) % $teachers->count());
+
+                    AcademicSchedule::query()->updateOrCreate(
+                        [
+                            'academic_year_id' => $activeYearId,
+                            'class_id' => $schoolClass->id,
+                            'day_name' => $day,
+                            'jp_slot' => $jpSlot,
+                        ],
+                        [
+                            'schedule_uuid' => (string) Str::uuid(),
+                            'subject_id' => $subject->id,
+                            'teacher_name' => $teacherName,
+                            'campus_unit' => $schoolClass->campus_unit,
+                            'time_range' => $timeRange,
+                            'jp_count' => 2,
+                            'category' => $subject->subject_type ?: 'KEJURUAN',
+                            'room_name' => "R. {$schoolClass->class_name}",
+                            'status' => 'ACTIVE',
+                        ],
+                    );
+                }
+            }
         }
     }
 }
