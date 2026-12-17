@@ -175,8 +175,6 @@ function SidebarContent({ mobile = false }) {
     const terms = institution.terms || {};
     const user = props.auth?.user || { name: 'Super Admin', role: 'Administrator Pusat', initials: 'SA' };
     const profileUrl = props.auth?.profile_url || 'http://localhost:5251/profile';
-    const logoutUrl = props.auth?.logout_url || '/auth/logout';
-    const institutionLabel = user.institution_name || "SMKS Al-Mujtama'";
 
     const closeMobile = () => {
         if (mobile) dispatch(setMobileSidebarOpen(false));
@@ -526,7 +524,7 @@ function SidebarContent({ mobile = false }) {
             {/* Dark Sidebar Profile Footer */}
             <div className="p-3 border-t border-white/15 shrink-0 bg-black/15">
                 <div className="desktop-sidebar-profile-wrap flex items-center justify-between gap-2">
-                    <a href={profileUrl} onClick={closeMobile} title="Buka Profil &amp; Katalog SSO" className="flex items-center gap-2.5 min-w-0 hover:opacity-90 transition-opacity">
+                    <Link href="/profil" onClick={closeMobile} className="flex items-center gap-2.5 min-w-0 hover:opacity-90 transition-opacity">
                         <div className="relative shrink-0">
                             <img
                                 src={user.avatar_url || '/images/default-avatar.svg'}
@@ -539,25 +537,22 @@ function SidebarContent({ mobile = false }) {
                             <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-lime-400 border-2 border-[#044735] rounded-full" />
                         </div>
 
-                        <div className="desktop-sidebar-hide-collapsed overflow-hidden whitespace-nowrap max-w-[135px]">
+                        <div className="desktop-sidebar-hide-collapsed overflow-hidden whitespace-nowrap max-w-[125px]">
                             <p className="font-semibold text-xs text-white truncate leading-tight">{user.name}</p>
-                            <p className="text-[10px] text-lime-200 font-medium truncate leading-tight mt-0.5">
+                            <p className="text-[10px] text-emerald-100/90 font-medium truncate leading-tight mt-0.5">
                                 {user.role}
                             </p>
-                            <p className="text-[9px] text-emerald-100/75 truncate leading-tight mt-0.5">
-                                {institutionLabel}
-                            </p>
                         </div>
-                    </a>
+                    </Link>
 
-                    <a
-                        href={logoutUrl}
-                        title="Keluar Sistem (SSO Logout)"
-                        aria-label="Keluar Sistem (SSO Logout)"
+                    <Link
+                        href="/"
+                        title="Keluar Sistem"
+                        aria-label="Keluar Sistem"
                         className="desktop-sidebar-hide-collapsed p-1.5 rounded-sm text-white/80 hover:text-white hover:bg-white/10 transition-colors shrink-0 inline-flex"
                     >
                         <LogOut className="w-4 h-4" />
-                    </a>
+                    </Link>
                 </div>
             </div>
         </aside>
@@ -690,21 +685,8 @@ export default function AppLayout({ title, breadcrumb = [], children }) {
                             <Menu className="w-5 h-5" />
                         </button>
 
-                        <div
-                            title="Aplikasi & Lembaga Aktif"
-                            className="hidden md:inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-900 shrink-0"
-                        >
-                            <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                            <span className="text-[11px] font-bold tracking-tight">SMK Pro</span>
-                            <span className="text-emerald-300">•</span>
-                            <span className="text-[11px] font-medium text-emerald-800 max-w-[180px] truncate">
-                                {activeInstitutionLabel}
-                            </span>
-                        </div>
-
                         {visibleBreadcrumb.length > 0 ? (
                             <>
-                                <div className="hidden sm:block h-4 w-px bg-slate-200 shrink-0" aria-hidden="true" />
                                 <nav aria-label="Breadcrumb" className="flex items-center text-[13px] leading-5 text-slate-500 min-w-0">
                                     <ol className="flex items-center gap-1.5 truncate">
                                         {visibleBreadcrumb.map((crumb, idx) => {
