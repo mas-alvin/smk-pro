@@ -354,14 +354,15 @@ export default function PresensiMapelShow({ code = 'PPLG-WEB', scheduleId = null
                                     </span>
                                 </div>
                             </div>
-                            <div className="pt-1">
-                                <div className="w-full h-5 bg-slate-100 border border-slate-200 rounded-sm overflow-hidden">
+                            <div className="pt-1.5">
+                                <div
+                                    className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden"
+                                    title={`Realisasi ${realizedCount} dari 16 Pertemuan (${realizedPct}%)`}
+                                >
                                     <div
-                                        className="h-full bg-sky-600 text-[10px] font-bold text-white flex items-center justify-center transition-all"
-                                        style={{ width: `${Math.max(realizedPct, 8)}%` }}
-                                    >
-                                        ({realizedCount} TM) {realizedPct}%
-                                    </div>
+                                        className={`h-full transition-all duration-500 rounded-full ${realizedPct >= 75 ? 'bg-emerald-600' : 'bg-sky-600'}`}
+                                        style={{ width: `${realizedCount > 0 ? Math.max(realizedPct, 4) : 0}%` }}
+                                    />
                                 </div>
                             </div>
                         </div>

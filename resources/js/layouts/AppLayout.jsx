@@ -8,7 +8,6 @@ import {
     Building2,
     Calendar,
     ChevronDown,
-    ChevronRight,
     ClipboardCheck,
     Clock,
     Cpu,
@@ -35,6 +34,7 @@ import {
     Zap,
     CreditCard,
 } from 'lucide-react';
+import { BreadcrumbContext } from '../components/common/BreadcrumbContext';
 import { syncAuthContext } from '../store/slices/authSlice';
 import {
     setMobileSidebarOpen,
@@ -695,40 +695,6 @@ export default function AppLayout({ title, breadcrumb = [], children }) {
                         >
                             <Menu className="w-5 h-5" />
                         </button>
-
-                        {visibleBreadcrumb.length > 0 ? (
-                            <>
-                                <nav aria-label="Breadcrumb" className="flex items-center text-[13px] leading-5 text-slate-500 min-w-0">
-                                    <ol className="flex items-center gap-1.5 truncate">
-                                        {visibleBreadcrumb.map((crumb, idx) => {
-                                            const isLast = idx === visibleBreadcrumb.length - 1;
-                                            return (
-                                                <React.Fragment key={`${crumb.label}-${idx}`}>
-                                                    {idx > 0 ? (
-                                                        <li className="inline-flex items-center text-slate-300 shrink-0" aria-hidden="true">
-                                                            <ChevronRight className="w-3.5 h-3.5" />
-                                                        </li>
-                                                    ) : null}
-                                                    <li className="inline-flex items-center gap-1 truncate">
-                                                        {isLast ? (
-                                                            <span className="font-semibold text-slate-900 truncate" aria-current="page">
-                                                                {crumb.label}
-                                                            </span>
-                                                        ) : crumb.href ? (
-                                                            <Link href={crumb.href} className="hover:text-emerald-700 transition-colors truncate">
-                                                                {crumb.label}
-                                                            </Link>
-                                                        ) : (
-                                                            <span className="text-slate-500 truncate">{crumb.label}</span>
-                                                        )}
-                                                    </li>
-                                                </React.Fragment>
-                                            );
-                                        })}
-                                    </ol>
-                                </nav>
-                            </>
-                        ) : null}
                     </div>
 
                     <div ref={topRightRef} className="flex items-center gap-2 sm:gap-2.5 shrink-0">
@@ -959,7 +925,9 @@ export default function AppLayout({ title, breadcrumb = [], children }) {
                 {/* Main Content Area */}
                 <main className="flex-1">
                     <div className="max-w-[1440px] mx-auto w-full px-4 xl:px-6 py-6 space-y-6">
-                        {children}
+                        <BreadcrumbContext.Provider value={visibleBreadcrumb}>
+                            {children}
+                        </BreadcrumbContext.Provider>
                     </div>
                 </main>
 

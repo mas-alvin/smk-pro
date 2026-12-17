@@ -27,9 +27,12 @@ class AppShellAndPageHeaderTest extends TestCase
         }
 
         $appLayout = file_get_contents(resource_path('js/layouts/AppLayout.jsx'));
+        $pageHeader = file_get_contents(resource_path('js/components/common/PageHeader.jsx'));
         $this->assertNotFalse($appLayout);
+        $this->assertNotFalse($pageHeader);
         $this->assertStringContainsString('h-14', $appLayout);
-        $this->assertStringContainsString('aria-label="Breadcrumb"', $appLayout);
+        $this->assertStringNotContainsString('aria-label="Breadcrumb"', $appLayout);
+        $this->assertStringContainsString('BreadcrumbContext.Provider', $appLayout);
         $this->assertStringContainsString('aria-label="Toggle Sidebar"', $appLayout);
         $this->assertStringContainsString('aria-label="Pencarian Global"', $appLayout);
         $this->assertStringContainsString('aria-label="Notifikasi"', $appLayout);
@@ -38,16 +41,21 @@ class AppShellAndPageHeaderTest extends TestCase
         $this->assertStringNotContainsString('min-w-[280px]', $appLayout);
 
         $togglePos = strpos($appLayout, 'aria-label="Toggle Sidebar"');
-        $crumbPos = strpos($appLayout, 'aria-label="Breadcrumb"');
         $searchPos = strpos($appLayout, 'aria-label="Pencarian Global"');
         $notifPos = strpos($appLayout, 'aria-label="Notifikasi"');
         $this->assertNotFalse($togglePos);
-        $this->assertNotFalse($crumbPos);
         $this->assertNotFalse($searchPos);
         $this->assertNotFalse($notifPos);
-        $this->assertLessThan($crumbPos, $togglePos);
-        $this->assertLessThan($searchPos, $crumbPos);
+        $this->assertLessThan($searchPos, $togglePos);
         $this->assertLessThan($notifPos, $searchPos);
+
+        $crumbPos = strpos($pageHeader, 'aria-label="Breadcrumb"');
+        $h1Pos = strpos($pageHeader, '<h1');
+        $this->assertNotFalse($crumbPos);
+        $this->assertNotFalse($h1Pos);
+        $this->assertLessThan($h1Pos, $crumbPos);
+        $this->assertStringNotContainsString('ArrowLeft', $pageHeader);
+        $this->assertStringNotContainsString('w-9 h-9', $pageHeader);
     }
 
     /**
