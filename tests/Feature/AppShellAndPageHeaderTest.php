@@ -97,7 +97,7 @@ class AppShellAndPageHeaderTest extends TestCase
         $this->get('/civitas/siswa')
             ->assertStatus(200)
             ->assertInertia(fn (Assert $page): Assert => $page
-                ->where('institution.copyright', 'Hak Cipta © 2026 E-SMK AMT • Sistem Informasi Manajemen Pendidikan')
+                ->where('institution.copyright', 'Hak Cipta © 2026 e-SMK MT Pro • Develop By Pesantren Dev')
             );
 
         $appLayout = file_get_contents(resource_path('js/layouts/AppLayout.jsx'));
@@ -109,7 +109,7 @@ class AppShellAndPageHeaderTest extends TestCase
         $this->assertStringContainsString('AKADEMIK & KURIKULUM', $appLayout);
         $this->assertStringContainsString('PRESENSI & KEHADIRAN', $appLayout);
         $this->assertStringContainsString('KESISWAAN & DISIPLIN', $appLayout);
-        $this->assertStringContainsString('PENGATURAN & INTEGRASI', $appLayout);
+        $this->assertStringContainsString('PENGATURAN & AKSES', $appLayout);
         $this->assertStringContainsString('border-lime-300 bg-black/25 text-lime-300 font-semibold', $appLayout);
         $this->assertStringContainsString('text-white/70', $appLayout);
         $this->assertStringContainsString('w-px bg-white/30', $appLayout);
@@ -119,7 +119,9 @@ class AppShellAndPageHeaderTest extends TestCase
         $this->assertStringContainsString('title="Manajemen Prestasi"', $appLayout);
         $this->assertStringContainsString('title="Manajemen Pelanggaran"', $appLayout);
         $this->assertStringNotContainsString('href="/kesiswaan/asrama"', $appLayout);
-        $this->assertStringContainsString('title="Lembaga & Satelit"', $appLayout);
+        $this->assertStringNotContainsString('Lembaga & Satelit', $appLayout);
+        $this->assertStringNotContainsString('/pengaturan/lembaga', $appLayout);
+        $this->assertStringNotContainsString('/pengaturan/satelit', $appLayout);
         $this->assertStringContainsString('title="Akses & Sistem"', $appLayout);
         $this->assertStringContainsString('Keluar Sistem', $appLayout);
 
@@ -195,7 +197,6 @@ class AppShellAndPageHeaderTest extends TestCase
             '/kesiswaan/takzir' => 'Kesiswaan/Takzir',
             '/kesiswaan/asrama' => 'Kesiswaan/Asrama',
             '/presensi' => 'Presensi/Monitoring',
-            '/pengaturan/lembaga' => 'Pengaturan/Lembaga',
         ];
 
         foreach ($tableRoutes as $url => $component) {

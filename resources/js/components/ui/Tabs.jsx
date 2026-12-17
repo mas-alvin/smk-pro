@@ -13,12 +13,12 @@ function ChromeTabFillet({ side = 'left' }) {
         >
             <path
                 d="M 7 0 L 6.5 0 L 6.5 0.5 A 6 6 0 0 1 0.5 6.5 L 0 6.5 L 0 7 L 7 7 Z"
-                fill="#ffffff"
+                className="fill-white dark:fill-slate-900"
             />
             <path
                 d="M 6.5 0 L 6.5 0.5 A 6 6 0 0 1 0.5 6.5 L 0 6.5"
                 fill="none"
-                stroke="#e2e8f0"
+                className="stroke-slate-200 dark:stroke-slate-700"
                 strokeWidth="1"
             />
         </svg>
@@ -35,12 +35,12 @@ export default function Tabs({
     bodyClassName = 'p-5',
 }) {
     return (
-        <div className={`w-full bg-white border border-slate-200/90 rounded-sm shadow-2xs overflow-hidden ${className}`}>
+        <div className={`w-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-sm shadow-2xs overflow-hidden ${className}`}>
             {/* Flush Chrome-style Tab Strip Inside Card (Zero Top/Left Gap & Zero Right Scroll Overflow) */}
-            <div className="relative bg-slate-100/90 flex flex-col sm:flex-row sm:items-stretch justify-between">
+            <div className="relative bg-slate-100/90 dark:bg-slate-950/90 flex flex-col sm:flex-row sm:items-stretch justify-between">
                 <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute bottom-0 left-0 right-0 h-px bg-slate-200 z-0"
+                    className="pointer-events-none absolute bottom-0 left-0 right-0 h-px bg-slate-200 dark:bg-slate-700 z-0"
                 />
 
                 <div
@@ -56,8 +56,8 @@ export default function Tabs({
                         const TabIcon = tab.icon;
 
                         const activeEdgeClasses = isFirst
-                            ? 'bg-white text-slate-900 font-bold border-r border-slate-200 rounded-tr-[6px] z-10'
-                            : 'bg-white text-slate-900 font-bold border-l border-r border-slate-200 rounded-t-[6px] z-10';
+                            ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-bold border-r border-slate-200 dark:border-slate-700 rounded-tr-[6px] z-10'
+                            : 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-bold border-l border-r border-slate-200 dark:border-slate-700 rounded-t-[6px] z-10';
 
                         return (
                             <React.Fragment key={tab.id}>
@@ -71,7 +71,7 @@ export default function Tabs({
                                     } ${
                                         isActive
                                             ? activeEdgeClasses
-                                            : 'text-slate-600 hover:text-slate-900 hover:bg-white/60 font-medium rounded-t-[6px]'
+                                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-white/60 dark:hover:bg-slate-800/60 font-medium rounded-t-[6px]'
                                     }`}
                                 >
                                     {isActive ? (
@@ -84,7 +84,7 @@ export default function Tabs({
                                     {TabIcon ? (
                                         <TabIcon
                                             className={`w-3.5 h-3.5 shrink-0 ${
-                                                isActive ? 'text-emerald-700' : 'text-slate-400'
+                                                isActive ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'
                                             }`}
                                         />
                                     ) : null}
@@ -93,8 +93,8 @@ export default function Tabs({
                                         <span
                                             className={`px-1.5 py-0.2 rounded-sm text-[10px] font-bold ${
                                                 isActive
-                                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                                    : 'bg-slate-200/80 text-slate-600'
+                                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/80'
+                                                    : 'bg-slate-200/80 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
                                             }`}
                                         >
                                             {tab.badge}
@@ -105,7 +105,7 @@ export default function Tabs({
                                 {nextTab && !isActive && !isNextActive ? (
                                     <span
                                         aria-hidden="true"
-                                        className="self-center h-3.5 w-px bg-slate-300/80 mx-0.5 shrink-0"
+                                        className="self-center h-3.5 w-px bg-slate-300/80 dark:bg-slate-700 mx-0.5 shrink-0"
                                     />
                                 ) : null}
                             </React.Fragment>
@@ -117,7 +117,7 @@ export default function Tabs({
             </div>
 
             {/* Unified Tab Body Inside Same Card */}
-            <div className={`bg-white ${bodyClassName}`}>{children}</div>
+            <div className={`bg-white dark:bg-slate-900 ${bodyClassName}`}>{children}</div>
         </div>
     );
 }

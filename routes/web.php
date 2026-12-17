@@ -273,16 +273,6 @@ Route::middleware('sso')->group(function () {
     Route::prefix('pengaturan')->name('pengaturan.')->group(function () {
         Route::get('/', [SystemSettingController::class, 'setting'])->name('index');
 
-        Route::get('/lembaga', [SystemSettingController::class, 'lembaga'])->name('lembaga');
-        Route::get('/lembaga/records', [SystemSettingController::class, 'lembagaRecords'])->name('lembaga.records');
-        Route::post('/lembaga', [SystemSettingController::class, 'storeLembaga'])->name('lembaga.store');
-        Route::delete('/lembaga/{unit}', [SystemSettingController::class, 'destroyLembaga'])->whereNumber('unit')->name('lembaga.destroy');
-
-        Route::get('/satelit', [SystemSettingController::class, 'satelit'])->name('satelit');
-        Route::get('/satelit/records', [SystemSettingController::class, 'satelitRecords'])->name('satelit.records');
-        Route::post('/satelit', [SystemSettingController::class, 'storeSatelit'])->name('satelit.store');
-        Route::patch('/satelit/{app}/toggle', [SystemSettingController::class, 'toggleSatelit'])->whereNumber('app')->name('satelit.toggle');
-
         Route::get('/rbac', [RbacController::class, 'index'])->name('rbac');
         Route::get('/rbac/records', [RbacController::class, 'records'])->name('rbac.records');
         Route::get('/rbac/roles/{role}', [RbacController::class, 'showRole'])->whereNumber('role')->name('rbac.roles.show');
@@ -294,6 +284,8 @@ Route::middleware('sso')->group(function () {
         Route::get('/setting', [SystemSettingController::class, 'setting'])->name('setting');
         Route::get('/setting/records', [SystemSettingController::class, 'settingRecords'])->name('setting.records');
         Route::put('/setting', [SystemSettingController::class, 'updateSettings'])->name('setting.update');
+        Route::post('/setting/backup-now', [SystemSettingController::class, 'backupNow'])->name('setting.backup.now');
+        Route::get('/setting/backup/download', [SystemSettingController::class, 'downloadBackup'])->name('setting.backup.download');
 
         Route::get('/kartu', [CardTemplateController::class, 'index'])->name('kartu');
         Route::get('/kartu/records', [CardTemplateController::class, 'records'])->name('kartu.records');

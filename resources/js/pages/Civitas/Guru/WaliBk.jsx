@@ -308,7 +308,7 @@ export default function CivitasGuruWaliBk() {
                             type="button"
                             onClick={() => openEditModal(row.original)}
                             title="Ubah Plotting Wali Kelas"
-                            className="p-1.5 rounded-sm border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-emerald-700 cursor-pointer"
+                            className="p-1.5 text-slate-600 hover:bg-slate-50 hover:text-emerald-700 cursor-pointer"
                         >
                             <Edit3 className="w-3.5 h-3.5" />
                         </button>
@@ -316,7 +316,7 @@ export default function CivitasGuruWaliBk() {
                             type="button"
                             onClick={() => handleDelete(row.original)}
                             title="Hapus Plotting"
-                            className="p-1.5 rounded-sm border border-slate-200 text-slate-500 hover:bg-rose-50 hover:text-rose-700 cursor-pointer"
+                            className="p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-700 cursor-pointer"
                         >
                             <Trash2 className="w-3.5 h-3.5" />
                         </button>

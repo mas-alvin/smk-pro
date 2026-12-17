@@ -4,11 +4,14 @@ namespace App\Http\Middleware;
 
 use App\Models\RbacUserRole;
 use App\Models\User;
+use App\Services\SystemSettingService;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
 {
+    public function __construct(private readonly SystemSettingService $settings) {}
+
     /**
      * The root template that's loaded on the first page visit.
      *
@@ -73,12 +76,18 @@ class HandleInertiaRequests extends Middleware
             substr($words[0] ?? 'S', 0, 1).substr($words[1] ?? ($words[0][1] ?? 'A'), 0, 1),
         );
 
+        $runtime = $this->settings->getRuntimeAppearanceConfig();
+        $appName = $runtime['app_name'];
+        $appSubtitle = $runtime['app_subtitle'];
+        $maintenanceBypass = $this->settings->userHasMaintenanceBypass($request->user());
+
         return [
             ...parent::share($request),
             'institution' => [
-                'name' => config('institution.name', 'E-SMK AMT'),
-                'subtitle' => config('institution.subtitle', 'Sistem Informasi Akademik'),
-                'copyright' => config('institution.copyright', 'Hak Cipta © 2026 E-SMK AMT • Sistem Informasi Manajemen Pendidikan'),
+                'name' => $appName,
+                'subtitle' => $appSubtitle,
+                'school_name' => $runtime['school_name'],
+                'copyright' => "Hak Cipta © 2026 {$appName} • Sistem Informasi Manajemen Pendidikan",
                 'terms' => [
                     'student' => config('institution.terms.student', 'Siswa'),
                     'student_group' => config('institution.terms.student_group', 'Manajemen Siswa'),
@@ -90,6 +99,15 @@ class HandleInertiaRequests extends Middleware
                     'dorm_boarder' => config('institution.terms.dorm_boarder', 'Tinggal di Asrama'),
                     'dorm_day' => config('institution.terms.dorm_day', 'Reguler (Non-Asrama)'),
                 ],
+            ],
+            'ui' => [
+                'theme_default' => $runtime['theme_mode'],
+                'style_template' => $runtime['style_template'],
+            ],
+            'maintenance' => [
+                'active' => $runtime['maintenance_mode'],
+                'message' => $runtime['maintenance_message'],
+                'bypass' => $maintenanceBypass,
             ],
             'auth' => [
                 'user' => [

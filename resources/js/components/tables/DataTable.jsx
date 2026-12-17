@@ -384,25 +384,25 @@ export default function DataTable({
         .filter((col) => col.id !== '_select' && col.getCanHide());
 
     return (
-        <div className="bg-white rounded-sm border border-slate-200/90 shadow-2xs overflow-hidden">
+        <div className="bg-white dark:bg-slate-900 rounded-sm border border-slate-200/90 dark:border-slate-800 shadow-2xs overflow-hidden">
             {/* Title + Count Badge + Action Row */}
             {(title || actions) ? (
                 <div className="px-5 pt-4 pb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                     <div>
                         <div className="flex items-center gap-2 flex-wrap">
-                            {title ? <h3 className="font-bold text-slate-900 text-sm md:text-base">{title}</h3> : null}
+                            {title ? <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm md:text-base">{title}</h3> : null}
                             <Badge tone="emerald" className="rounded-sm px-2 py-0.5 text-[11px]">
                                 {totalItems} {countLabel}
                             </Badge>
                         </div>
-                        {subtitle ? <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p> : null}
+                        {subtitle ? <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{subtitle}</p> : null}
                     </div>
                     {actions ? <div className="flex items-center gap-2 flex-wrap">{actions}</div> : null}
                 </div>
             ) : null}
 
             {/* Filter & Toolbar Bar (Image 2 Style) */}
-            <div className="px-5 py-3 border-y border-slate-100 bg-white flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2.5">
+            <div className="px-5 py-3 border-y border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2.5">
                 <div className="flex flex-wrap items-center gap-2">
                     <Input
                         size="sm"
@@ -419,14 +419,14 @@ export default function DataTable({
 
                 <div className="flex flex-wrap items-center gap-2 justify-between sm:justify-end">
                     {toolbarBadge}
-                    <div className="inline-flex items-center gap-1.5 px-2.5 h-8 rounded-sm border border-slate-200 bg-slate-50/70 text-[11px] text-slate-600">
+                    <div className="inline-flex items-center gap-1.5 px-2.5 h-8 rounded-sm border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/80 text-[11px] text-slate-600 dark:text-slate-300">
                         {selectedCount > 0 ? (
-                            <span className="font-semibold text-emerald-700">{selectedCount} dipilih •</span>
+                            <span className="font-semibold text-emerald-700 dark:text-emerald-400">{selectedCount} dipilih •</span>
                         ) : null}
-                        <span className="font-semibold text-slate-800">
+                        <span className="font-semibold text-slate-800 dark:text-slate-100">
                             {totalItems} {countLabel}
                         </span>
-                        <span className="text-slate-400">
+                        <span className="text-slate-400 dark:text-slate-400">
                             ({serverSide ? `halaman ${currentPage}/${pageCount}` : `dari ${data.length} total`})
                         </span>
                     </div>
@@ -441,8 +441,8 @@ export default function DataTable({
                             Kolom
                         </Button>
                         {columnMenuOpen ? (
-                            <div className="absolute right-0 mt-1.5 w-56 bg-white rounded-sm border border-slate-200 shadow-lg p-2 z-30 space-y-1">
-                                <div className="px-2 py-1 flex items-center justify-between border-b border-slate-100">
+                            <div className="absolute right-0 mt-1.5 w-56 bg-white dark:bg-slate-900 rounded-sm border border-slate-200 dark:border-slate-700 shadow-lg p-2 z-30 space-y-1">
+                                <div className="px-2 py-1 flex items-center justify-between border-b border-slate-100 dark:border-slate-800">
                                     <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                                         Tampilkan Kolom
                                     </p>
@@ -450,7 +450,7 @@ export default function DataTable({
                                         <button
                                             type="button"
                                             onClick={() => setColumnVisibility({})}
-                                            className="text-[10px] font-semibold text-emerald-700 hover:text-emerald-800 cursor-pointer"
+                                            className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 cursor-pointer"
                                         >
                                             Reset
                                         </button>
@@ -463,7 +463,7 @@ export default function DataTable({
                                                 ? column.columnDef.header
                                                 : column.id;
                                         return (
-                                            <div key={column.id} className="px-2 py-1 rounded hover:bg-slate-50">
+                                            <div key={column.id} className="px-2 py-1 rounded hover:bg-slate-50 dark:hover:bg-slate-800">
                                                 <Checkbox
                                                     label={headerText}
                                                     checked={column.getIsVisible()}
@@ -474,7 +474,7 @@ export default function DataTable({
                                     })}
                                 </div>
                                 {colStorageKey ? (
-                                    <p className="px-2 pt-1.5 border-t border-slate-100 text-[10px] text-slate-400">
+                                    <p className="px-2 pt-1.5 border-t border-slate-100 dark:border-slate-800 text-[10px] text-slate-400">
                                         Pengaturan tersimpan otomatis di browser.
                                     </p>
                                 ) : null}
@@ -490,7 +490,7 @@ export default function DataTable({
                                 leftIcon={FileSpreadsheet}
                                 onClick={handleExportExcel}
                                 title="Ekspor tabel rapi ke Excel (.xls)"
-                                className="border-emerald-300 text-emerald-700"
+                                className="border-emerald-300 text-emerald-700 dark:border-emerald-800/80 dark:text-emerald-300"
                             >
                                 <span className="hidden md:inline">Excel</span>
                             </Button>
@@ -500,7 +500,7 @@ export default function DataTable({
                                 leftIcon={FileText}
                                 onClick={handleExportPdf}
                                 title="Cetak / Ekspor tabel rapi ke PDF"
-                                className="border-rose-300 text-rose-700"
+                                className="border-rose-300 text-rose-700 dark:border-rose-800/80 dark:text-rose-300"
                             >
                                 <span className="hidden md:inline">PDF</span>
                             </Button>
@@ -510,7 +510,7 @@ export default function DataTable({
                                 leftIcon={Download}
                                 onClick={handleExportCsv}
                                 title="Unduh Data sebagai CSV"
-                                className="border-blue-300 text-blue-700"
+                                className="border-blue-300 text-blue-700 dark:border-blue-800/80 dark:text-blue-300"
                             >
                                 <span className="hidden sm:inline">CSV</span>
                             </Button>
@@ -521,8 +521,8 @@ export default function DataTable({
 
             {/* Responsive Table Container */}
             <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs text-slate-600">
-                    <thead className="bg-slate-50/60 border-b border-slate-200/80 text-slate-500 uppercase font-semibold text-[10px] tracking-wider select-none">
+                <table className="w-full text-left text-xs text-slate-600 dark:text-slate-300">
+                    <thead className="bg-slate-50/60 dark:bg-slate-800/90 border-b border-slate-200/80 dark:border-slate-700 text-slate-500 dark:text-slate-300 uppercase font-semibold text-[10px] tracking-wider select-none">
                         {table.getHeaderGroups().map((headerGroup) => (
                             <tr key={headerGroup.id}>
                                 {headerGroup.headers.map((header) => {
@@ -535,7 +535,7 @@ export default function DataTable({
                                             key={header.id}
                                             onClick={canSort ? header.column.getToggleSortingHandler() : undefined}
                                             className={`${isSelectCol ? 'w-11 px-3' : 'px-4'} py-3 whitespace-nowrap ${metaAlign} ${
-                                                canSort ? 'cursor-pointer hover:bg-slate-100/70 transition-colors' : ''
+                                                canSort ? 'cursor-pointer hover:bg-slate-100/70 dark:hover:bg-slate-700/70 transition-colors' : ''
                                             }`}
                                         >
                                             <div className={`flex items-center gap-1.5 ${metaAlign ? 'justify-end' : ''} ${isSelectCol ? 'justify-center' : ''}`}>
@@ -546,11 +546,11 @@ export default function DataTable({
                                                 </span>
                                                 {canSort ? (
                                                     sorted === 'asc' ? (
-                                                        <ArrowUp className="w-3 h-3 text-emerald-700" />
+                                                        <ArrowUp className="w-3 h-3 text-emerald-700 dark:text-emerald-400" />
                                                     ) : sorted === 'desc' ? (
-                                                        <ArrowDown className="w-3 h-3 text-emerald-700" />
+                                                        <ArrowDown className="w-3 h-3 text-emerald-700 dark:text-emerald-400" />
                                                     ) : (
-                                                        <ArrowUpDown className="w-3 h-3 text-slate-300" />
+                                                        <ArrowUpDown className="w-3 h-3 text-slate-300 dark:text-slate-500" />
                                                     )
                                                 ) : null}
                                             </div>
@@ -560,7 +560,7 @@ export default function DataTable({
                             </tr>
                         ))}
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                         {loading
                             ? Array.from({ length: renderedSkeletonRows }).map((_, rowIdx) => (
                                   <tr key={`skeleton-${rowIdx}`} className="animate-pulse">
@@ -570,9 +570,9 @@ export default function DataTable({
                                           return (
                                               <td key={`sk-${rowIdx}-${column.id}`} className={`${isSelectCol ? 'w-11 px-3' : 'px-4'} py-3.5`}>
                                                   {isSelectCol ? (
-                                                      <div className="w-4 h-4 mx-auto rounded-sm bg-slate-200/80" />
+                                                      <div className="w-4 h-4 mx-auto rounded-sm bg-slate-200/80 dark:bg-slate-700" />
                                                   ) : (
-                                                      <div className={`h-3.5 rounded-sm bg-slate-200/80 ${widths[(rowIdx + colIdx) % widths.length]}`} />
+                                                      <div className={`h-3.5 rounded-sm bg-slate-200/80 dark:bg-slate-700 ${widths[(rowIdx + colIdx) % widths.length]}`} />
                                                   )}
                                               </td>
                                           );
@@ -583,7 +583,9 @@ export default function DataTable({
                                   <tr
                                       key={row.id}
                                       className={`transition-colors ${
-                                          row.getIsSelected() ? 'bg-emerald-50/40' : 'hover:bg-slate-50/70'
+                                          row.getIsSelected()
+                                              ? 'bg-emerald-50/40 dark:bg-emerald-950/45'
+                                              : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/60'
                                       }`}
                                   >
                                       {row.getVisibleCells().map((cell) => {
@@ -629,7 +631,7 @@ export default function DataTable({
 
             {/* Footer Pagination (Image 2 Style) */}
             {!loading && totalItems > 0 ? (
-                <div className="px-5 py-3.5 border-t border-slate-100 bg-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-slate-500">
+                <div className="px-5 py-3.5 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
                     <div className="flex flex-wrap items-center gap-2.5">
                         <p>
                             Menampilkan <span className="font-semibold text-slate-800">{showingFrom} - {showingTo}</span> dari{' '}
@@ -699,8 +701,8 @@ export default function DataTable({
                                     onClick={() => (serverSide ? resolvedOnPageChange?.(p) : table.setPageIndex(p - 1))}
                                     className={`min-w-[28px] h-7 px-2 inline-flex items-center justify-center rounded-sm text-xs font-medium transition-colors cursor-pointer ${
                                         currentPage === p
-                                            ? 'bg-slate-900 text-white border border-slate-900 font-semibold shadow-2xs'
-                                            : 'border border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
+                                            ? 'bg-slate-900 text-white border border-slate-900 dark:bg-emerald-600 dark:border-emerald-600 font-semibold shadow-2xs'
+                                            : 'border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300'
                                     }`}
                                 >
                                     {p}

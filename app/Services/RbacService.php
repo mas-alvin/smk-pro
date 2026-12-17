@@ -132,8 +132,6 @@ class RbacService
             [
                 'group' => 'Pengaturan Sistem',
                 'permissions' => [
-                    ['key' => 'pengaturan.lembaga.manage', 'label' => 'Identitas & Unit Lembaga'],
-                    ['key' => 'pengaturan.satelit.manage', 'label' => 'Aplikasi Satelit / SSO'],
                     ['key' => 'pengaturan.rbac.manage', 'label' => 'Role & Hak Akses'],
                     ['key' => 'pengaturan.kartu.manage', 'label' => 'Manajemen Kartu'],
                     ['key' => 'pengaturan.setting.manage', 'label' => 'Pengaturan Sistem'],

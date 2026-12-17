@@ -2,15 +2,27 @@
 
 namespace Tests\Feature;
 
+use App\Models\RbacRole;
+use App\Models\RbacUserRole;
 use App\Models\SystemSetting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class SystemSettingsAndRbacCrudTest extends TestCase
 {
     use DatabaseTransactions;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        if (config('database.default') === 'sqlite') {
+            $this->artisan('migrate');
+        }
+    }
 
     protected function setUpTraits(): array
     {
@@ -25,52 +37,97 @@ class SystemSettingsAndRbacCrudTest extends TestCase
         return parent::setUpTraits();
     }
 
-    public function test_institution_units_and_satellite_apps_crud(): void
+    public function test_lembaga_and_satelit_removed_and_branding_theme_maintenance_backup_work(): void
     {
-        $user = User::factory()->create();
+        $admin = User::factory()->create();
+        $regularUser = User::factory()->create();
 
-        $createUnit = $this->actingAs($user)->postJson('/pengaturan/lembaga', [
-            'code' => 'UNIT-TEST-01',
-            'kind' => 'CAMPUS',
-            'name' => 'Kampus Uji Terpadu',
-            'leader' => 'Ustadz Uji',
-            'address' => 'Jl. Uji No. 1',
-            'students_count' => 120,
-        ]);
+        $superAdminRole = RbacRole::query()->firstOrCreate(
+            ['role_code' => 'SUPER_ADMIN'],
+            [
+                'role_name' => 'Administrator Pusat',
+                'scope_label' => 'Global Semua Unit',
+                'permissions_json' => ['pengaturan.*'],
+                'description' => 'Akses penuh sistem.',
+            ],
+        );
 
-        $createUnit->assertCreated()->assertJsonPath('data.code', 'UNIT-TEST-01');
-        $unitId = $createUnit->json('data.id');
+        RbacUserRole::query()->firstOrCreate(
+            ['user_id' => $admin->id, 'rbac_role_id' => $superAdminRole->id],
+            ['unit_scope' => 'Semua Unit', 'status' => 'ACTIVE'],
+        );
 
-        $this->actingAs($user)
-            ->getJson('/pengaturan/lembaga/records')
+        $this->actingAs($admin)->get('/pengaturan/lembaga')->assertNotFound();
+        $this->actingAs($admin)->get('/pengaturan/satelit')->assertNotFound();
+
+        $recordsRes = $this->actingAs($admin)
+            ->getJson('/pengaturan/setting/records')
             ->assertOk()
-            ->assertJsonStructure(['campuses', 'units']);
+            ->assertJsonStructure(['data', 'backup_history']);
 
-        $this->actingAs($user)
-            ->deleteJson("/pengaturan/lembaga/{$unitId}")
+        $keys = collect($recordsRes->json('data'))->pluck('setting_key')->all();
+        $this->assertContains('app_name', $keys);
+        $this->assertContains('app_subtitle', $keys);
+        $this->assertContains('theme_mode', $keys);
+        $this->assertContains('style_template', $keys);
+        $this->assertContains('maintenance_mode', $keys);
+        $this->assertContains('backup_drive_provider', $keys);
+        $this->assertNotContains('academic_year_label', $keys);
+        $this->assertNotContains('gate_open_time', $keys);
+
+        $this->actingAs($admin)->putJson('/pengaturan/setting', [
+            'settings' => [
+                ['setting_key' => 'app_name', 'setting_value' => 'e-SMK MT Pro'],
+                ['setting_key' => 'app_subtitle', 'setting_value' => 'Sistem Informasi Akademik Terpadu'],
+                ['setting_key' => 'theme_mode', 'setting_value' => 'dark'],
+                ['setting_key' => 'style_template', 'setting_value' => 'clean_neutral'],
+                ['setting_key' => 'maintenance_mode', 'setting_value' => 'true'],
+                ['setting_key' => 'maintenance_message', 'setting_value' => 'Sedang upgrade sistem.'],
+            ],
+        ])->assertOk();
+
+        // Admin SUPER_ADMIN tetap bisa mengakses aplikasi dan menerima prop maintenance aktif
+        $this->actingAs($admin)
+            ->get('/admin/dashboard')
             ->assertOk()
-            ->assertJsonPath('deleted_id', $unitId);
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->where('institution.name', 'e-SMK MT Pro')
+                ->where('institution.subtitle', 'Sistem Informasi Akademik Terpadu')
+                ->where('ui.theme_default', 'dark')
+                ->where('ui.style_template', 'clean_neutral')
+                ->where('maintenance.active', true)
+                ->where('maintenance.bypass', true)
+            );
 
-        $createSat = $this->actingAs($user)->postJson('/pengaturan/satelit', [
-            'code' => 'sat_test_app',
-            'name' => 'Aplikasi Uji Satelit',
-            'client_id' => 'client-test-2026',
-            'redirect_uri' => 'https://test.almujtama.sch.id/callback',
-            'scope' => 'read:people',
-        ]);
+        // User non-admin tertahan halaman Maintenance (HTTP 503)
+        $this->actingAs($regularUser)
+            ->get('/admin/dashboard')
+            ->assertStatus(503)
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('Maintenance')
+                ->where('message', 'Sedang upgrade sistem.')
+            );
 
-        $createSat->assertCreated()->assertJsonPath('data.code', 'sat_test_app');
-        $satId = $createSat->json('data.id');
+        // User dengan role SSO smks.api.admin juga tetap bisa akses
+        $this->actingAs($regularUser)
+            ->withSession(['sso_roles' => [['name' => 'smks.api.admin']]])
+            ->get('/admin/dashboard')
+            ->assertOk();
 
-        $this->actingAs($user)
-            ->getJson('/pengaturan/satelit/records?page=1&per_page=10')
+        // Ekspor backup Drive menghasilkan file dan mencatat last_backup_at
+        $backupRes = $this->actingAs($admin)
+            ->postJson('/pengaturan/setting/backup-now')
             ->assertOk()
-            ->assertJsonStructure(['data', 'meta']);
+            ->assertJsonStructure(['message', 'data' => ['filename', 'size_bytes', 'created_at', 'download_url', 'history']]);
 
-        $this->actingAs($user)
-            ->patchJson("/pengaturan/satelit/{$satId}/toggle")
-            ->assertOk()
-            ->assertJsonPath('data.status', 'INACTIVE');
+        $filename = $backupRes->json('data.filename');
+        $this->assertNotEmpty($filename);
+
+        $this->actingAs($admin)
+            ->get('/pengaturan/setting/backup/download?file='.urlencode((string) $filename))
+            ->assertOk();
+
+        @unlink(storage_path('app/backups/'.basename((string) $filename)));
     }
 
     public function test_rbac_roles_assignment_and_system_settings_update(): void

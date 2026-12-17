@@ -37,10 +37,10 @@ const CATEGORY_TONES = {
 };
 
 const CATEGORY_PILL_STYLES = {
-    PKL: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    EXAM: 'bg-purple-50 text-purple-700 border-purple-200',
-    HOLIDAY: 'bg-rose-50 text-rose-700 border-rose-200',
-    EVENT: 'bg-blue-50 text-blue-700 border-blue-200',
+    PKL: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/80',
+    EXAM: 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-800/80',
+    HOLIDAY: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/80',
+    EVENT: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800/80',
 };
 
 const MONTH_NAMES = [
@@ -751,25 +751,25 @@ export default function AkademikKalender({ serverToday = null }) {
                                 </div>
                             </div>
 
-                            <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50/80 text-center text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                            <div className="grid grid-cols-7 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/90 text-center text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-300">
                                 {WEEKDAYS.map((wd) => (
-                                    <div key={wd} className="py-2 border-r border-slate-100 last:border-r-0">
+                                    <div key={wd} className="py-2 border-r border-slate-100 dark:border-slate-800 last:border-r-0">
                                         {wd}
                                     </div>
                                 ))}
                             </div>
 
                             {isMonthLoading ? (
-                                <div className="grid grid-cols-7 divide-x divide-y divide-slate-100 animate-pulse">
+                                <div className="grid grid-cols-7 divide-x divide-y divide-slate-100 dark:divide-slate-800 animate-pulse">
                                     {Array.from({ length: 35 }).map((_, idx) => (
-                                        <div key={`cal-sk-${idx}`} className="min-h-[92px] p-2 space-y-2 bg-white">
-                                            <div className="w-5 h-5 rounded-sm bg-slate-200/80" />
-                                            <div className="h-3.5 w-4/5 rounded-sm bg-slate-100" />
+                                        <div key={`cal-sk-${idx}`} className="min-h-[92px] p-2 space-y-2 bg-white dark:bg-slate-900">
+                                            <div className="w-5 h-5 rounded-sm bg-slate-200/80 dark:bg-slate-700" />
+                                            <div className="h-3.5 w-4/5 rounded-sm bg-slate-100 dark:bg-slate-800" />
                                         </div>
                                     ))}
                                 </div>
                             ) : (
-                                <div className="grid grid-cols-7 divide-x divide-y divide-slate-100">
+                                <div className="grid grid-cols-7 divide-x divide-y divide-slate-100 dark:divide-slate-800">
                                     {calendarCells.map((cell) => {
                                         const dayEvents = getEventsForDate(cell.dateStr);
                                         const isSelected = cell.dateStr === selectedDate;
@@ -781,22 +781,22 @@ export default function AkademikKalender({ serverToday = null }) {
                                                 onClick={() => setSelectedDate(cell.dateStr)}
                                                 className={`min-h-[92px] sm:min-h-[104px] p-1.5 text-left flex flex-col justify-start gap-1 transition-colors cursor-pointer ${
                                                     isSelected
-                                                        ? 'bg-emerald-50/60 ring-1 ring-inset ring-emerald-500'
+                                                        ? 'bg-emerald-50/60 dark:bg-emerald-950/45 ring-1 ring-inset ring-emerald-500'
                                                         : cell.currentMonth
-                                                          ? 'bg-white hover:bg-slate-50/80'
-                                                          : 'bg-slate-50/60 text-slate-400 hover:bg-slate-100/60'
+                                                          ? 'bg-white dark:bg-slate-900 hover:bg-slate-50/80 dark:hover:bg-slate-800/60'
+                                                          : 'bg-slate-50/60 dark:bg-slate-950/80 text-slate-400 dark:text-slate-600 hover:bg-slate-100/60 dark:hover:bg-slate-900/80'
                                                 }`}
                                             >
                                                 <div className="flex items-center justify-between">
                                                     <span
                                                         className={`w-6 h-6 inline-flex items-center justify-center rounded-sm text-xs font-semibold ${
                                                             isSelected
-                                                                ? 'bg-[#044735] text-white'
+                                                                ? 'bg-[#044735] dark:bg-emerald-600 text-white'
                                                                 : isToday
-                                                                  ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                                                                  ? 'bg-emerald-100 text-emerald-800 border border-emerald-300 dark:bg-emerald-950/80 dark:text-emerald-300 dark:border-emerald-700'
                                                                   : cell.currentMonth
-                                                                    ? 'text-slate-700'
-                                                                    : 'text-slate-400'
+                                                                    ? 'text-slate-700 dark:text-slate-200'
+                                                                    : 'text-slate-400 dark:text-slate-600'
                                                         }`}
                                                     >
                                                         {cell.day}

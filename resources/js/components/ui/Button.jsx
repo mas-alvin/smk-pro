@@ -3,16 +3,16 @@ import { Link } from '@inertiajs/react';
 import { Loader2 } from 'lucide-react';
 
 const VARIANT_CLASSES = {
-    primary: 'bg-emerald-700 hover:bg-emerald-800 text-white border border-transparent shadow-2xs focus-visible:ring-emerald-500/40',
-    secondary: 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-2xs focus-visible:ring-slate-400/30',
-    outline: 'bg-transparent hover:bg-emerald-50 text-emerald-700 border border-emerald-200 focus-visible:ring-emerald-500/30',
-    ghost: 'bg-transparent hover:bg-slate-100 text-slate-600 hover:text-slate-900 border border-transparent focus-visible:ring-slate-400/30',
+    primary: 'bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-700 text-white border border-transparent shadow-2xs focus-visible:ring-emerald-500/40',
+    secondary: 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700 shadow-2xs focus-visible:ring-slate-400/30',
+    outline: 'bg-transparent hover:bg-emerald-50 text-emerald-700 border border-emerald-200 dark:hover:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/80 focus-visible:ring-emerald-500/30',
+    ghost: 'bg-transparent hover:bg-slate-100 text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800 border border-transparent focus-visible:ring-slate-400/30',
     danger: 'bg-rose-600 hover:bg-rose-700 text-white border border-transparent shadow-2xs focus-visible:ring-rose-500/40',
     warning: 'bg-amber-600 hover:bg-amber-700 text-white border border-transparent shadow-2xs focus-visible:ring-amber-500/40',
-    dark: 'bg-slate-900 hover:bg-slate-800 text-white border border-transparent shadow-2xs focus-visible:ring-slate-500/40',
-    'soft-emerald': 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 focus-visible:ring-emerald-500/30',
-    'soft-blue': 'bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 focus-visible:ring-blue-500/30',
-    'soft-rose': 'bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 focus-visible:ring-rose-500/30',
+    dark: 'bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 text-white border border-transparent shadow-2xs focus-visible:ring-slate-500/40',
+    'soft-emerald': 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/70 dark:text-emerald-300 dark:border-emerald-800/80 focus-visible:ring-emerald-500/30',
+    'soft-blue': 'bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 dark:bg-blue-950/60 dark:hover:bg-blue-900/70 dark:text-blue-300 dark:border-blue-800/80 focus-visible:ring-blue-500/30',
+    'soft-rose': 'bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 dark:bg-rose-950/60 dark:hover:bg-rose-900/70 dark:text-rose-300 dark:border-rose-800/80 focus-visible:ring-rose-500/30',
 };
 
 const SIZE_CLASSES = {
