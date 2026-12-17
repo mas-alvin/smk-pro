@@ -771,8 +771,12 @@ const attendanceSlice = createSlice({
             }
         },
         setLessonMeetingDetailCache(state, action) {
-            const { key, meeting, entries } = action.payload;
-            state.lessonMeetingCache.meetingDetail[key] = { meeting, entries };
+            const { key, meeting, entries, available_labels } = action.payload;
+            state.lessonMeetingCache.meetingDetail[key] = {
+                meeting,
+                entries,
+                available_labels: available_labels || [],
+            };
         },
         setBkFollowUpPageCache(state, action) {
             const { cacheKey, items, meta, summary, studentOptions } = action.payload;

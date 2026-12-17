@@ -5,10 +5,12 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreJournalAttendanceRequest;
 use App\Http\Requests\StoreLessonMeetingRequest;
 use App\Models\AcademicSchedule;
+use App\Models\JournalLabel;
 use App\Models\LessonMeeting;
 use App\Services\LessonJournalService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -134,7 +136,7 @@ class LessonJournalController extends Controller
     public function meetingDetail(Request $request, string $code, int $meeting): JsonResponse
     {
         $scheduleId = $request->filled('schedule_id') ? (int) $request->integer('schedule_id') : null;
-        $detail = $this->service->getMeetingDetail($code, $meeting, $scheduleId);
+        $detail = $this->service->getMeetingDetail($code, $meeting, $scheduleId, $request->user()?->id);
 
         return response()->json($detail);
     }
@@ -143,12 +145,12 @@ class LessonJournalController extends Controller
     {
         $scheduleId = $request->filled('schedule_id') ? (int) $request->integer('schedule_id') : null;
 
-        return response()->json($this->service->getSubjectMatrix($code, $scheduleId));
+        return response()->json($this->service->getSubjectMatrix($code, $scheduleId, $request->user()?->id));
     }
 
     public function saveMeetingAttendance(StoreJournalAttendanceRequest $request, LessonMeeting $meeting): JsonResponse
     {
-        $result = $this->service->saveMeetingAttendance($meeting, $request->validated());
+        $result = $this->service->saveMeetingAttendance($meeting, $request->validated(), $request->user()?->id);
 
         return response()->json([
             'message' => 'Presensi jurnal pertemuan berhasil disimpan.',
@@ -158,12 +160,66 @@ class LessonJournalController extends Controller
 
     public function saveOrCreateByCode(StoreJournalAttendanceRequest $request, string $code, int $meeting): JsonResponse
     {
-        $result = $this->service->saveOrCreateMeetingAttendance($code, $meeting, $request->validated());
+        $result = $this->service->saveOrCreateMeetingAttendance($code, $meeting, $request->validated(), $request->user()?->id);
 
         return response()->json([
             'message' => 'Presensi jurnal pertemuan berhasil disimpan.',
             'meeting_id' => $result['meeting_id'],
             'status' => $result['status'],
+        ]);
+    }
+
+    public function storeLabel(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'schedule_id' => ['required', 'integer', 'exists:academic_schedules,id'],
+            'name' => ['required', 'string', 'max:80'],
+            'severity' => ['required', Rule::in(JournalLabel::SEVERITIES)],
+        ]);
+
+        $label = $this->service->createLabel(
+            $request->user()?->id,
+            (int) $validated['schedule_id'],
+            $validated['name'],
+            $validated['severity'],
+        );
+
+        return response()->json([
+            'message' => 'Label khusus berhasil ditambahkan.',
+            'data' => $label,
+        ], 201);
+    }
+
+    public function destroyLabel(Request $request, JournalLabel $label): JsonResponse
+    {
+        $this->service->deleteLabel($request->user()?->id, $label);
+
+        return response()->json([
+            'message' => 'Label berhasil dihapus.',
+        ]);
+    }
+
+    public function syncStudentLabels(Request $request, string $code, int $meeting): JsonResponse
+    {
+        $validated = $request->validate([
+            'schedule_id' => ['nullable', 'integer', 'exists:academic_schedules,id'],
+            'person_id' => ['required', 'integer', 'exists:people,id'],
+            'label_ids' => ['present', 'array'],
+            'label_ids.*' => ['integer'],
+        ]);
+
+        $labels = $this->service->syncStudentLabelsForMeeting(
+            $code,
+            $meeting,
+            isset($validated['schedule_id']) ? (int) $validated['schedule_id'] : null,
+            (int) $validated['person_id'],
+            $validated['label_ids'],
+            $request->user()?->id,
+        );
+
+        return response()->json([
+            'message' => 'Label siswa pada pertemuan berhasil diperbarui.',
+            'labels' => $labels,
         ]);
     }
 }

@@ -11,16 +11,19 @@ import {
     Plus,
     RefreshCw,
     RotateCcw,
+    Search,
     Settings,
+    Tag,
     X,
 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import AppLayout from '../../layouts/AppLayout';
 import PageHeader from '../../components/common/PageHeader';
 import Modal from '../../components/common/Modal';
-import { Badge, Button, Input, Textarea } from '../../components/ui';
+import { Badge, Button, Input, Select, Textarea } from '../../components/ui';
 import { exportGenericTableToExcel, exportGenericTableToPdf } from '../../utils/tableExport';
 import { sanitizeCsvCell, useActionLock } from '../../utils/security';
+import { getLabelTemplate, LABEL_TEMPLATE_OPTIONS } from '../../utils/journalLabelTemplates';
 
 const MEETING_SLOTS = Array.from({ length: 16 }, (_, idx) => ({
     num: idx + 1,
@@ -65,6 +68,10 @@ export default function PresensiMapelShow({ code = 'PPLG-WEB', scheduleId = null
     });
     const [realizedMeetings, setRealizedMeetings] = useState([]);
     const [roster, setRoster] = useState([]);
+    const [availableLabels, setAvailableLabels] = useState([]);
+    const [labelMonitoring, setLabelMonitoring] = useState({ summary_by_label: [], students: [] });
+    const [labelSearch, setLabelSearch] = useState('');
+    const [selectedLabelFilter, setSelectedLabelFilter] = useState('all');
     const [isLoading, setIsLoading] = useState(true);
     const [showResetModal, setShowResetModal] = useState(false);
     const [showCreateModal, setShowCreateModal] = useState(false);
@@ -86,12 +93,27 @@ export default function PresensiMapelShow({ code = 'PPLG-WEB', scheduleId = null
             if (json.subject_info) setSubjectInfo(json.subject_info);
             setRealizedMeetings(json.meetings || []);
             setRoster(json.roster || []);
+            setAvailableLabels(json.available_labels || []);
+            setLabelMonitoring(json.label_monitoring || { summary_by_label: [], students: [] });
         } catch (err) {
             toast.error(err.message || 'Gagal memuat matriks pertemuan.');
         } finally {
             setIsLoading(false);
         }
     }, [code, scheduleQuery]);
+
+    const filteredMonitoredStudents = useMemo(() => {
+        const keyword = labelSearch.trim().toLowerCase();
+        return (labelMonitoring.students || []).filter((st) => {
+            const matchesKeyword =
+                !keyword ||
+                (st.name || '').toLowerCase().includes(keyword) ||
+                (st.nisn || '').toLowerCase().includes(keyword);
+            if (!matchesKeyword) return false;
+            if (selectedLabelFilter === 'all') return true;
+            return (st.labels_summary || []).some((ls) => String(ls.id) === String(selectedLabelFilter));
+        });
+    }, [labelMonitoring.students, labelSearch, selectedLabelFilter]);
 
     useEffect(() => {
         fetchMatrix();
@@ -483,18 +505,40 @@ export default function PresensiMapelShow({ code = 'PPLG-WEB', scheduleId = null
                                             <td className="px-3 py-2 border-r border-slate-200 font-mono text-slate-600">{stu.nisn}</td>
                                             <td className="px-3 py-2 border-r border-slate-200 font-semibold text-slate-900">{stu.name}</td>
 
-                                            {stu.marks.map((mark, mIdx) => (
-                                                <td key={`${stu.person_id}-${mIdx}`} className="border-r border-slate-200 p-0 text-center">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => handleCycleCell(rIdx, mIdx)}
-                                                        title={`Klik untuk ubah status pertemuan ke-${mIdx + 1}`}
-                                                        className="w-full h-8 flex items-center justify-center hover:bg-slate-100 transition-colors cursor-pointer"
-                                                    >
-                                                        {renderMarkSymbol(mark)}
-                                                    </button>
-                                                </td>
-                                            ))}
+                                            {stu.marks.map((mark, mIdx) => {
+                                                const cellLabels = stu.meeting_labels?.[mIdx] || [];
+                                                const hasDanger = cellLabels.some((lbl) => lbl.severity === 'danger');
+                                                const indicatorClass =
+                                                    cellLabels.length > 0
+                                                        ? hasDanger
+                                                            ? 'bg-rose-500'
+                                                            : getLabelTemplate(cellLabels[0].severity).dotClass
+                                                        : '';
+                                                const cellTitle =
+                                                    cellLabels.length > 0
+                                                        ? `Pertemuan ke-${mIdx + 1} • Label: ${cellLabels
+                                                              .map((l) => `${l.name} (${getLabelTemplate(l.severity).shortLabel})`)
+                                                              .join(', ')}`
+                                                        : `Klik untuk ubah status pertemuan ke-${mIdx + 1}`;
+
+                                                return (
+                                                    <td key={`${stu.person_id}-${mIdx}`} className="border-r border-slate-200 p-0 text-center relative">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleCycleCell(rIdx, mIdx)}
+                                                            title={cellTitle}
+                                                            className="w-full h-8 flex items-center justify-center hover:bg-slate-100 transition-colors cursor-pointer relative"
+                                                        >
+                                                            {renderMarkSymbol(mark)}
+                                                            {cellLabels.length > 0 && (
+                                                                <span
+                                                                    className={`absolute top-1 right-1 w-1.5 h-1.5 rounded-full ${indicatorClass}`}
+                                                                />
+                                                            )}
+                                                        </button>
+                                                    </td>
+                                                );
+                                            })}
 
                                             <td className="bg-emerald-600 text-white font-bold text-center border-r border-white/20">{h}</td>
                                             <td className="bg-amber-500 text-white font-bold text-center border-r border-white/20">{i}</td>
@@ -517,6 +561,173 @@ export default function PresensiMapelShow({ code = 'PPLG-WEB', scheduleId = null
                             )}
                         </tbody>
                     </table>
+                )}
+            </div>
+
+            {/* Monitoring Label Siswa Lintas Pertemuan */}
+            <div className="bg-white rounded-sm border border-slate-200/90 shadow-2xs p-4 sm:p-5 space-y-4">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                    <div>
+                        <h3 className="font-bold text-slate-900 text-sm md:text-base flex items-center gap-2">
+                            <Tag className="w-4 h-4 text-emerald-700" />
+                            Monitoring Label Siswa (Khusus Guru &amp; Mapel Ini)
+                        </h3>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                            Pantau label per siswa di setiap pertemuan untuk jadwal ini saja. Tidak terhubung dengan data pelanggaran/BK atau guru lain.
+                        </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                        {LABEL_TEMPLATE_OPTIONS.map((tpl) => (
+                            <Badge key={tpl.key} tone={tpl.tone} dot className={tpl.badgeClass}>
+                                {tpl.label}
+                            </Badge>
+                        ))}
+                    </div>
+                </div>
+
+                {/* Ringkasan per Label */}
+                {(labelMonitoring.summary_by_label || []).length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2">
+                        <button
+                            type="button"
+                            onClick={() => setSelectedLabelFilter('all')}
+                            className={`px-2.5 py-1 rounded-sm border text-xs font-semibold transition-colors cursor-pointer ${
+                                selectedLabelFilter === 'all'
+                                    ? 'bg-emerald-600 text-white border-emerald-600'
+                                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                            }`}
+                        >
+                            Semua ({(labelMonitoring.students || []).length} siswa)
+                        </button>
+                        {(labelMonitoring.summary_by_label || []).map((item) => {
+                            const tpl = getLabelTemplate(item.severity);
+                            const active = String(selectedLabelFilter) === String(item.id);
+                            return (
+                                <button
+                                    key={item.id}
+                                    type="button"
+                                    onClick={() => setSelectedLabelFilter(active ? 'all' : String(item.id))}
+                                    className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-sm border text-xs transition-colors cursor-pointer ${
+                                        active
+                                            ? 'bg-emerald-50 border-emerald-500 ring-1 ring-emerald-400'
+                                            : 'bg-white border-slate-200 hover:border-slate-300'
+                                    }`}
+                                >
+                                    <Badge tone={tpl.tone} dot className={tpl.badgeClass}>
+                                        {item.name}
+                                    </Badge>
+                                    <span className="text-[11px] font-semibold text-slate-700">
+                                        {item.total_count}x &bull; {item.student_count} siswa
+                                    </span>
+                                    <span className="text-[10px] text-slate-400 font-mono">
+                                        ({(item.meetings || []).map((m) => `P${m}`).join(', ')})
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                )}
+
+                {/* Filter Bar */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="relative w-full sm:w-72">
+                        <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                        <input
+                            type="text"
+                            value={labelSearch}
+                            onChange={(e) => setLabelSearch(e.target.value)}
+                            placeholder="Cari siswa atau NISN berlabel..."
+                            className="w-full h-8 pl-8 pr-3 text-xs rounded-sm border border-slate-200 focus:outline-none focus:border-emerald-500"
+                        />
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <Select
+                            inlinePrefix="Filter Label:"
+                            size="sm"
+                            value={selectedLabelFilter}
+                            onChange={(e) => setSelectedLabelFilter(e.target.value)}
+                            options={[
+                                { value: 'all', label: 'Semua Label' },
+                                ...availableLabels.map((lbl) => ({
+                                    value: String(lbl.id),
+                                    label: `${lbl.name} (${getLabelTemplate(lbl.severity).shortLabel})`,
+                                })),
+                            ]}
+                        />
+                    </div>
+                </div>
+
+                {/* Tabel Monitoring Siswa */}
+                {filteredMonitoredStudents.length === 0 ? (
+                    <div className="rounded-sm border border-dashed border-slate-200 bg-slate-50/70 p-6 text-center text-xs text-slate-500">
+                        Belum ada siswa yang diberi label pada pertemuan mapel ini. Buka salah satu pertemuan di atas untuk menandai siswa dengan label.
+                    </div>
+                ) : (
+                    <div className="overflow-x-auto border border-slate-200 rounded-sm">
+                        <table className="w-full text-left border-collapse text-xs">
+                            <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+                                <tr>
+                                    <th className="px-3 py-2 font-semibold w-10 text-center border-r border-slate-200">No</th>
+                                    <th className="px-3 py-2 font-semibold border-r border-slate-200 min-w-[180px]">Siswa</th>
+                                    <th className="px-3 py-2 font-semibold text-center border-r border-slate-200 w-24">Total Label</th>
+                                    <th className="px-3 py-2 font-semibold border-r border-slate-200 min-w-[210px]">Rekap Label</th>
+                                    <th className="px-3 py-2 font-semibold min-w-[280px]">Rincian Per Pertemuan</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {filteredMonitoredStudents.map((st, idx) => (
+                                    <tr key={st.person_id} className={idx % 2 === 1 ? 'bg-slate-50/60 border-b border-slate-200' : 'bg-white border-b border-slate-200'}>
+                                        <td className="px-3 py-2.5 text-center text-slate-500 border-r border-slate-200">{idx + 1}</td>
+                                        <td className="px-3 py-2.5 border-r border-slate-200">
+                                            <Link href={`/civitas/siswa/${st.person_id}`} className="font-semibold text-slate-900 hover:text-emerald-700">
+                                                {st.name}
+                                            </Link>
+                                            <div className="text-[11px] font-mono text-slate-400">NISN {st.nisn || '-'}</div>
+                                        </td>
+                                        <td className="px-3 py-2.5 text-center font-bold text-slate-800 border-r border-slate-200">
+                                            {st.total_tags}
+                                        </td>
+                                        <td className="px-3 py-2.5 border-r border-slate-200">
+                                            <div className="flex flex-wrap gap-1.5">
+                                                {(st.labels_summary || []).map((ls) => {
+                                                    const tpl = getLabelTemplate(ls.severity);
+                                                    return (
+                                                        <Badge key={ls.id} tone={tpl.tone} dot className={tpl.badgeClass}>
+                                                            {ls.name} &times;{ls.count}
+                                                        </Badge>
+                                                    );
+                                                })}
+                                            </div>
+                                        </td>
+                                        <td className="px-3 py-2.5">
+                                            <div className="flex flex-col gap-1.5">
+                                                {(st.by_meeting || []).map((bm) => (
+                                                    <div key={`${st.person_id}-p${bm.meeting_number}`} className="flex flex-wrap items-center gap-1.5">
+                                                        <Link
+                                                            href={`/presensi/mapel/${encodeURIComponent(subjectInfo.code || code)}/pertemuan/${bm.meeting_number}${scheduleQuery}`}
+                                                            className="inline-flex items-center px-1.5 py-0.5 rounded-sm bg-slate-100 hover:bg-emerald-100 text-slate-700 hover:text-emerald-800 font-mono text-[11px] font-semibold"
+                                                            title={`Buka Pertemuan ke-${bm.meeting_number}${bm.meeting_date ? ` (${bm.meeting_date})` : ''}`}
+                                                        >
+                                                            P{bm.meeting_number}
+                                                        </Link>
+                                                        {(bm.labels || []).map((lbl) => {
+                                                            const tpl = getLabelTemplate(lbl.severity);
+                                                            return (
+                                                                <Badge key={`${bm.meeting_number}-${lbl.id}`} tone={tpl.tone} dot className={tpl.badgeClass}>
+                                                                    {lbl.name}
+                                                                    <span className="text-[9px] uppercase opacity-75">[{tpl.shortLabel}]</span>
+                                                                </Badge>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
                 )}
             </div>
 

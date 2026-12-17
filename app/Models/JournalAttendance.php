@@ -19,7 +19,6 @@ class JournalAttendance extends Model
         'recommended_status',
         'final_status',
         'is_overridden',
-        'override_reason',
         'verified_by_person_id',
         'verified_at',
     ];

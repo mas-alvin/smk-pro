@@ -6,10 +6,15 @@ use App\Models\AcademicSchedule;
 use App\Models\Attendance;
 use App\Models\ClassStudent;
 use App\Models\JournalAttendance;
+use App\Models\JournalAttendanceLabel;
+use App\Models\JournalLabel;
 use App\Models\LessonMeeting;
 use App\Models\Person;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -111,7 +116,7 @@ class LessonJournalService
     /**
      * @return array<string, mixed>
      */
-    public function getSubjectMatrix(string $subjectCode, ?int $scheduleId = null): array
+    public function getSubjectMatrix(string $subjectCode, ?int $scheduleId = null, ?int $userId = null): array
     {
         $schedule = AcademicSchedule::query()
             ->select(['id', 'academic_year_id', 'class_id', 'subject_id', 'teacher_name', 'campus_unit', 'day_name', 'time_range', 'jp_count', 'room_name'])
@@ -145,6 +150,11 @@ class LessonJournalService
                 ],
                 'meetings' => [],
                 'roster' => [],
+                'available_labels' => [],
+                'label_monitoring' => [
+                    'summary_by_label' => [],
+                    'students' => [],
+                ],
             ];
         }
 
@@ -179,11 +189,19 @@ class LessonJournalService
             };
         }
 
-        $roster = $students->map(function (ClassStudent $cs) use ($meetingMap, $entryLookup): array {
+        [$availableLabels, $labelByStudentMeeting, $labelMonitoring] = $this->buildMatrixLabelData(
+            $schedule->id,
+            $userId,
+            $students,
+        );
+
+        $roster = $students->map(function (ClassStudent $cs) use ($meetingMap, $entryLookup, $labelByStudentMeeting): array {
             $marks = [];
+            $meetingLabels = [];
             for ($num = 1; $num <= 16; $num++) {
                 $m = $meetingMap->get($num);
                 $marks[] = $m ? ($entryLookup[$cs->person_id][$m->id] ?? '-') : '-';
+                $meetingLabels[] = $labelByStudentMeeting[$cs->person_id][$num] ?? [];
             }
 
             return [
@@ -191,6 +209,7 @@ class LessonJournalService
                 'nisn' => $cs->person?->identity_number ?? '-',
                 'name' => mb_strtoupper((string) ($cs->person?->full_name ?? '-')),
                 'marks' => $marks,
+                'meeting_labels' => $meetingLabels,
             ];
         })->values()->all();
 
@@ -219,6 +238,8 @@ class LessonJournalService
             ],
             'meetings' => $meetingList,
             'roster' => $roster,
+            'available_labels' => $availableLabels,
+            'label_monitoring' => $labelMonitoring,
         ];
     }
 
@@ -286,7 +307,7 @@ class LessonJournalService
     /**
      * @return array<string, mixed>
      */
-    public function getMeetingDetail(string $subjectCode, int $meetingNumber, ?int $scheduleId = null): array
+    public function getMeetingDetail(string $subjectCode, int $meetingNumber, ?int $scheduleId = null, ?int $userId = null): array
     {
         $meeting = LessonMeeting::query()
             ->with(['schoolClass:id,class_name', 'subject:id,subject_code,subject_name', 'teacher:id,full_name'])
@@ -312,6 +333,7 @@ class LessonJournalService
                 return [
                     'meeting' => null,
                     'entries' => [],
+                    'available_labels' => [],
                 ];
             }
 
@@ -329,7 +351,10 @@ class LessonJournalService
                 ->get()
                 ->keyBy('person_id');
 
-            $entries = $students->map(function (ClassStudent $cs) use ($dailyByPerson): array {
+            $availableLabels = $this->getAvailableLabels($schedule->id, $userId);
+            $historyByStudent = $this->getStudentLabelHistory($schedule->id, $userId, $meetingNumber);
+
+            $entries = $students->map(function (ClassStudent $cs) use ($dailyByPerson, $historyByStudent): array {
                 $daily = $dailyByPerson->get($cs->person_id);
                 $recommended = $daily?->attendance_status ?? 'ABSENT';
                 $final = match ($recommended) {
@@ -347,7 +372,9 @@ class LessonJournalService
                     'recommended_status' => $recommended,
                     'final_status' => $final,
                     'is_overridden' => false,
-                    'override_reason' => '',
+                    'label_ids' => [],
+                    'labels' => [],
+                    'history_labels' => $historyByStudent[$cs->person_id] ?? [],
                 ];
             })->values()->all();
 
@@ -366,8 +393,13 @@ class LessonJournalService
                     'teacher_name' => $schedule->teacher_name,
                 ],
                 'entries' => $entries,
+                'available_labels' => $availableLabels,
             ];
         }
+
+        $availableLabels = $this->getAvailableLabels($meeting->schedule_id, $userId);
+        $currentMeetingLabels = $this->getMeetingLabelsByPerson($meeting->id, $meeting->schedule_id, $userId);
+        $historyByStudent = $this->getStudentLabelHistory($meeting->schedule_id, $userId, $meeting->meeting_number);
 
         $entries = JournalAttendance::query()
             ->select([
@@ -377,28 +409,75 @@ class LessonJournalService
                 'recommended_status',
                 'final_status',
                 'is_overridden',
-                'override_reason',
             ])
             ->with(['student:id,full_name,identity_number'])
             ->where('lesson_meeting_id', $meeting->id)
             ->orderBy('id')
             ->get()
-            ->map(fn (JournalAttendance $ja): array => [
-                'id' => $ja->id,
-                'person_id' => $ja->person_id,
-                'student_name' => $ja->student?->full_name,
-                'identity_number' => $ja->student?->identity_number,
-                'recommended_status' => $ja->recommended_status,
-                'final_status' => $ja->final_status,
-                'is_overridden' => (bool) $ja->is_overridden,
-                'override_reason' => $ja->override_reason,
-            ])
+            ->map(function (JournalAttendance $ja) use ($currentMeetingLabels, $historyByStudent): array {
+                $labels = $currentMeetingLabels[$ja->person_id] ?? [];
+
+                return [
+                    'id' => $ja->id,
+                    'person_id' => $ja->person_id,
+                    'student_name' => $ja->student?->full_name,
+                    'identity_number' => $ja->student?->identity_number,
+                    'recommended_status' => $ja->recommended_status,
+                    'final_status' => $ja->final_status,
+                    'is_overridden' => (bool) $ja->is_overridden,
+                    'label_ids' => array_column($labels, 'id'),
+                    'labels' => $labels,
+                    'history_labels' => $historyByStudent[$ja->person_id] ?? [],
+                ];
+            })
             ->values()
             ->all();
+
+        if ($entries === [] && $meeting->class_id) {
+            $targetDate = $meeting->meeting_date?->toDateString() ?? now()->toDateString();
+            $students = ClassStudent::query()
+                ->select(['id', 'class_id', 'person_id'])
+                ->with(['person:id,full_name,identity_number'])
+                ->where('class_id', $meeting->class_id)
+                ->orderBy('id')
+                ->get();
+
+            $dailyByPerson = Attendance::query()
+                ->whereDate('attendance_date', $targetDate)
+                ->whereIn('person_id', $students->pluck('person_id')->all())
+                ->get()
+                ->keyBy('person_id');
+
+            $entries = $students->map(function (ClassStudent $cs) use ($dailyByPerson, $currentMeetingLabels, $historyByStudent): array {
+                $daily = $dailyByPerson->get($cs->person_id);
+                $recommended = $daily?->attendance_status ?? 'ABSENT';
+                $final = match ($recommended) {
+                    'PRESENT', 'LATE', 'AUTO', 'OFFICIAL_DUTY' => 'HADIR',
+                    'SICK' => 'SAKIT',
+                    'LEAVE', 'EXCUSED' => 'IZIN',
+                    default => 'ALPA',
+                };
+                $labels = $currentMeetingLabels[$cs->person_id] ?? [];
+
+                return [
+                    'id' => null,
+                    'person_id' => $cs->person_id,
+                    'student_name' => $cs->person?->full_name,
+                    'identity_number' => $cs->person?->identity_number,
+                    'recommended_status' => $recommended,
+                    'final_status' => $final,
+                    'is_overridden' => false,
+                    'label_ids' => array_column($labels, 'id'),
+                    'labels' => $labels,
+                    'history_labels' => $historyByStudent[$cs->person_id] ?? [],
+                ];
+            })->values()->all();
+        }
 
         return [
             'meeting' => [
                 'id' => $meeting->id,
+                'schedule_id' => $meeting->schedule_id,
                 'meeting_number' => $meeting->meeting_number,
                 'meeting_date' => $meeting->meeting_date?->toDateString(),
                 'journal_topic' => $meeting->journal_topic,
@@ -410,13 +489,14 @@ class LessonJournalService
                 'teacher_name' => $meeting->teacher?->full_name,
             ],
             'entries' => $entries,
+            'available_labels' => $availableLabels,
         ];
     }
 
     /**
      * @return array<string, mixed>
      */
-    public function saveMeetingAttendance(LessonMeeting $meeting, array $data): array
+    public function saveMeetingAttendance(LessonMeeting $meeting, array $data, ?int $userId = null): array
     {
         if ($meeting->meeting_date) {
             $meeting->loadMissing('schoolClass:id,major_id,grade_level,class_name');
@@ -434,7 +514,7 @@ class LessonJournalService
             }
         }
 
-        DB::transaction(function () use ($meeting, $data): void {
+        DB::transaction(function () use ($meeting, $data, $userId): void {
             foreach ($data['entries'] as $entry) {
                 $existing = JournalAttendance::query()
                     ->where('lesson_meeting_id', $meeting->id)
@@ -452,10 +532,13 @@ class LessonJournalService
                     $existing->update([
                         'final_status' => $entry['final_status'],
                         'is_overridden' => $entry['final_status'] !== $recommendedFinal,
-                        'override_reason' => $entry['override_reason'] ?? $existing->override_reason,
                         'verified_by_person_id' => $meeting->teacher_person_id,
                         'verified_at' => now(),
                     ]);
+                }
+
+                if (array_key_exists('label_ids', $entry)) {
+                    $this->syncMeetingStudentLabels($meeting, (int) $entry['person_id'], $entry['label_ids'] ?? [], $userId);
                 }
             }
 
@@ -472,9 +555,9 @@ class LessonJournalService
     /**
      * @return array<string, mixed>
      */
-    public function saveOrCreateMeetingAttendance(string $subjectCode, int $meetingNumber, array $data): array
+    public function saveOrCreateMeetingAttendance(string $subjectCode, int $meetingNumber, array $data, ?int $userId = null): array
     {
-        $meeting = DB::transaction(function () use ($subjectCode, $meetingNumber, $data): LessonMeeting {
+        $meeting = DB::transaction(function () use ($subjectCode, $meetingNumber, $data, $userId): LessonMeeting {
             $schedule = ! empty($data['schedule_id'])
                 ? AcademicSchedule::query()->with('schoolClass:id,major_id,grade_level,class_name,academic_year_id')->findOrFail((int) $data['schedule_id'])
                 : AcademicSchedule::query()
@@ -550,11 +633,14 @@ class LessonJournalService
                         'recommended_status' => $recommended,
                         'final_status' => $entry['final_status'],
                         'is_overridden' => $entry['final_status'] !== $recommendedFinal,
-                        'override_reason' => $entry['override_reason'] ?? null,
                         'verified_by_person_id' => $meeting->teacher_person_id,
                         'verified_at' => now(),
                     ],
                 );
+
+                if (array_key_exists('label_ids', $entry)) {
+                    $this->syncMeetingStudentLabels($meeting, $personId, $entry['label_ids'] ?? [], $userId);
+                }
             }
 
             return $meeting->fresh();
@@ -563,6 +649,376 @@ class LessonJournalService
         return [
             'meeting_id' => $meeting->id,
             'status' => $meeting->status,
+        ];
+    }
+
+    /**
+     * Buat atau ambil label khusus milik guru & jadwal/mapel ini.
+     *
+     * @return array{id: int, name: string, severity: string}
+     */
+    public function createLabel(?int $userId, int $scheduleId, string $name, string $severity): array
+    {
+        if (! Schema::hasTable('journal_labels')) {
+            abort(503, 'Tabel journal_labels belum tersedia di database. Jalankan `php artisan migrate` pada container smk-pro.');
+        }
+
+        $cleanName = trim($name);
+        $cleanSeverity = in_array($severity, JournalLabel::SEVERITIES, true) ? $severity : 'warning';
+
+        $label = $this->scopedLabelQuery($userId, $scheduleId)
+            ->whereRaw('LOWER(name) = ?', [mb_strtolower($cleanName)])
+            ->first();
+
+        if ($label) {
+            if ($label->severity !== $cleanSeverity) {
+                $label->update(['severity' => $cleanSeverity]);
+            }
+        } else {
+            $label = JournalLabel::query()->create([
+                'user_id' => $userId,
+                'schedule_id' => $scheduleId,
+                'name' => $cleanName,
+                'severity' => $cleanSeverity,
+            ]);
+        }
+
+        return [
+            'id' => $label->id,
+            'name' => $label->name,
+            'severity' => $label->severity,
+        ];
+    }
+
+    public function deleteLabel(?int $userId, JournalLabel $label): void
+    {
+        if ((int) ($label->user_id ?? 0) !== (int) ($userId ?? 0)) {
+            abort(403, 'Label hanya dapat dihapus oleh guru pembuatnya.');
+        }
+
+        $label->delete();
+    }
+
+    /**
+     * Simpan cepat daftar label siswa untuk 1 pertemuan (otomatis membuat draft pertemuan bila belum dibuka).
+     *
+     * @param  list<int>  $labelIds
+     * @return list<array{id: int, name: string, severity: string}>
+     */
+    public function syncStudentLabelsForMeeting(
+        string $subjectCode,
+        int $meetingNumber,
+        ?int $scheduleId,
+        int $personId,
+        array $labelIds,
+        ?int $userId = null,
+    ): array {
+        if (! Schema::hasTable('journal_labels') || ! Schema::hasTable('journal_attendance_labels')) {
+            abort(503, 'Tabel journal_labels belum tersedia di database. Jalankan `php artisan migrate` pada container smk-pro.');
+        }
+
+        return DB::transaction(function () use ($subjectCode, $meetingNumber, $scheduleId, $personId, $labelIds, $userId): array {
+            $schedule = $scheduleId !== null
+                ? AcademicSchedule::query()->findOrFail($scheduleId)
+                : AcademicSchedule::query()
+                    ->whereHas('subject', fn ($q) => $q->where('subject_code', $subjectCode))
+                    ->firstOrFail();
+
+            $teacher = Person::query()
+                ->where('person_type', 'TEACHER')
+                ->where('status', 'ACTIVE')
+                ->firstOrFail();
+
+            $meeting = LessonMeeting::query()->firstOrCreate(
+                [
+                    'schedule_id' => $schedule->id,
+                    'meeting_number' => $meetingNumber,
+                ],
+                [
+                    'meeting_uuid' => (string) Str::uuid(),
+                    'class_id' => $schedule->class_id,
+                    'subject_id' => $schedule->subject_id,
+                    'teacher_person_id' => $teacher->id,
+                    'meeting_date' => now()->toDateString(),
+                    'journal_topic' => "Pertemuan ke-{$meetingNumber}",
+                    'status' => 'DRAFT',
+                ],
+            );
+
+            $this->syncMeetingStudentLabels($meeting, $personId, $labelIds, $userId);
+
+            return $this->getMeetingLabelsByPerson($meeting->id, $schedule->id, $userId)[$personId] ?? [];
+        });
+    }
+
+    /**
+     * @param  list<int|string>  $labelIds
+     */
+    private function syncMeetingStudentLabels(LessonMeeting $meeting, int $personId, array $labelIds, ?int $userId): void
+    {
+        if (! Schema::hasTable('journal_labels') || ! Schema::hasTable('journal_attendance_labels')) {
+            return;
+        }
+
+        $requestedIds = collect($labelIds)
+            ->map(fn ($id) => (int) $id)
+            ->filter(fn ($id) => $id > 0)
+            ->unique()
+            ->values()
+            ->all();
+
+        $allowedIds = $requestedIds === []
+            ? []
+            : $this->scopedLabelQuery($userId, $meeting->schedule_id)
+                ->whereIn('id', $requestedIds)
+                ->pluck('id')
+                ->all();
+
+        $baseDelete = JournalAttendanceLabel::query()
+            ->where('lesson_meeting_id', $meeting->id)
+            ->where('person_id', $personId);
+
+        if ($userId !== null) {
+            $baseDelete->where('user_id', $userId);
+        } else {
+            $baseDelete->whereNull('user_id');
+        }
+
+        if ($allowedIds === []) {
+            $baseDelete->delete();
+
+            return;
+        }
+
+        (clone $baseDelete)->whereNotIn('journal_label_id', $allowedIds)->delete();
+
+        foreach ($allowedIds as $labelId) {
+            JournalAttendanceLabel::query()->firstOrCreate([
+                'lesson_meeting_id' => $meeting->id,
+                'person_id' => $personId,
+                'journal_label_id' => $labelId,
+            ], [
+                'schedule_id' => $meeting->schedule_id,
+                'user_id' => $userId,
+            ]);
+        }
+    }
+
+    private function scopedLabelQuery(?int $userId, int $scheduleId): Builder
+    {
+        return JournalLabel::query()
+            ->where('schedule_id', $scheduleId)
+            ->when(
+                $userId !== null,
+                fn (Builder $q) => $q->where('user_id', $userId),
+                fn (Builder $q) => $q->whereNull('user_id'),
+            );
+    }
+
+    private function scopedAssignmentQuery(?int $userId, int $scheduleId): Builder
+    {
+        return JournalAttendanceLabel::query()
+            ->where('schedule_id', $scheduleId)
+            ->when(
+                $userId !== null,
+                fn (Builder $q) => $q->where('user_id', $userId),
+                fn (Builder $q) => $q->whereNull('user_id'),
+            );
+    }
+
+    /**
+     * @return list<array{id: int, name: string, severity: string}>
+     */
+    private function getAvailableLabels(int $scheduleId, ?int $userId): array
+    {
+        if (! Schema::hasTable('journal_labels')) {
+            return [];
+        }
+
+        return $this->scopedLabelQuery($userId, $scheduleId)
+            ->orderBy('name')
+            ->get(['id', 'name', 'severity'])
+            ->map(fn (JournalLabel $l): array => [
+                'id' => $l->id,
+                'name' => $l->name,
+                'severity' => $l->severity,
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return array<int, list<array{id: int, name: string, severity: string}>>
+     */
+    private function getMeetingLabelsByPerson(int $meetingId, int $scheduleId, ?int $userId): array
+    {
+        if (! Schema::hasTable('journal_labels') || ! Schema::hasTable('journal_attendance_labels')) {
+            return [];
+        }
+
+        $rows = $this->scopedAssignmentQuery($userId, $scheduleId)
+            ->with('label:id,name,severity')
+            ->where('lesson_meeting_id', $meetingId)
+            ->orderBy('id')
+            ->get();
+
+        $out = [];
+        foreach ($rows as $row) {
+            if (! $row->label) {
+                continue;
+            }
+            $out[$row->person_id][] = [
+                'id' => $row->label->id,
+                'name' => $row->label->name,
+                'severity' => $row->label->severity,
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * @return array<int, list<array{meeting_number: int, label_name: string, severity: string}>>
+     */
+    private function getStudentLabelHistory(int $scheduleId, ?int $userId, int $excludeMeetingNumber): array
+    {
+        if (! Schema::hasTable('journal_labels') || ! Schema::hasTable('journal_attendance_labels')) {
+            return [];
+        }
+
+        $rows = $this->scopedAssignmentQuery($userId, $scheduleId)
+            ->with(['label:id,name,severity', 'meeting:id,meeting_number'])
+            ->get()
+            ->filter(fn (JournalAttendanceLabel $r): bool => $r->label !== null
+                && $r->meeting !== null
+                && $r->meeting->meeting_number !== $excludeMeetingNumber)
+            ->sortBy(fn (JournalAttendanceLabel $r): int => $r->meeting->meeting_number);
+
+        $out = [];
+        foreach ($rows as $row) {
+            $out[$row->person_id][] = [
+                'meeting_number' => $row->meeting->meeting_number,
+                'label_name' => $row->label->name,
+                'severity' => $row->label->severity,
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param  Collection<int, ClassStudent>  $students
+     * @return array{0: list<array<string, mixed>>, 1: array<int, array<int, list<array<string, mixed>>>>, 2: array<string, mixed>}
+     */
+    private function buildMatrixLabelData(int $scheduleId, ?int $userId, $students): array
+    {
+        $availableLabels = $this->getAvailableLabels($scheduleId, $userId);
+        if (! Schema::hasTable('journal_attendance_labels')) {
+            return [$availableLabels, [], ['summary_by_label' => [], 'students' => []]];
+        }
+
+        $assignments = $this->scopedAssignmentQuery($userId, $scheduleId)
+            ->with(['label:id,name,severity', 'meeting:id,meeting_number,meeting_date'])
+            ->get()
+            ->filter(fn (JournalAttendanceLabel $a): bool => $a->label !== null && $a->meeting !== null);
+
+        $studentLookup = $students->keyBy('person_id');
+        $byStudentMeeting = [];
+        $labelStats = [];
+        $studentMonitoring = [];
+
+        foreach ($assignments as $a) {
+            $pid = (int) $a->person_id;
+            $mNum = (int) $a->meeting->meeting_number;
+            $lbl = [
+                'id' => $a->label->id,
+                'name' => $a->label->name,
+                'severity' => $a->label->severity,
+            ];
+
+            $byStudentMeeting[$pid][$mNum][] = $lbl;
+
+            if (! isset($labelStats[$lbl['id']])) {
+                $labelStats[$lbl['id']] = [
+                    'id' => $lbl['id'],
+                    'name' => $lbl['name'],
+                    'severity' => $lbl['severity'],
+                    'total_count' => 0,
+                    'student_ids' => [],
+                    'meetings' => [],
+                ];
+            }
+            $labelStats[$lbl['id']]['total_count']++;
+            $labelStats[$lbl['id']]['student_ids'][$pid] = true;
+            $labelStats[$lbl['id']]['meetings'][$mNum] = true;
+
+            if (! isset($studentMonitoring[$pid])) {
+                $cs = $studentLookup->get($pid);
+                $studentMonitoring[$pid] = [
+                    'person_id' => $pid,
+                    'name' => mb_strtoupper((string) ($cs?->person?->full_name ?? 'Siswa #'.$pid)),
+                    'nisn' => $cs?->person?->identity_number ?? '-',
+                    'total_tags' => 0,
+                    'labels_map' => [],
+                    'meetings_map' => [],
+                ];
+            }
+            $studentMonitoring[$pid]['total_tags']++;
+            if (! isset($studentMonitoring[$pid]['labels_map'][$lbl['id']])) {
+                $studentMonitoring[$pid]['labels_map'][$lbl['id']] = [
+                    'id' => $lbl['id'],
+                    'name' => $lbl['name'],
+                    'severity' => $lbl['severity'],
+                    'count' => 0,
+                ];
+            }
+            $studentMonitoring[$pid]['labels_map'][$lbl['id']]['count']++;
+
+            if (! isset($studentMonitoring[$pid]['meetings_map'][$mNum])) {
+                $studentMonitoring[$pid]['meetings_map'][$mNum] = [
+                    'meeting_number' => $mNum,
+                    'meeting_date' => $a->meeting->meeting_date?->translatedFormat('d M Y') ?? '-',
+                    'labels' => [],
+                ];
+            }
+            $studentMonitoring[$pid]['meetings_map'][$mNum]['labels'][] = $lbl;
+        }
+
+        $summaryByLabel = collect($labelStats)->map(function (array $item): array {
+            $meetings = array_keys($item['meetings']);
+            sort($meetings);
+
+            return [
+                'id' => $item['id'],
+                'name' => $item['name'],
+                'severity' => $item['severity'],
+                'total_count' => $item['total_count'],
+                'student_count' => count($item['student_ids']),
+                'meetings' => $meetings,
+            ];
+        })->sortByDesc('total_count')->values()->all();
+
+        $studentsList = collect($studentMonitoring)->map(function (array $item): array {
+            $byMeeting = array_values($item['meetings_map']);
+            usort($byMeeting, fn (array $a, array $b): int => $a['meeting_number'] <=> $b['meeting_number']);
+
+            return [
+                'person_id' => $item['person_id'],
+                'name' => $item['name'],
+                'nisn' => $item['nisn'],
+                'total_tags' => $item['total_tags'],
+                'labels_summary' => array_values($item['labels_map']),
+                'by_meeting' => $byMeeting,
+            ];
+        })->sortByDesc('total_tags')->values()->all();
+
+        return [
+            $availableLabels,
+            $byStudentMeeting,
+            [
+                'summary_by_label' => $summaryByLabel,
+                'students' => $studentsList,
+            ],
         ];
     }
 }

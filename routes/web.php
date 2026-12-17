@@ -229,8 +229,11 @@ Route::middleware('sso')->group(function () {
 
         Route::get('/mapel', [LessonJournalController::class, 'index'])->name('mapel');
         Route::get('/mapel/records', [LessonJournalController::class, 'schedules'])->name('mapel.records');
+        Route::post('/mapel/labels', [LessonJournalController::class, 'storeLabel'])->name('mapel.labels.store');
+        Route::delete('/mapel/labels/{label}', [LessonJournalController::class, 'destroyLabel'])->whereNumber('label')->name('mapel.labels.destroy');
         Route::post('/mapel/pertemuan', [LessonJournalController::class, 'storeMeeting'])->name('mapel.meeting.store');
         Route::post('/mapel/pertemuan/{meeting}/absensi', [LessonJournalController::class, 'saveMeetingAttendance'])->whereNumber('meeting')->name('mapel.meeting.attendance');
+        Route::post('/mapel/{code}/pertemuan/{meeting}/labels', [LessonJournalController::class, 'syncStudentLabels'])->whereNumber('meeting')->name('mapel.meeting.labels.sync');
         Route::post('/mapel/{code}/pertemuan/{meeting}/simpan', [LessonJournalController::class, 'saveOrCreateByCode'])->whereNumber('meeting')->name('mapel.meeting.save');
         Route::get('/mapel/{code}/records', [LessonJournalController::class, 'subjectMeetings'])->name('mapel.subject.records');
         Route::get('/mapel/{code}/matrix', [LessonJournalController::class, 'subjectMatrix'])->name('mapel.subject.matrix');
