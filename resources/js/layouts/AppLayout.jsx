@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { useDispatch, useSelector } from 'react-redux';
 import {
@@ -588,6 +588,8 @@ export default function AppLayout({ title, breadcrumb = [], children }) {
     const { sidebarCollapsed, mobileSidebarOpen, searchOpen, searchQuery } = useSelector((state) => state.ui);
     const [notifOpen, setNotifOpen] = useState(false);
     const [appsOpen, setAppsOpen] = useState(false);
+    const [userMenuOpen, setUserMenuOpen] = useState(false);
+    const topRightRef = useRef(null);
 
     useEffect(() => {
         if (props.auth?.user || props.institution) {
@@ -612,10 +614,22 @@ export default function AppLayout({ title, breadcrumb = [], children }) {
                 dispatch(setSearchOpen(false));
                 setNotifOpen(false);
                 setAppsOpen(false);
+                setUserMenuOpen(false);
+            }
+        };
+        const handleClickOutside = (e) => {
+            if (topRightRef.current && !topRightRef.current.contains(e.target)) {
+                setNotifOpen(false);
+                setAppsOpen(false);
+                setUserMenuOpen(false);
             }
         };
         window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => {
+            window.removeEventListener('keydown', handleKeyDown);
+            document.removeEventListener('mousedown', handleClickOutside);
+        };
     }, [dispatch]);
 
     const filteredQuickLinks = useMemo(() => {
@@ -638,6 +652,7 @@ export default function AppLayout({ title, breadcrumb = [], children }) {
     const copyright = props.institution?.copyright || "Hak Cipta © 2026 E-SMK AMT";
     const user = props.auth?.user || { name: 'Super Admin', role: 'ADMIN_LEMBAGA', initials: 'SA' };
     const profileUrl = props.auth?.profile_url || 'http://localhost:5251/profile';
+    const logoutUrl = props.auth?.logout_url || '/auth/logout';
     const applications = props.auth?.applications || [];
     const currentAppCode = props.auth?.current_app?.code || 'SMKS-API';
     const activeInstitutionLabel = user.institution_name || props.auth?.current_app?.institution?.name || "SMKS Al-Mujtama'";
@@ -720,7 +735,7 @@ export default function AppLayout({ title, breadcrumb = [], children }) {
                         ) : null}
                     </div>
 
-                    <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+                    <div ref={topRightRef} className="flex items-center gap-2 sm:gap-2.5 shrink-0">
 
                         <button
                             type="button"
@@ -738,6 +753,7 @@ export default function AppLayout({ title, breadcrumb = [], children }) {
                                 onClick={() => {
                                     setAppsOpen((v) => !v);
                                     setNotifOpen(false);
+                                    setUserMenuOpen(false);
                                 }}
                                 aria-label="Pindah Aplikasi & Penugasan"
                                 title="Pindah Aplikasi & Lihat Penugasan"
@@ -829,6 +845,7 @@ export default function AppLayout({ title, breadcrumb = [], children }) {
                                 onClick={() => {
                                     setNotifOpen((v) => !v);
                                     setAppsOpen(false);
+                                    setUserMenuOpen(false);
                                 }}
                                 aria-label="Notifikasi"
                                 className="relative p-2 rounded-sm text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
@@ -859,27 +876,87 @@ export default function AppLayout({ title, breadcrumb = [], children }) {
                             ) : null}
                         </div>
 
-                        <a
-                            href={profileUrl}
-                            title={`Buka Profil & Katalog SSO (${activeInstitutionLabel})`}
-                            className="hidden sm:flex items-center gap-2 pl-2.5 border-l border-slate-200 hover:opacity-85 transition-opacity"
-                        >
-                            <img
-                                src={user.avatar_url || '/images/default-avatar.svg'}
-                                alt={user.name}
-                                onError={(e) => {
-                                    e.currentTarget.src = '/images/default-avatar.svg';
+                        <div className="relative pl-2.5 border-l border-slate-200">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setUserMenuOpen((v) => !v);
+                                    setAppsOpen(false);
+                                    setNotifOpen(false);
                                 }}
-                                className="w-7 h-7 rounded-full object-cover bg-slate-100 border border-slate-200 shrink-0"
-                            />
-                            <div className="leading-tight hidden lg:block">
-                                <p className="text-xs font-semibold text-slate-800 truncate max-w-[160px]">{user.name}</p>
-                                <p className="text-[10px] font-medium text-emerald-700 flex items-center gap-1 truncate max-w-[200px]">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block shrink-0" />
-                                    {user.role} • {activeInstitutionLabel}
-                                </p>
-                            </div>
-                        </a>
+                                aria-expanded={userMenuOpen}
+                                title={`Menu Akun (${activeInstitutionLabel})`}
+                                className="flex items-center gap-2 rounded-sm px-1.5 py-1 hover:bg-slate-100 transition-colors cursor-pointer"
+                            >
+                                <img
+                                    src={user.avatar_url || '/images/default-avatar.svg'}
+                                    alt={user.name}
+                                    onError={(e) => {
+                                        e.currentTarget.src = '/images/default-avatar.svg';
+                                    }}
+                                    className="w-7 h-7 rounded-full object-cover bg-slate-100 border border-slate-200 shrink-0"
+                                />
+                                <div className="leading-tight hidden lg:block text-left">
+                                    <p className="text-xs font-semibold text-slate-800 truncate max-w-[160px]">{user.name}</p>
+                                    <p className="text-[10px] font-medium text-emerald-700 flex items-center gap-1 truncate max-w-[200px]">
+                                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block shrink-0" />
+                                        {user.role} • {activeInstitutionLabel}
+                                    </p>
+                                </div>
+                                <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${userMenuOpen ? 'rotate-180' : ''}`} />
+                            </button>
+
+                            {userMenuOpen ? (
+                                <div className="absolute right-0 mt-1.5 w-64 max-w-[calc(100vw-1.5rem)] bg-white rounded-md shadow-xl border border-slate-200/90 py-1.5 z-30 text-xs">
+                                    <div className="px-3.5 py-2.5 border-b border-slate-100">
+                                        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                                            Akun Aktif • {activeInstitutionLabel}
+                                        </p>
+                                        <p className="text-xs font-bold text-slate-900 truncate mt-0.5">{user.name}</p>
+                                        <p className="text-[11px] text-slate-500 truncate">{user.email}</p>
+                                        <p className="text-[11px] font-medium text-emerald-700 truncate mt-0.5">{user.role}</p>
+                                    </div>
+
+                                    <div className="py-1">
+                                        <a
+                                            href={profileUrl}
+                                            onClick={() => setUserMenuOpen(false)}
+                                            className="flex items-center gap-2.5 px-3.5 py-2 text-slate-700 hover:bg-emerald-50/70 hover:text-emerald-900 transition-colors"
+                                        >
+                                            <User className="w-4 h-4 text-emerald-700 shrink-0" />
+                                            <span>Profil &amp; Katalog SSO</span>
+                                        </a>
+                                        <Link
+                                            href="/profil"
+                                            onClick={() => setUserMenuOpen(false)}
+                                            className="flex items-center gap-2.5 px-3.5 py-2 text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors"
+                                        >
+                                            <IdCard className="w-4 h-4 text-slate-500 shrink-0" />
+                                            <span>Profil Lokal SMK</span>
+                                        </Link>
+                                        <Link
+                                            href="/pengaturan/setting"
+                                            onClick={() => setUserMenuOpen(false)}
+                                            className="flex items-center gap-2.5 px-3.5 py-2 text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors"
+                                        >
+                                            <Settings className="w-4 h-4 text-slate-500 shrink-0" />
+                                            <span>Pengaturan Sistem</span>
+                                        </Link>
+                                    </div>
+
+                                    <div className="border-t border-slate-100 mt-1 pt-1">
+                                        <a
+                                            href={logoutUrl}
+                                            onClick={() => setUserMenuOpen(false)}
+                                            className="flex items-center gap-2.5 px-3.5 py-2 font-semibold text-rose-600 hover:bg-rose-50 transition-colors"
+                                        >
+                                            <LogOut className="w-4 h-4 shrink-0" />
+                                            <span>Keluar (Logout)</span>
+                                        </a>
+                                    </div>
+                                </div>
+                            ) : null}
+                        </div>
                     </div>
                 </header>
 
