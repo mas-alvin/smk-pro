@@ -2,12 +2,16 @@
 
 namespace App\Services;
 
+use App\Models\AcademicYear;
+use App\Models\Attendance;
 use App\Models\AttendancePermission;
 use App\Models\AttendancePermissionPerson;
 use App\Models\AttendancePermissionStatus;
 use App\Models\PermissionType;
 use App\Models\Person;
+use App\Models\Semester;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -238,6 +242,21 @@ class AttendancePermissionService
                 'changed_at' => now(),
                 'created_at' => now(),
             ]);
+
+            if ($status === 'APPROVED' && $freeGate) {
+                $this->syncPermissionToAttendances($permission->fresh(['permissionType']));
+            } elseif ($status === 'REJECTED') {
+                $ppIds = AttendancePermissionPerson::query()
+                    ->where('permission_id', $permission->id)
+                    ->pluck('id')
+                    ->all();
+                if ($ppIds !== []) {
+                    Attendance::query()
+                        ->whereIn('permission_person_id', $ppIds)
+                        ->whereNull('first_check_in_at')
+                        ->delete();
+                }
+            }
         });
 
         return [
@@ -245,6 +264,98 @@ class AttendancePermissionService
             'detail' => $this->getLazyDetail($permission),
             'summary' => $this->getSummary(),
         ];
+    }
+
+    /**
+     * Sinkronkan izin yang sudah disetujui ke tabel attendances (hingga hari ini) agar langsung muncul di Timeline & rekap.
+     */
+    public function syncPermissionToAttendances(AttendancePermission $permission, ?Carbon $referenceDate = null): int
+    {
+        if ($permission->status !== 'APPROVED' || ! $permission->free_gate) {
+            return 0;
+        }
+
+        $permission->loadMissing('permissionType:id,attendance_impact');
+        $impact = (string) ($permission->permissionType?->attendance_impact ?? 'LEAVE');
+        $mappedStatus = match ($impact) {
+            'SICK' => 'SICK',
+            'OFFICIAL_DUTY' => 'OFFICIAL_DUTY',
+            'EXCUSED' => 'EXCUSED',
+            default => 'LEAVE',
+        };
+
+        $yearId = AcademicYear::query()->where('is_active', true)->value('id')
+            ?? AcademicYear::query()->value('id');
+        $semesterId = $yearId
+            ? (Semester::query()->where('academic_year_id', $yearId)->where('is_active', true)->value('id')
+                ?? Semester::query()->where('academic_year_id', $yearId)->value('id'))
+            : null;
+
+        if (! $yearId || ! $semesterId || ! $permission->start_at || ! $permission->end_at) {
+            return 0;
+        }
+
+        $now = $referenceDate?->copy() ?? now();
+        $startDay = $permission->start_at->copy()->startOfDay();
+        $endDay = $permission->end_at->copy()->startOfDay();
+        $todayCap = $now->copy()->startOfDay();
+        if ($endDay->gt($todayCap)) {
+            $endDay = $todayCap;
+        }
+
+        if ($startDay->gt($endDay)) {
+            return 0;
+        }
+
+        $participants = AttendancePermissionPerson::query()
+            ->with('person:id,educational_unit_uuid,status')
+            ->where('permission_id', $permission->id)
+            ->get();
+
+        $synced = 0;
+        for ($cursor = $startDay->copy(); $cursor->lte($endDay); $cursor->addDay()) {
+            $dateStr = $cursor->toDateString();
+            foreach ($participants as $pp) {
+                $person = $pp->person;
+                if (! $person || $person->status !== 'ACTIVE') {
+                    continue;
+                }
+                $unitUuid = $person->educational_unit_uuid ?: '11111111-1111-4111-8111-111111111101';
+                $existing = Attendance::query()
+                    ->where('person_id', $person->id)
+                    ->whereDate('attendance_date', $dateStr)
+                    ->where('educational_unit_uuid', $unitUuid)
+                    ->first();
+
+                if (! $existing) {
+                    Attendance::query()->create([
+                        'attendance_uuid' => (string) Str::uuid(),
+                        'person_id' => $person->id,
+                        'academic_year_id' => $yearId,
+                        'semester_id' => $semesterId,
+                        'educational_unit_uuid' => $unitUuid,
+                        'attendance_date' => $dateStr,
+                        'permission_person_id' => $pp->id,
+                        'attendance_status' => $mappedStatus,
+                        'verification_status' => 'VERIFIED',
+                        'evaluated_at' => $now,
+                        'notes' => "Izin Disetujui ({$permission->permission_code}): {$permission->title}",
+                    ]);
+                    $synced++;
+                } elseif ($existing->attendance_status === 'ABSENT' && $existing->first_check_in_at === null) {
+                    $existing->update([
+                        'permission_person_id' => $pp->id,
+                        'attendance_status' => $mappedStatus,
+                        'verification_status' => 'VERIFIED',
+                        'evaluated_at' => $now,
+                        'notes' => "Izin Disetujui ({$permission->permission_code}): {$permission->title}",
+                    ]);
+                    $synced++;
+                }
+            }
+        }
+
+        return $synced;
     }
 
     /**

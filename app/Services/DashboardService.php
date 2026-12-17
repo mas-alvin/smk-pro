@@ -62,7 +62,7 @@ class DashboardService
                 'title' => "Tap {$ev->event_type} ({$ev->validation_status})",
                 'actor' => $ev->person?->full_name ?? 'Civitas',
                 'meta' => $ev->event_time?->format('H:i:s').' WIB • '.($ev->person?->unit_placement ?? '-'),
-                'href' => '/presensi/rfid',
+                'href' => '/presensi/timeline',
                 'time' => $ev->event_time?->diffForHumans() ?? 'Baru saja',
             ]);
 

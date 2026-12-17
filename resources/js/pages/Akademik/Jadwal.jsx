@@ -221,6 +221,8 @@ export default function AkademikJadwal({
     const yearOptions = cachedOptions?.academic_year_options || [];
     const classOptions = cachedOptions?.class_options || [];
     const subjectOptions = cachedOptions?.subject_options || [];
+    const teacherOptions = cachedOptions?.teacher_options || [];
+    const roomOptions = cachedOptions?.room_options || [];
 
     const effectiveYearId = selectedYearId || (cachedOptions?.default_academic_year_id ? String(cachedOptions.default_academic_year_id) : '');
     const effectiveClassId = useMemo(() => {
@@ -1045,11 +1047,13 @@ export default function AkademikJadwal({
                             />
                         </div>
                         <div className="grid grid-cols-2 gap-3">
-                            <Select
+                            <Combobox
                                 label="Mata Pelajaran"
+                                required
+                                placeholder="Pilih mata pelajaran..."
+                                searchPlaceholder="Cari kode atau nama mapel..."
                                 value={form.subject_id}
-                                onChange={(e) => {
-                                    const nextId = e.target.value;
+                                onChange={(nextId) => {
                                     const matched = subjectOptions.find((s) => String(s.id) === nextId);
                                     setForm((p) => ({
                                         ...p,
@@ -1060,7 +1064,8 @@ export default function AkademikJadwal({
                                 }}
                                 options={subjectOptions.map((s) => ({
                                     value: String(s.id),
-                                    label: `${s.subject_code} — ${s.subject_name}`,
+                                    label: s.subject_name,
+                                    description: `${s.subject_code} • ${s.lead_teacher_name || '-'}`,
                                 }))}
                             />
                             <Select
@@ -1076,17 +1081,37 @@ export default function AkademikJadwal({
                             />
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <Input
+                            <Combobox
                                 label="Guru Pengampu"
                                 required
+                                allowCustom
+                                placeholder="Pilih atau ketik nama guru..."
+                                searchPlaceholder="Cari nama guru atau mapel..."
                                 value={form.teacher_name}
-                                onChange={(e) => setForm((p) => ({ ...p, teacher_name: e.target.value }))}
+                                onChange={(val) => setForm((p) => ({ ...p, teacher_name: val }))}
+                                options={teacherOptions.map((t) => ({
+                                    value: t.full_name,
+                                    label: t.full_name,
+                                    description: `Unit SMK ${t.unit_placement || '-'}${t.main_subject ? ` • ${t.main_subject}` : ''}`,
+                                }))}
                             />
-                            <Input
+                            <Combobox
                                 label="Ruangan / Lab"
                                 required
+                                allowCustom
+                                placeholder="Pilih atau ketik ruangan..."
+                                searchPlaceholder="Cari ruang teori atau lab..."
                                 value={form.room_name}
-                                onChange={(e) => setForm((p) => ({ ...p, room_name: e.target.value }))}
+                                onChange={(val) => setForm((p) => ({ ...p, room_name: val }))}
+                                options={Array.from(
+                                    new Set([
+                                        `Ruang Teori ${activeClassInfo.class_name}`,
+                                        ...roomOptions,
+                                    ]),
+                                ).map((room) => ({
+                                    value: room,
+                                    label: room,
+                                }))}
                             />
                         </div>
                         <Textarea

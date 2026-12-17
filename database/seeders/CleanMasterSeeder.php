@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\AcademicSchedule;
 use App\Models\AcademicYear;
 use App\Models\AchievementCategory;
 use App\Models\AttendanceDevice;
@@ -10,7 +9,6 @@ use App\Models\AttendanceRule;
 use App\Models\CardTemplate;
 use App\Models\ClassStudent;
 use App\Models\Dormitory;
-use App\Models\HomeroomAssignment;
 use App\Models\Major;
 use App\Models\PermissionType;
 use App\Models\Person;
@@ -211,41 +209,11 @@ class CleanMasterSeeder extends Seeder
             );
         }
 
-        // 6. Plotting Wali Kelas & Jadwal KBM untuk kelas yang sudah tersinkronisasi
-        $teachers = Person::query()->where('person_type', 'TEACHER')->orderBy('id')->get();
-        $activeClasses = SchoolClass::query()
-            ->where('academic_year_id', $currYear->id)
-            ->where('status', 'ACTIVE')
-            ->orderBy('id')
-            ->get();
-
-        if ($teachers->isNotEmpty() && $activeClasses->isNotEmpty()) {
-            $counselor = $teachers->last();
-
-            foreach ($activeClasses as $cIdx => $schoolClass) {
-                $teacher = $teachers[$cIdx % $teachers->count()];
-                if ($schoolClass->homeroom_teacher_name === 'Belum Ditentukan') {
-                    $schoolClass->update(['homeroom_teacher_name' => $teacher->full_name]);
-                }
-
-                HomeroomAssignment::query()->firstOrCreate(
-                    ['class_id' => $schoolClass->id, 'academic_year_id' => $currYear->id],
-                    [
-                        'assignment_uuid' => (string) Str::uuid(),
-                        'homeroom_person_id' => $teacher->id,
-                        'counselor_person_id' => $counselor->id,
-                        'sk_number' => 'SK-WK/26/0'.($cIdx + 1),
-                        'start_date' => $currYear->start_date,
-                        'end_date' => $currYear->end_date,
-                        'is_active' => true,
-                    ],
-                );
-            }
-
-            if (AcademicSchedule::query()->count() === 0) {
-                $this->call(AcademicScheduleSeeder::class);
-            }
-        }
+        // 6. Lengkapi GTK (Guru & Staf), Plotting Wali Kelas Unik, Plotting 1 Mapel = 1 Guru, & Jadwal KBM
+        $this->call([
+            TeacherStaffAndPlottingSeeder::class,
+            AcademicScheduleSeeder::class,
+        ]);
 
         // 8. Master Data Pendukung Non-Transaksi
         AttendanceDevice::query()->firstOrCreate(
@@ -278,10 +246,11 @@ class CleanMasterSeeder extends Seeder
                 'person_type' => 'STUDENT',
                 'min_check_in' => '06:30:00',
                 'on_time_end' => '07:00:00',
+                'tolerance_end' => '07:15:00',
                 'max_check_in' => '07:30:00',
                 'min_check_out' => '15:00:00',
                 'max_check_out' => '17:30:00',
-                'night_curfew' => '21:00:00',
+                'night_curfew' => null,
                 'debounce_seconds' => 15,
                 'status' => 'ACTIVE',
             ],
@@ -291,8 +260,13 @@ class CleanMasterSeeder extends Seeder
             ['rule_code' => 'RULE-TEACHER-DEFAULT'],
             [
                 'person_type' => 'TEACHER',
+                'schedule_mode' => 'SCHEDULE_BASED',
+                'early_check_in_minutes' => 30,
+                'late_tolerance_minutes' => 15,
+                'max_late_minutes' => 60,
                 'min_check_in' => '06:15:00',
                 'on_time_end' => '07:00:00',
+                'tolerance_end' => '07:15:00',
                 'max_check_in' => '08:00:00',
                 'min_check_out' => '15:00:00',
                 'max_check_out' => '18:00:00',
@@ -392,7 +366,6 @@ class CleanMasterSeeder extends Seeder
             'presensi.siswa.manage',
             'presensi.guru.manage',
             'presensi.mapel.manage',
-            'presensi.rfid.manage',
             'presensi.gate.manage',
             'presensi.otomatis.manage',
             'presensi.jadwal.manage',

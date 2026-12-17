@@ -6,17 +6,20 @@ use App\Models\AcademicYear;
 use App\Models\Attendance;
 use App\Models\AttendancePermissionPerson;
 use App\Models\AttendanceRule;
-use App\Models\AutomaticAttendanceRule;
 use App\Models\Dormitory;
 use App\Models\NotificationLog;
 use App\Models\Person;
 use App\Models\Semester;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class AttendanceRuleService
 {
-    public function __construct(private readonly AttendanceCalendarGuardService $calendarGuard) {}
+    public function __construct(
+        private readonly AttendanceCalendarGuardService $calendarGuard,
+        private readonly AttendanceScheduleResolverService $scheduleResolver,
+    ) {}
 
     /**
      * @return array<string, mixed>
@@ -26,33 +29,71 @@ class AttendanceRuleService
         $perPage = min(200, max(10, (int) ($filters['per_page'] ?? 10)));
         $search = trim((string) ($filters['search'] ?? ''));
         $personType = (string) ($filters['person_type'] ?? 'all');
+        $hasScheduleColumns = Schema::hasColumns('attendance_rules', [
+            'schedule_mode',
+            'early_check_in_minutes',
+            'late_tolerance_minutes',
+            'max_late_minutes',
+        ]);
+        $hasToleranceColumn = Schema::hasColumn('attendance_rules', 'tolerance_end');
+
+        $columns = [
+            'id',
+            'rule_code',
+            'person_type',
+            'min_check_in',
+            'on_time_end',
+            'max_check_in',
+            'min_check_out',
+            'max_check_out',
+            'night_curfew',
+            'debounce_seconds',
+            'status',
+            'auto_alpha_enabled',
+            'auto_alpha_cron',
+            'curfew_check_enabled',
+            'curfew_cron',
+            'notify_guardian_on_alpha',
+            'last_cron_run_at',
+            'last_cron_summary',
+        ];
+
+        if ($hasToleranceColumn) {
+            array_splice($columns, 5, 0, ['tolerance_end']);
+        }
+
+        if ($hasScheduleColumns) {
+            array_splice($columns, 3, 0, [
+                'schedule_mode',
+                'early_check_in_minutes',
+                'late_tolerance_minutes',
+                'max_late_minutes',
+            ]);
+        }
 
         $query = AttendanceRule::query()
-            ->select([
-                'id',
-                'rule_code',
-                'person_type',
-                'min_check_in',
-                'on_time_end',
-                'max_check_in',
-                'min_check_out',
-                'max_check_out',
-                'night_curfew',
-                'debounce_seconds',
-                'status',
-                'auto_alpha_enabled',
-                'auto_alpha_cron',
-                'curfew_check_enabled',
-                'curfew_cron',
-                'notify_guardian_on_alpha',
-                'last_cron_run_at',
-                'last_cron_summary',
-            ])
+            ->select($columns)
             ->when($personType !== 'all', fn ($q) => $q->where('person_type', $personType))
             ->when($search !== '', fn ($q) => $q->where('rule_code', 'like', "%{$search}%"))
             ->orderBy('id');
 
         $paginator = $query->paginate($perPage);
+
+        if (! $hasScheduleColumns || ! $hasToleranceColumn) {
+            $paginator->getCollection()->transform(function (AttendanceRule $rule) use ($hasScheduleColumns, $hasToleranceColumn): AttendanceRule {
+                if (! $hasScheduleColumns) {
+                    $rule->setAttribute('schedule_mode', 'FIXED');
+                    $rule->setAttribute('early_check_in_minutes', 30);
+                    $rule->setAttribute('late_tolerance_minutes', 15);
+                    $rule->setAttribute('max_late_minutes', 60);
+                }
+                if (! $hasToleranceColumn) {
+                    $rule->setAttribute('tolerance_end', $rule->on_time_end);
+                }
+
+                return $rule;
+            });
+        }
 
         return [
             'paginator' => $paginator,
@@ -78,7 +119,7 @@ class AttendanceRuleService
     public function create(array $data): array
     {
         $record = DB::transaction(function () use ($data): AttendanceRule {
-            return AttendanceRule::query()->create([
+            $payload = [
                 'rule_code' => $data['rule_code'],
                 'person_type' => $data['person_type'],
                 'min_check_in' => $data['min_check_in'],
@@ -94,7 +135,22 @@ class AttendanceRuleService
                 'curfew_check_enabled' => (bool) ($data['curfew_check_enabled'] ?? false),
                 'curfew_cron' => trim((string) ($data['curfew_cron'] ?? '15 21 * * *')) ?: '15 21 * * *',
                 'notify_guardian_on_alpha' => (bool) ($data['notify_guardian_on_alpha'] ?? true),
-            ]);
+            ];
+
+            if (Schema::hasColumn('attendance_rules', 'tolerance_end')) {
+                $payload['tolerance_end'] = ! empty($data['tolerance_end']) ? $data['tolerance_end'] : $data['on_time_end'];
+            }
+
+            if ($this->hasTeacherScheduleColumns()) {
+                $isTeacherSchedule = $data['person_type'] === 'TEACHER'
+                    && ($data['schedule_mode'] ?? 'FIXED') === 'SCHEDULE_BASED';
+                $payload['schedule_mode'] = $isTeacherSchedule ? 'SCHEDULE_BASED' : 'FIXED';
+                $payload['early_check_in_minutes'] = max(0, (int) ($data['early_check_in_minutes'] ?? 30));
+                $payload['late_tolerance_minutes'] = max(0, (int) ($data['late_tolerance_minutes'] ?? 15));
+                $payload['max_late_minutes'] = max(0, (int) ($data['max_late_minutes'] ?? 60));
+            }
+
+            return AttendanceRule::query()->create($payload);
         });
 
         return [
@@ -106,7 +162,7 @@ class AttendanceRuleService
     public function update(AttendanceRule $rule, array $data): array
     {
         $updated = DB::transaction(function () use ($rule, $data): AttendanceRule {
-            $rule->update([
+            $payload = [
                 'rule_code' => $data['rule_code'],
                 'person_type' => $data['person_type'],
                 'min_check_in' => $data['min_check_in'],
@@ -122,7 +178,22 @@ class AttendanceRuleService
                 'curfew_check_enabled' => (bool) ($data['curfew_check_enabled'] ?? $rule->curfew_check_enabled),
                 'curfew_cron' => trim((string) ($data['curfew_cron'] ?? $rule->curfew_cron)) ?: '15 21 * * *',
                 'notify_guardian_on_alpha' => (bool) ($data['notify_guardian_on_alpha'] ?? $rule->notify_guardian_on_alpha),
-            ]);
+            ];
+
+            if (Schema::hasColumn('attendance_rules', 'tolerance_end')) {
+                $payload['tolerance_end'] = ! empty($data['tolerance_end']) ? $data['tolerance_end'] : $data['on_time_end'];
+            }
+
+            if ($this->hasTeacherScheduleColumns()) {
+                $isTeacherSchedule = $data['person_type'] === 'TEACHER'
+                    && ($data['schedule_mode'] ?? $rule->schedule_mode ?? 'FIXED') === 'SCHEDULE_BASED';
+                $payload['schedule_mode'] = $isTeacherSchedule ? 'SCHEDULE_BASED' : 'FIXED';
+                $payload['early_check_in_minutes'] = max(0, (int) ($data['early_check_in_minutes'] ?? $rule->early_check_in_minutes ?? 30));
+                $payload['late_tolerance_minutes'] = max(0, (int) ($data['late_tolerance_minutes'] ?? $rule->late_tolerance_minutes ?? 15));
+                $payload['max_late_minutes'] = max(0, (int) ($data['max_late_minutes'] ?? $rule->max_late_minutes ?? 60));
+            }
+
+            $rule->update($payload);
 
             return $rule->fresh();
         });
@@ -131,6 +202,16 @@ class AttendanceRuleService
             'record' => $updated,
             'summary' => $this->getSummary(),
         ];
+    }
+
+    private function hasTeacherScheduleColumns(): bool
+    {
+        return Schema::hasColumns('attendance_rules', [
+            'schedule_mode',
+            'early_check_in_minutes',
+            'late_tolerance_minutes',
+            'max_late_minutes',
+        ]);
     }
 
     public function delete(AttendanceRule $rule): array
@@ -182,52 +263,7 @@ class AttendanceRuleService
             $curfewChecked = 0;
             $processedRules = 0;
 
-            if ($yearId && $semesterId) {
-                $autoRules = AutomaticAttendanceRule::query()
-                    ->where('active', true)
-                    ->with(['rulePersons.person:id,educational_unit_uuid,status'])
-                    ->get();
-
-                foreach ($autoRules as $autoRule) {
-                    $days = is_array($autoRule->days_json) ? $autoRule->days_json : [];
-                    if (! in_array($todayName, $days, true)) {
-                        continue;
-                    }
-                    if (! $autoRule->is_forever && (($autoRule->start_date && $today < $autoRule->start_date->toDateString()) || ($autoRule->end_date && $today > $autoRule->end_date->toDateString()))) {
-                        continue;
-                    }
-
-                    foreach ($autoRule->rulePersons as $rp) {
-                        $person = $rp->person;
-                        if (! $person || $person->status !== 'ACTIVE') {
-                            continue;
-                        }
-                        $unitUuid = $person->educational_unit_uuid ?: '11111111-1111-4111-8111-111111111101';
-                        $exists = Attendance::query()
-                            ->where('person_id', $person->id)
-                            ->whereDate('attendance_date', $today)
-                            ->where('educational_unit_uuid', $unitUuid)
-                            ->exists();
-
-                        if (! $exists) {
-                            Attendance::query()->create([
-                                'attendance_uuid' => (string) Str::uuid(),
-                                'person_id' => $person->id,
-                                'academic_year_id' => $yearId,
-                                'semester_id' => $semesterId,
-                                'educational_unit_uuid' => $unitUuid,
-                                'attendance_date' => $today,
-                                'auto_rule_person_id' => $rp->id,
-                                'attendance_status' => $autoRule->status_effect ?: 'AUTO',
-                                'verification_status' => 'VERIFIED',
-                                'evaluated_at' => $now,
-                                'notes' => "Cronjob Otomatis: {$autoRule->activity}",
-                            ]);
-                            $autoMarked++;
-                        }
-                    }
-                }
-            }
+            $autoMarked = app(AutomaticAttendanceService::class)->applyRulesForDate($now);
 
             $rules = $targetRule
                 ? collect([$targetRule])
@@ -242,7 +278,10 @@ class AttendanceRuleService
                 $ruleNotif = 0;
                 $ruleCurfew = 0;
 
-                if ($yearId && $semesterId && $rule->auto_alpha_enabled && ($force || $currentTime >= $rule->max_check_in)) {
+                $isScheduleBasedTeacher = $rule->person_type === 'TEACHER'
+                    && ($rule->schedule_mode ?? 'FIXED') === 'SCHEDULE_BASED';
+
+                if ($yearId && $semesterId && $rule->auto_alpha_enabled && ($force || $isScheduleBasedTeacher || $currentTime >= $rule->max_check_in)) {
                     $permittedIds = AttendancePermissionPerson::query()
                         ->whereHas('permission', function ($q) use ($now): void {
                             $q->where('status', 'APPROVED')
@@ -276,6 +315,19 @@ class AttendanceRuleService
                             continue;
                         }
 
+                        $window = $this->scheduleResolver->resolveEffectiveWindow($person, $rule, $now);
+                        if (! $window['has_schedule']) {
+                            continue;
+                        }
+
+                        if (! $force && $window['max_check_in'] && $currentTime < $window['max_check_in']) {
+                            continue;
+                        }
+
+                        $cutoffNote = $window['mode'] === 'SCHEDULE_BASED' && $window['first_start']
+                            ? "Cutoff Cronjob {$rule->rule_code} (Jadwal {$window['first_start']}, Max Check-In {$window['max_check_in']})"
+                            : "Cutoff Cronjob {$rule->rule_code} (Max Check-In {$rule->max_check_in})";
+
                         $unitUuid = $person->educational_unit_uuid ?: '11111111-1111-4111-8111-111111111101';
                         Attendance::query()->create([
                             'attendance_uuid' => (string) Str::uuid(),
@@ -288,7 +340,7 @@ class AttendanceRuleService
                             'attendance_status' => 'ABSENT',
                             'verification_status' => 'AUTO_CUTOFF',
                             'evaluated_at' => $now,
-                            'notes' => "Cutoff Cronjob {$rule->rule_code} (Max Check-In {$rule->max_check_in})",
+                            'notes' => $cutoffNote,
                         ]);
                         $ruleAlpha++;
                         $alphaMarked++;

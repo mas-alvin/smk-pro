@@ -32,11 +32,6 @@ class GateAttendanceController extends Controller
         return Inertia::render('Presensi/Guru');
     }
 
-    public function rfid(): Response
-    {
-        return Inertia::render('Presensi/RfidGerbang');
-    }
-
     public function gate(): Response
     {
         return Inertia::render('Presensi/TerminalGate');

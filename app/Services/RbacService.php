@@ -123,7 +123,6 @@ class RbacService
                     ['key' => 'presensi.siswa.manage', 'label' => 'Presensi Harian Siswa'],
                     ['key' => 'presensi.guru.manage', 'label' => 'Presensi Guru & Staf'],
                     ['key' => 'presensi.mapel.manage', 'label' => 'Absensi & Jurnal Mapel'],
-                    ['key' => 'presensi.rfid.manage', 'label' => 'Presensi RFID Gerbang'],
                     ['key' => 'presensi.gate.manage', 'label' => 'Terminal Gerbang'],
                     ['key' => 'presensi.otomatis.manage', 'label' => 'Presensi Otomatis (Piket)'],
                     ['key' => 'presensi.jadwal.manage', 'label' => 'Jadwal Presensi & Cronjob'],

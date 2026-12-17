@@ -105,7 +105,7 @@ export default function PresensiTerminalGate() {
     );
 
     return (
-        <AppLayout title="Terminal Gerbang" breadcrumb={[{ label: 'Gerbang RFID & Aturan', href: '/presensi/rfid' }, { label: 'Terminal Gerbang' }]}>
+        <AppLayout title="Terminal Gerbang" breadcrumb={[{ label: 'Gerbang RFID & Aturan', href: '/presensi/timeline' }, { label: 'Terminal Gerbang' }]}>
             <PageHeader variant="list" icon={Cpu} title="Terminal Gerbang & Perangkat RFID" description="Status operasional pembaca RFID gerbang dan log transaksi perangkat." />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

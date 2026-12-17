@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Head } from '@inertiajs/react';
 import {
     AlertTriangle,
+    ArrowLeft,
     Calendar,
     CheckCircle2,
     ChevronLeft,
@@ -15,7 +16,6 @@ import {
     Megaphone,
     Minimize2,
     Radio,
-    ShieldAlert,
     Sparkles,
     Timer,
     UserCheck,
@@ -42,7 +42,20 @@ function formatIndoDate(date) {
         day: '2-digit',
         month: 'long',
         year: 'numeric',
+        timeZone: 'Asia/Jakarta',
     }).format(date);
+}
+
+function formatWibClock(date) {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false,
+        timeZone: 'Asia/Jakarta',
+    }).formatToParts(date);
+    const get = (type) => parts.find((p) => p.type === type)?.value || '00';
+    return `${get('hour')}:${get('minute')}:${get('second')}`;
 }
 
 function parseTodayTime(timeStr, baseDate) {
@@ -61,74 +74,174 @@ function formatDiffHMS(ms) {
     return `${pad2(h)}:${pad2(m)}:${pad2(s)}`;
 }
 
+function shortTime(timeStr, fallback = '00:00') {
+    if (!timeStr) return fallback;
+    return String(timeStr).slice(0, 5);
+}
+
+function computePhaseProgress(startDate, endDate, currentDate) {
+    if (!startDate || !endDate || endDate <= startDate) return 0;
+    const ratio = ((currentDate - startDate) / (endDate - startDate)) * 100;
+    return Math.max(0, Math.min(100, Math.round(ratio)));
+}
+
 function computeCountdown(now, schedule) {
+    const minInStr = schedule?.min_check_in || '06:30:00';
+    const onTimeEndStr = schedule?.on_time_end || '07:00:00';
+    const tolEndRaw = schedule?.tolerance_end || onTimeEndStr;
+    const maxInStr = schedule?.max_check_in || '07:30:00';
+    const tolEndStr = tolEndRaw >= onTimeEndStr ? (tolEndRaw <= maxInStr ? tolEndRaw : maxInStr) : onTimeEndStr;
+    const minOutStr = schedule?.min_check_out || '15:00:00';
+    const maxOutStr = schedule?.max_check_out || '17:30:00';
+    const ruleLabel = schedule?.rule_code || 'JADWAL PRESENSI';
+
+    const minIn = parseTodayTime(minInStr, now);
+    const onTimeEnd = parseTodayTime(onTimeEndStr, now);
+    const tolEnd = parseTodayTime(tolEndStr, now);
+    const maxIn = parseTodayTime(maxInStr, now);
+    const minOut = parseTodayTime(minOutStr, now);
+    const maxOut = parseTodayTime(maxOutStr, now);
+
+    const hasTolerance = Boolean(tolEnd && onTimeEnd && tolEnd > onTimeEnd);
+    const nextOpenAt = schedule?.next_open_at
+        ? new Date(schedule.next_open_at)
+        : (minIn ? new Date(minIn.getTime() + 24 * 60 * 60 * 1000) : null);
+    const nextOpenLabel = schedule?.next_open_label || `Besok ${shortTime(minInStr)}`;
+
     if (schedule?.is_holiday) {
         return {
+            phaseKey: 'HOLIDAY',
             tone: 'slate',
-            title: 'HARI LIBUR',
-            target: 'Libur Akademik',
-            hms: '00:00:00',
-            note: 'Tidak ada jadwal presensi reguler hari ini.',
-            badge: 'OFF',
+            title: 'HARI LIBUR SEKOLAH',
+            target: `Buka ${nextOpenLabel}`,
+            hms: nextOpenAt && nextOpenAt > now ? formatDiffHMS(nextOpenAt - now) : '00:00:00',
+            progress: 100,
+            note: 'Tidak ada jadwal presensi hari ini. Menunggu hari masuk berikutnya.',
+            nextLabel: `Check-In Berikutnya (${shortTime(minInStr)}–${shortTime(onTimeEndStr)})`,
+            timelineCaption: 'Hari libur sekolah — tidak ada aktivitas presensi reguler hari ini.',
+            badge: 'LIBUR',
         };
     }
 
-    const onTimeEnd = parseTodayTime(schedule?.on_time_end || '07:00:00', now);
-    const minOut = parseTodayTime(schedule?.min_check_out || '15:00:00', now);
-    const maxOut = parseTodayTime(schedule?.max_check_out || '17:00:00', now);
+    if (minIn && now < minIn) {
+        return {
+            phaseKey: 'PRE_CHECK_IN',
+            tone: 'slate',
+            title: 'MENUNGGU CHECK IN',
+            target: `Buka ${shortTime(minInStr)}`,
+            hms: formatDiffHMS(minIn - now),
+            progress: 0,
+            note: `Gerbang check-in mulai dibuka pukul ${shortTime(minInStr)} WIB (${ruleLabel}).`,
+            nextLabel: `Check-In Tepat Waktu (${shortTime(minInStr)}–${shortTime(onTimeEndStr)})`,
+            timelineCaption: `Menunggu jendela check-in dibuka pukul ${shortTime(minInStr)} WIB.`,
+            badge: 'BELUM BUKA',
+        };
+    }
 
-    if (onTimeEnd && now < onTimeEnd) {
+    if (onTimeEnd && now <= onTimeEnd) {
         const diff = onTimeEnd - now;
         return {
-            tone: diff <= 15 * 60 * 1000 ? 'amber' : 'blue',
-            title: 'BATAS TEPAT WAKTU',
-            target: `Target ${schedule?.on_time_end || '07:00:00'}`,
+            phaseKey: 'CHECK_IN_ON_TIME',
+            tone: diff <= 15 * 60 * 1000 ? 'amber' : 'emerald',
+            title: 'CHECK IN TEPAT WAKTU',
+            target: `${shortTime(minInStr)} – ${shortTime(onTimeEndStr)}`,
             hms: formatDiffHMS(diff),
-            note: 'Segera tap kartu sebelum jam masuk berakhir.',
-            badge: 'CHECK IN',
+            progress: computePhaseProgress(minIn, onTimeEnd, now),
+            note: `Tap masuk tepat waktu s/d pukul ${shortTime(onTimeEndStr)} WIB.`,
+            nextLabel: hasTolerance
+                ? `Masa Toleransi (${shortTime(onTimeEndStr)}–${shortTime(tolEndStr)})`
+                : `Terlambat (${shortTime(onTimeEndStr)}–${shortTime(maxInStr)})`,
+            timelineCaption: 'Status saat ini: Check-In Tepat Waktu — menampilkan siswa yang hadir tepat waktu.',
+            badge: 'TEPAT WAKTU',
+        };
+    }
+
+    if (hasTolerance && tolEnd && now <= tolEnd) {
+        const diff = tolEnd - now;
+        return {
+            phaseKey: 'CHECK_IN_TOLERANCE',
+            tone: 'blue',
+            title: 'MASA TOLERANSI CHECK IN',
+            target: `${shortTime(onTimeEndStr)} – ${shortTime(tolEndStr)}`,
+            hms: formatDiffHMS(diff),
+            progress: computePhaseProgress(onTimeEnd, tolEnd, now),
+            note: `Tap masuk masih dalam toleransi (belum terhitung terlambat) s/d ${shortTime(tolEndStr)} WIB.`,
+            nextLabel: `Terlambat (${shortTime(tolEndStr)}–${shortTime(maxInStr)})`,
+            timelineCaption: 'Status saat ini: Masa Toleransi Check-In — belum terhitung terlambat.',
+            badge: 'TOLERANSI',
+        };
+    }
+
+    if (maxIn && now <= maxIn) {
+        const startLate = hasTolerance ? tolEnd : onTimeEnd;
+        const startLateStr = hasTolerance ? tolEndStr : onTimeEndStr;
+        const diff = maxIn - now;
+        return {
+            phaseKey: 'CHECK_IN_LATE',
+            tone: 'amber',
+            title: 'CHECK IN TERLAMBAT',
+            target: `${shortTime(startLateStr)} – ${shortTime(maxInStr)}`,
+            hms: formatDiffHMS(diff),
+            progress: computePhaseProgress(startLate, maxIn, now),
+            note: `Tap masuk lewat pukul ${shortTime(startLateStr)} tercatat Terlambat hingga batas akhir ${shortTime(maxInStr)} WIB.`,
+            nextLabel: `Menunggu Check-Out (Buka ${shortTime(minOutStr)})`,
+            timelineCaption: 'Status saat ini: Check-In Terlambat — menampilkan siswa yang tap terlambat.',
+            badge: 'TERLAMBAT',
         };
     }
 
     if (minOut && now < minOut) {
-        const diff = minOut - now;
+        const floor = maxIn || tolEnd || onTimeEnd || minIn;
         return {
-            tone: diff <= 30 * 60 * 1000 ? 'emerald' : 'blue',
-            title: 'MENUJU CHECK OUT',
-            target: `Target ${schedule?.min_check_out || '15:00:00'}`,
-            hms: formatDiffHMS(diff),
-            note: diff <= 30 * 60 * 1000 ? 'Waktu pulang segera tiba.' : 'Kegiatan belajar mengajar berlangsung.',
-            badge: 'KBM AKTIF',
+            phaseKey: 'WAIT_CHECK_OUT',
+            tone: 'blue',
+            title: 'MENUNGGU CHECK OUT',
+            target: `Buka ${shortTime(minOutStr)}`,
+            hms: formatDiffHMS(minOut - now),
+            progress: computePhaseProgress(floor, minOut, now),
+            note: `Check-in ditutup pukul ${shortTime(maxInStr)} • Check-out dibuka pukul ${shortTime(minOutStr)}–${shortTime(maxOutStr)} WIB.`,
+            nextLabel: `Waktu Check-Out (${shortTime(minOutStr)}–${shortTime(maxOutStr)})`,
+            timelineCaption: `Status saat ini: Menunggu Check-Out (${shortTime(minOutStr)} WIB) — menampilkan siswa hadir hari ini.`,
+            badge: 'MENUNGGU OUT',
         };
     }
 
     if (maxOut && now <= maxOut) {
         const diff = maxOut - now;
         return {
+            phaseKey: 'CHECK_OUT',
             tone: 'emerald',
             title: 'WAKTU CHECK OUT',
-            target: `Batas ${schedule?.max_check_out || '17:00:00'}`,
+            target: `${shortTime(minOutStr)} – ${shortTime(maxOutStr)}`,
             hms: formatDiffHMS(diff),
-            note: 'Silakan tap kartu RFID untuk presensi pulang.',
+            progress: computePhaseProgress(minOut, maxOut, now),
+            note: `Gerbang check-out dibuka s/d pukul ${shortTime(maxOutStr)} WIB. Lewat jam tersebut sesi selesai.`,
+            nextLabel: `Sesi Presensi Selesai (${shortTime(maxOutStr)})`,
+            timelineCaption: 'Status saat ini: Waktu Check-Out — menampilkan siswa yang sudah melakukan check-out.',
             badge: 'CHECK OUT',
         };
     }
 
     return {
-        tone: 'rose',
-        title: 'GERBANG DITUTUP',
-        target: `Tutup ${schedule?.max_check_out || '17:00:00'}`,
-        hms: '00:00:00',
-        note: 'Sesi presensi gerbang hari ini telah berakhir.',
-        badge: 'TUTUP',
+        phaseKey: 'COMPLETED',
+        tone: 'slate',
+        title: 'SESI PRESENSI SELESAI',
+        target: `Buka ${nextOpenLabel}`,
+        hms: nextOpenAt && nextOpenAt > now ? formatDiffHMS(nextOpenAt - now) : '00:00:00',
+        progress: 100,
+        note: `Jam check-out (${shortTime(maxOutStr)} WIB) telah berakhir. Presensi hari ini dinyatakan selesai.`,
+        nextLabel: `Check-In Berikutnya (${nextOpenLabel})`,
+        timelineCaption: 'Status saat ini: Sesi Presensi Selesai — menampilkan siswa yang telah menyelesaikan check-out.',
+        badge: 'SELESAI',
     };
 }
 
 const COUNTDOWN_STYLES = {
-    emerald: { accent: 'bg-emerald-500', text: 'text-emerald-700', iconBg: 'bg-emerald-50 text-emerald-600' },
-    blue: { accent: 'bg-blue-500', text: 'text-blue-700', iconBg: 'bg-blue-50 text-blue-600' },
-    amber: { accent: 'bg-amber-500', text: 'text-amber-700', iconBg: 'bg-amber-50 text-amber-600' },
-    rose: { accent: 'bg-rose-500', text: 'text-rose-700', iconBg: 'bg-rose-50 text-rose-600' },
-    slate: { accent: 'bg-slate-400', text: 'text-slate-700', iconBg: 'bg-slate-100 text-slate-600' },
+    emerald: { accent: 'bg-emerald-500', text: 'text-emerald-700', iconBg: 'bg-emerald-50 text-emerald-600', bar: 'bg-emerald-500' },
+    blue: { accent: 'bg-blue-500', text: 'text-blue-700', iconBg: 'bg-blue-50 text-blue-600', bar: 'bg-blue-500' },
+    amber: { accent: 'bg-amber-500', text: 'text-amber-700', iconBg: 'bg-amber-50 text-amber-600', bar: 'bg-amber-500' },
+    rose: { accent: 'bg-rose-500', text: 'text-rose-700', iconBg: 'bg-rose-50 text-rose-600', bar: 'bg-rose-500' },
+    slate: { accent: 'bg-slate-400', text: 'text-slate-700', iconBg: 'bg-slate-100 text-slate-600', bar: 'bg-slate-400' },
 };
 
 function VsStatCard({
@@ -192,38 +305,72 @@ function TimelineItemCard({ item, mode }) {
         );
     }
 
-    const isLate = mode === 'late';
+    const isAuto = Boolean(item.is_auto || String(item.badge || '').startsWith('OTOMATIS'));
+    const isLate = !isAuto && (mode === 'late' || item.badge === 'TERLAMBAT');
+    const isTolerance = !isAuto && !isLate && (mode === 'tolerance' || item.badge === 'TOLERANSI');
+    const isCheckout = mode === 'checkout' && !isAuto;
 
     return (
         <div className="p-2.5 mb-2 rounded-sm border border-slate-200/90 bg-slate-50/70 space-y-2">
             <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-7 h-7 rounded-sm bg-emerald-100 text-emerald-800 font-bold text-[11px] flex items-center justify-center shrink-0">
+                <div className={`w-7 h-7 rounded-sm font-bold text-[11px] flex items-center justify-center shrink-0 ${
+                    isAuto
+                        ? 'bg-purple-100 text-purple-800'
+                        : isCheckout
+                            ? 'bg-blue-100 text-blue-800'
+                            : isLate
+                                ? 'bg-amber-100 text-amber-800'
+                                : isTolerance
+                                    ? 'bg-blue-100 text-blue-800'
+                                    : 'bg-emerald-100 text-emerald-800'
+                }`}>
                     {initials}
                 </div>
                 <div className="min-w-0 flex-1">
                     <p className="text-xs font-semibold text-slate-900 truncate">{item.name}</p>
-                    <p className="text-[10px] font-mono text-slate-500 truncate">{item.class_name}</p>
+                    <p className="text-[10px] font-mono text-slate-500 truncate">
+                        {item.class_name}{isAuto && item.activity ? ` • ${item.activity}` : ''}
+                    </p>
                 </div>
+                {item.badge && (
+                    <Badge tone={isAuto ? 'purple' : isCheckout ? (item.badge === 'PULANG AWAL' ? 'amber' : 'emerald') : isLate ? 'amber' : isTolerance ? 'blue' : 'emerald'}>
+                        {item.badge}
+                    </Badge>
+                )}
             </div>
-            <div className="grid grid-cols-2 divide-x divide-slate-200 bg-white border border-slate-200/80 rounded-sm text-[11px] font-mono">
-                <div className="px-2 py-1 flex items-center gap-1.5">
-                    <LogIn className={`w-3 h-3 shrink-0 ${isLate ? 'text-amber-600' : 'text-emerald-600'}`} />
-                    <span className={`font-semibold ${isLate ? 'text-amber-700' : 'text-emerald-700'}`}>
-                        {item.check_in || '--:--:--'}
-                    </span>
+            {isAuto ? (
+                <div className="flex items-center justify-between text-[11px] font-mono bg-white border border-purple-200/80 rounded-sm px-2.5 py-1">
+                    <span className="text-purple-700 font-semibold truncate">{item.activity || 'Presensi Otomatis'}</span>
+                    <span className="text-slate-500 shrink-0 ml-2">{item.time || 'AUTO'}</span>
                 </div>
-                <div className="px-2 py-1 flex items-center gap-1.5">
-                    <LogOut className={`w-3 h-3 shrink-0 ${item.check_out ? 'text-blue-600' : 'text-slate-300'}`} />
-                    <span className={`font-semibold ${item.check_out ? 'text-slate-800' : 'text-slate-400'}`}>
-                        {item.check_out || '--:--:--'}
-                    </span>
+            ) : (
+                <div className="grid grid-cols-2 divide-x divide-slate-200 bg-white border border-slate-200/80 rounded-sm text-[11px] font-mono">
+                    <div className="px-2 py-1 flex items-center gap-1.5">
+                        <LogIn className={`w-3 h-3 shrink-0 ${isLate ? 'text-amber-600' : isTolerance ? 'text-blue-600' : 'text-emerald-600'}`} />
+                        <span className={`font-semibold ${isLate ? 'text-amber-700' : isTolerance ? 'text-blue-700' : 'text-emerald-700'}`}>
+                            {item.check_in || '--:--:--'}
+                        </span>
+                    </div>
+                    <div className="px-2 py-1 flex items-center gap-1.5">
+                        <LogOut className={`w-3 h-3 shrink-0 ${item.check_out ? 'text-blue-600' : 'text-slate-300'}`} />
+                        <span className={`font-semibold ${item.check_out ? 'text-slate-800' : 'text-slate-400'}`}>
+                            {item.check_out || '--:--:--'}
+                        </span>
+                    </div>
                 </div>
-            </div>
+            )}
         </div>
     );
 }
 
 const TIMELINE_PALETTES = {
+    slate: {
+        accent: 'bg-slate-400',
+        headerBg: 'bg-slate-50 border-slate-200',
+        iconBg: 'bg-slate-200 text-slate-700',
+        titleColor: 'text-slate-800',
+        badgeTone: 'slate',
+    },
     rose: {
         accent: 'bg-rose-500',
         headerBg: 'bg-rose-50/70 border-rose-100',
@@ -254,13 +401,13 @@ const TIMELINE_PALETTES = {
     },
 };
 
-function TimelineColumn({ tone, title, countText, items, mode, icon: Icon, emptyText }) {
+function TimelineColumn({ tone, title, countText, items, mode, icon: Icon, emptyText, headerActions = null }) {
     const palette = TIMELINE_PALETTES[tone] || TIMELINE_PALETTES.emerald;
 
     return (
         <div className="bg-white rounded-sm border border-slate-200/90 shadow-2xs flex flex-col overflow-hidden min-h-[280px]">
             <div className={`h-[3px] w-full ${palette.accent}`} />
-            <div className={`px-3.5 py-2.5 border-b flex items-center justify-between gap-2 ${palette.headerBg}`}>
+            <div className={`px-3.5 py-2.5 border-b flex flex-wrap items-center justify-between gap-2 ${palette.headerBg}`}>
                 <div className="flex items-center gap-2.5 min-w-0">
                     <div className={`w-7 h-7 rounded-sm flex items-center justify-center shrink-0 ${palette.iconBg}`}>
                         {Icon ? <Icon className="w-4 h-4" /> : null}
@@ -274,7 +421,10 @@ function TimelineColumn({ tone, title, countText, items, mode, icon: Icon, empty
                         </h3>
                     </div>
                 </div>
-                <Badge tone={palette.badgeTone}>{countText}</Badge>
+                <div className="flex items-center gap-2 flex-wrap">
+                    {headerActions}
+                    <Badge tone={palette.badgeTone}>{countText}</Badge>
+                </div>
             </div>
 
             {items.length === 0 ? (
@@ -308,7 +458,11 @@ export default function PresensiTimeline({ initialData }) {
 
     const [annIndex, setAnnIndex] = useState(0);
     const [annProgress, setAnnProgress] = useState(0);
+    const [timelineView, setTimelineView] = useState('current');
 
+    const serverOffsetRef = useRef(
+        initialData?.server_time ? new Date(initialData.server_time).getTime() - Date.now() : 0,
+    );
     const pageRef = useRef(null);
     const rfidInputRef = useRef(null);
     const resetTimerRef = useRef(null);
@@ -316,7 +470,7 @@ export default function PresensiTimeline({ initialData }) {
     const school = data.school || { name: 'SMK PRO', address: 'Sistem Presensi Digital Terpadu' };
     const schedule = data.schedule || {};
     const stats = data.stats || {};
-    const timelines = data.timelines || { alpa: [], izin_sakit: [], tepat: [], terlambat: [] };
+    const timelines = data.timelines || { alpa: [], izin_sakit: [], tepat: [], toleransi: [], terlambat: [], checked_in: [], checked_out: [] };
     const announcements = useMemo(() => {
         if (Array.isArray(data.announcements) && data.announcements.length > 0) {
             return data.announcements;
@@ -336,7 +490,7 @@ export default function PresensiTimeline({ initialData }) {
 
     useEffect(() => {
         const timer = setInterval(() => {
-            setNow((prev) => new Date(prev.getTime() + 1000));
+            setNow(new Date(Date.now() + serverOffsetRef.current));
         }, 1000);
         return () => clearInterval(timer);
     }, []);
@@ -382,7 +536,9 @@ export default function PresensiTimeline({ initialData }) {
             const json = await res.json();
             setData(json);
             if (json.server_time) {
-                setNow(new Date(json.server_time));
+                const srvMs = new Date(json.server_time).getTime();
+                serverOffsetRef.current = srvMs - Date.now();
+                setNow(new Date(srvMs));
             }
             setSyncState('online');
         } catch {
@@ -467,6 +623,9 @@ export default function PresensiTimeline({ initialData }) {
                 const className = person?.active_class_enrollment?.school_class?.class_name || person?.person_type || 'Siswa';
                 const attStatus = json.attendance?.attendance_status || 'PRESENT';
                 const isLate = attStatus === 'LATE';
+                const onTimeLimit = parseTodayTime(schedule?.on_time_end || '07:00:00', now);
+                const tolLimit = parseTodayTime(schedule?.tolerance_end || schedule?.on_time_end || '07:15:00', now);
+                const isTol = !isLate && eventType === 'CHECK_IN' && onTimeLimit && tolLimit && tolLimit > onTimeLimit && now > onTimeLimit;
                 const dirLabel = eventType === 'CHECK_OUT' ? 'KELUAR' : 'MASUK';
 
                 setScanResult({
@@ -474,7 +633,7 @@ export default function PresensiTimeline({ initialData }) {
                     initials: getInitials(person?.full_name || 'S'),
                     name: person?.full_name || 'Berhasil',
                     meta: `${className} • UID ${cardUid}`,
-                    badge: isLate ? `${dirLabel} • TERLAMBAT` : `${dirLabel} • TEPAT WAKTU`,
+                    badge: isLate ? `${dirLabel} • TERLAMBAT` : isTol ? `${dirLabel} • TOLERANSI` : `${dirLabel} • TEPAT WAKTU`,
                     checkIn: json.attendance?.first_check_in_at || '--:--:--',
                     checkOut: json.attendance?.last_check_out_at || '--:--:--',
                     message: json.message || 'Presensi berhasil disimpan.',
@@ -503,10 +662,8 @@ export default function PresensiTimeline({ initialData }) {
 
     const cd = computeCountdown(now, schedule);
     const cdPalette = COUNTDOWN_STYLES[cd.tone] || COUNTDOWN_STYLES.slate;
-    const spTarget = parseTodayTime(schedule?.special_event?.target_time, now);
-    const spHms = spTarget && now < spTarget ? formatDiffHMS(spTarget - now) : '00:00:00';
 
-    const clockStr = `${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}`;
+    const clockStr = formatWibClock(now);
     const dateStr = formatIndoDate(now);
 
     const cycleTapMode = () => {
@@ -528,7 +685,7 @@ export default function PresensiTimeline({ initialData }) {
                 {/* ================= HEADER ================= */}
                 <header className="bg-white rounded-sm border border-slate-200/90 shadow-2xs px-4 py-3 flex flex-wrap items-center justify-between gap-3 shrink-0">
                     <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-11 h-11 rounded-sm bg-[#044735] p-1.5 flex items-center justify-center shrink-0">
+                        <div className="w-11 h-11 p-1.5 flex items-center justify-center shrink-0">
                             <img
                                 src="/images/logo-almujtama.png"
                                 alt={`Logo ${school.name}`}
@@ -544,6 +701,17 @@ export default function PresensiTimeline({ initialData }) {
                     </div>
 
                     <div className="flex items-center flex-wrap gap-2.5">
+                        {!isFullscreen && (
+                            <Button
+                                href="/admin/dashboard"
+                                variant="secondary"
+                                size="sm"
+                                leftIcon={ArrowLeft}
+                                title="Kembali ke Dashboard Admin"
+                            >
+                                Dashboard
+                            </Button>
+                        )}
                         <Button
                             variant="secondary"
                             size="sm"
@@ -580,8 +748,8 @@ export default function PresensiTimeline({ initialData }) {
                     </div>
                 </header>
 
-                {/* ================= BARIS 1: Scanner | Hasil Scan | Countdown ================= */}
-                <section className={`grid grid-cols-1 gap-3.5 shrink-0 ${hasSpecial ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
+                {/* ================= BARIS 1: Scanner | Hasil Scan | 1 Card Countdown Proses ================= */}
+                <section className="grid grid-cols-1 lg:grid-cols-3 gap-3.5 shrink-0">
                     {/* Card 1: Input RFID */}
                     <form
                         onSubmit={handleTapSubmit}
@@ -619,9 +787,10 @@ export default function PresensiTimeline({ initialData }) {
                             />
                         </div>
 
-                        <p className="text-[10px] font-mono text-slate-400 flex items-center justify-between">
-                            <span>Min Check-In: {schedule?.min_check_in || '05:30:00'}</span>
-                            <span>Tepat Waktu: {schedule?.on_time_end || '07:00:00'}</span>
+                        <p className="text-[10px] font-mono text-slate-400 flex items-center justify-between gap-2">
+                            <span>Buka: {shortTime(schedule?.min_check_in || '06:30')}</span>
+                            <span>Tepat: {shortTime(schedule?.on_time_end || '07:00')}</span>
+                            <span>Tol: {shortTime(schedule?.tolerance_end || schedule?.on_time_end || '07:15')}</span>
                         </p>
                     </form>
 
@@ -680,56 +849,57 @@ export default function PresensiTimeline({ initialData }) {
                         )}
                     </div>
 
-                    {/* Card 3: Countdown Jadwal */}
+                    {/* Card 3: 1 Proses Countdown Jadwal Aktif */}
                     <div className="bg-white rounded-sm border border-slate-200/90 shadow-2xs flex overflow-hidden">
                         <div className={`w-[3px] shrink-0 ${cdPalette.accent}`} />
-                        <div className="p-4 flex-1 flex flex-col justify-between gap-2">
+                        <div className="p-4 flex-1 flex flex-col justify-between gap-2.5">
                             <div className="flex items-center justify-between gap-2">
                                 <div className="flex items-center gap-2 min-w-0">
                                     <div className={`w-8 h-8 rounded-sm flex items-center justify-center shrink-0 ${cdPalette.iconBg}`}>
                                         <Timer className="w-4 h-4" />
                                     </div>
-                                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700 truncate">
-                                        {cd.title}
-                                    </span>
+                                    <div className="min-w-0">
+                                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700 truncate block">
+                                            {cd.title}
+                                        </span>
+                                        {hasSpecial && (
+                                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-blue-700 truncate">
+                                                <Sparkles className="w-2.5 h-2.5 shrink-0" />
+                                                {schedule.special_event?.title}
+                                            </span>
+                                        )}
+                                    </div>
                                 </div>
                                 <Badge tone={cd.tone}>{cd.target}</Badge>
                             </div>
-                            <p className={`text-3xl sm:text-4xl font-mono font-extrabold tracking-wider leading-none ${cdPalette.text}`}>
-                                {cd.hms}
-                            </p>
-                            <div className="flex items-center justify-between gap-2">
+
+                            <div className="space-y-1.5">
+                                <div className="flex items-baseline justify-between gap-2">
+                                    <p className={`text-3xl sm:text-4xl font-mono font-extrabold tracking-wider leading-none ${cdPalette.text}`}>
+                                        {cd.hms}
+                                    </p>
+                                    <span className="text-[10px] font-mono font-bold text-slate-400 uppercase shrink-0">
+                                        {cd.badge}
+                                    </span>
+                                </div>
+                                <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                                    <div
+                                        className={`h-full transition-all duration-500 rounded-full ${cdPalette.bar}`}
+                                        style={{ width: `${cd.progress ?? 0}%` }}
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="space-y-0.5">
                                 <p className="text-[11px] text-slate-500 truncate">{cd.note}</p>
-                                <span className="text-[10px] font-mono font-bold text-slate-300 uppercase shrink-0">{cd.badge}</span>
+                                {cd.nextLabel && (
+                                    <p className="text-[10px] font-mono text-slate-400 truncate">
+                                        Berikutnya: {cd.nextLabel}
+                                    </p>
+                                )}
                             </div>
                         </div>
                     </div>
-
-                    {/* Card 4: Countdown Jadwal Khusus (opsional) */}
-                    {hasSpecial && (
-                        <div className="bg-white rounded-sm border border-slate-200/90 shadow-2xs flex overflow-hidden">
-                            <div className="w-[3px] shrink-0 bg-blue-500" />
-                            <div className="p-4 flex-1 flex flex-col justify-between gap-2">
-                                <div className="flex items-center justify-between gap-2">
-                                    <div className="flex items-center gap-2 min-w-0">
-                                        <div className="w-8 h-8 rounded-sm bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-                                            <Sparkles className="w-4 h-4" />
-                                        </div>
-                                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700 truncate">
-                                            JADWAL KHUSUS
-                                        </span>
-                                    </div>
-                                    <Badge tone="blue">{schedule.special_event?.target_time || '16:00:00'}</Badge>
-                                </div>
-                                <p className="text-3xl sm:text-4xl font-mono font-extrabold tracking-wider leading-none text-blue-700">
-                                    {spHms}
-                                </p>
-                                <p className="text-[11px] text-slate-500 truncate">
-                                    {schedule.special_event?.title || 'Jadwal khusus berlangsung.'}
-                                </p>
-                            </div>
-                        </div>
-                    )}
                 </section>
 
                 {/* ================= BARIS 2: Statistik Harian | Pengumuman Sekolah ================= */}
@@ -903,199 +1073,203 @@ export default function PresensiTimeline({ initialData }) {
                     </div>
                 </section>
 
-                {/* ================= BARIS 3: 4 Kolom Timeline ================= */}
-                <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 min-h-[320px]">
-                    <TimelineColumn
-                        tone="rose"
-                        title="ALPA"
-                        countText={`${stats.alpa ?? 0}`}
-                        items={timelines.alpa || []}
-                        mode="single"
-                        icon={ShieldAlert}
-                        emptyText="Alhamdulillah, belum ada siswa yang tercatat alpa hari ini."
-                    />
-                    <TimelineColumn
-                        tone="blue"
-                        title="IZIN & SAKIT"
-                        countText={`${stats.izin ?? 0} Izin • ${stats.sakit ?? 0} Sakit`}
-                        items={timelines.izin_sakit || []}
-                        mode="single"
-                        icon={FileText}
-                        emptyText="Belum ada siswa yang izin atau sakit hari ini. Semoga semuanya sehat."
-                    />
-                    <TimelineColumn
-                        tone="emerald"
-                        title="TEPAT WAKTU"
-                        countText={`${stats.tepat_in ?? 0}`}
-                        items={timelines.tepat || []}
-                        mode="ontime"
-                        icon={CheckCircle2}
-                        emptyText="Bismillah, bersiap menyambut kedatangan siswa-siswi hebat hari ini."
-                    />
-                    <TimelineColumn
-                        tone="amber"
-                        title="TERLAMBAT"
-                        countText={`${stats.terlambat ?? 0}`}
-                        items={timelines.terlambat || []}
-                        mode="late"
-                        icon={AlertTriangle}
-                        emptyText="Bismillah, semoga barokah waktunya dan tidak ada siswa yang terlambat."
-                    />
-                </section>
+                {/* ================= BARIS 3: Status Waktu Aktif + 1 Kartu Timeline ================= */}
+                {(() => {
+                    const activeTimeline = (() => {
+                        switch (cd.phaseKey) {
+                            case 'HOLIDAY':
+                                return {
+                                    tone: 'slate',
+                                    title: 'HARI LIBUR SEKOLAH',
+                                    countText: 'Libur',
+                                    items: [],
+                                    mode: 'ontime',
+                                    icon: Calendar,
+                                    emptyText: `Tidak ada presensi reguler hari ini. Check-in dibuka ${schedule?.next_open_label || 'besok'}.`,
+                                };
+                            case 'PRE_CHECK_IN':
+                                return {
+                                    tone: 'slate',
+                                    title: 'MENUNGGU CHECK IN DIBUKA',
+                                    countText: `${(timelines.checked_in || []).length} Siswa`,
+                                    items: timelines.checked_in || [],
+                                    mode: 'ontime',
+                                    icon: Clock,
+                                    emptyText: `Gerbang check-in mulai dibuka pukul ${shortTime(schedule?.min_check_in || '06:30')} WIB.`,
+                                };
+                            case 'CHECK_IN_ON_TIME':
+                                return {
+                                    tone: 'emerald',
+                                    title: 'CHECK IN • TEPAT WAKTU',
+                                    countText: `${(timelines.tepat || []).length} Siswa`,
+                                    items: timelines.tepat || [],
+                                    mode: 'ontime',
+                                    icon: CheckCircle2,
+                                    emptyText: 'Menunggu siswa melakukan tap check-in tepat waktu.',
+                                };
+                            case 'CHECK_IN_TOLERANCE':
+                                return {
+                                    tone: 'blue',
+                                    title: 'CHECK IN • MASA TOLERANSI',
+                                    countText: `${(timelines.toleransi || []).length} Siswa`,
+                                    items: timelines.toleransi || [],
+                                    mode: 'tolerance',
+                                    icon: Clock,
+                                    emptyText: 'Belum ada siswa yang tap check-in pada masa toleransi.',
+                                };
+                            case 'CHECK_IN_LATE':
+                                return {
+                                    tone: 'amber',
+                                    title: 'CHECK IN • TERLAMBAT',
+                                    countText: `${(timelines.terlambat || []).length} Siswa`,
+                                    items: timelines.terlambat || [],
+                                    mode: 'late',
+                                    icon: AlertTriangle,
+                                    emptyText: 'Alhamdulillah, belum ada siswa yang tercatat terlambat.',
+                                };
+                            case 'WAIT_CHECK_OUT':
+                                return {
+                                    tone: 'blue',
+                                    title: 'SISWA HADIR HARI INI',
+                                    countText: `${stats.hadir ?? 0} Hadir${stats.auto ? ` • ${stats.auto} Otomatis` : ''}`,
+                                    items: timelines.checked_in || [],
+                                    mode: 'ontime',
+                                    icon: UserCheck,
+                                    emptyText: 'Belum ada siswa yang tercatat hadir hari ini.',
+                                };
+                            case 'CHECK_OUT': {
+                                const outIds = new Set((timelines.checked_out || []).map((c) => c.id));
+                                const combined = [
+                                    ...(timelines.checked_out || []),
+                                    ...(timelines.auto || []).filter((a) => !outIds.has(a.id)),
+                                ];
+                                return {
+                                    tone: 'emerald',
+                                    title: stats.auto ? 'SUDAH CHECK OUT & OTOMATIS' : 'SUDAH CHECK OUT',
+                                    countText: `${stats.keluar ?? 0} Pulang${stats.auto ? ` • ${stats.auto} Otomatis` : ''}`,
+                                    items: combined,
+                                    mode: 'checkout',
+                                    icon: LogOut,
+                                    emptyText: 'Menunggu siswa melakukan tap check-out pulang.',
+                                };
+                            }
+                            case 'COMPLETED':
+                            default: {
+                                const outIds = new Set((timelines.checked_out || []).map((c) => c.id));
+                                const combined = [
+                                    ...(timelines.checked_out || []),
+                                    ...(timelines.auto || []).filter((a) => !outIds.has(a.id)),
+                                ];
+                                return {
+                                    tone: 'emerald',
+                                    title: 'PRESENSI SELESAI • SUDAH CHECK OUT',
+                                    countText: `${stats.keluar ?? 0} Selesai${stats.auto ? ` • ${stats.auto} Otomatis` : ''}`,
+                                    items: combined,
+                                    mode: 'checkout',
+                                    icon: CheckCircle2,
+                                    emptyText: 'Sesi presensi hari ini telah selesai.',
+                                };
+                            }
+                        }
+                    })();
 
-                {/* ================= BARIS 4: Variasi Hasil Scan ================= */}
-                <div className="pt-2">
-                    <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600 mb-2.5">
-                        Variasi: Hasil Scan
-                    </h2>
-                    <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-                        <div className="bg-white rounded-sm border border-slate-200/90 shadow-2xs p-4 flex flex-col items-center justify-center text-center gap-2 min-h-[160px]">
-                            <div className="w-10 h-10 rounded-sm bg-slate-100 text-slate-400 flex items-center justify-center">
-                                <Clock className="w-5 h-5" />
-                            </div>
-                            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">MENUNGGU SCAN KARTU</h3>
-                            <p className="text-[11px] text-slate-500">Hasil absensi siswa akan muncul di sini secara real-time.</p>
-                        </div>
-
-                        <div className="bg-white rounded-sm border border-slate-200/90 shadow-2xs overflow-hidden flex flex-col">
-                            <div className="px-3.5 py-2 bg-emerald-700 text-white flex items-center justify-between text-[10px] font-bold">
-                                <span>HASIL TAP</span>
-                                <span className="font-mono bg-white/20 px-2 py-0.5 rounded-sm">MASUK • TEPAT WAKTU</span>
-                            </div>
-                            <div className="p-3.5 space-y-2">
-                                <div className="flex items-center gap-2.5">
-                                    <div className="w-9 h-9 rounded-sm bg-emerald-100 text-emerald-800 font-bold text-xs flex items-center justify-center">EP</div>
-                                    <div className="min-w-0">
-                                        <p className="text-xs font-bold text-slate-900 truncate">Eka Pratama</p>
-                                        <p className="text-[10px] font-mono text-slate-500">XI RPL 1 • 0012345678</p>
-                                    </div>
-                                </div>
-                                <div className="grid grid-cols-2 gap-2 text-[10px] font-mono bg-slate-50 border border-slate-200/80 rounded-sm px-2.5 py-1.5">
-                                    <div><span className="text-slate-400 block">MASUK</span><strong>06:42:10</strong></div>
-                                    <div><span className="text-slate-400 block">KELUAR</span><strong>--:--:--</strong></div>
-                                </div>
-                                <p className="text-[11px] text-slate-500">Presensi berhasil disimpan.</p>
-                            </div>
-                        </div>
-
-                        <div className="bg-white rounded-sm border border-slate-200/90 shadow-2xs overflow-hidden flex flex-col">
-                            <div className="px-3.5 py-2 bg-amber-600 text-white flex items-center justify-between text-[10px] font-bold">
-                                <span>HASIL TAP</span>
-                                <span className="font-mono bg-white/20 px-2 py-0.5 rounded-sm">MASUK • TERLAMBAT</span>
-                            </div>
-                            <div className="p-3.5 space-y-2">
-                                <div className="flex items-center gap-2.5">
-                                    <div className="w-9 h-9 rounded-sm bg-amber-100 text-amber-800 font-bold text-xs flex items-center justify-center">GR</div>
-                                    <div className="min-w-0">
-                                        <p className="text-xs font-bold text-slate-900 truncate">Gilang Ramadhan</p>
-                                        <p className="text-[10px] font-mono text-slate-500">X TKJ 1 • 0098765432</p>
-                                    </div>
-                                </div>
-                                <div className="grid grid-cols-2 gap-2 text-[10px] font-mono bg-slate-50 border border-slate-200/80 rounded-sm px-2.5 py-1.5">
-                                    <div><span className="text-slate-400 block">MASUK</span><strong>07:21:08</strong></div>
-                                    <div><span className="text-slate-400 block">KELUAR</span><strong>--:--:--</strong></div>
-                                </div>
-                                <p className="text-[11px] text-slate-500">Presensi tercatat terlambat.</p>
-                            </div>
-                        </div>
-
-                        <div className="bg-white rounded-sm border border-slate-200/90 shadow-2xs overflow-hidden flex flex-col">
-                            <div className="px-3.5 py-2 bg-rose-600 text-white flex items-center justify-between text-[10px] font-bold">
-                                <span>HASIL TAP</span>
-                                <span className="font-mono bg-white/20 px-2 py-0.5 rounded-sm">GAGAL</span>
-                            </div>
-                            <div className="p-3.5 space-y-2">
-                                <div className="flex items-center gap-2.5">
-                                    <div className="w-9 h-9 rounded-sm bg-rose-100 text-rose-800 font-bold text-xs flex items-center justify-center">!</div>
-                                    <div className="min-w-0">
-                                        <p className="text-xs font-bold text-slate-900 truncate">Kartu tidak dikenal</p>
-                                        <p className="text-[10px] font-mono text-slate-500">0000000000</p>
-                                    </div>
-                                </div>
-                                <p className="text-[11px] text-slate-500 pt-2">Kartu RFID tidak terdaftar.</p>
-                            </div>
-                        </div>
-                    </section>
-                </div>
-
-                {/* ================= BARIS 5: Variasi Countdown ================= */}
-                <div className="pt-2">
-                    <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600 mb-2.5">
-                        Variasi: Countdown
-                    </h2>
-                    <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
-                        {[
-                            { tone: 'emerald', title: 'CHECK OUT', note: 'Contoh warna: ok', water: 'OUT' },
-                            { tone: 'blue', title: 'CHECK IN', note: 'Contoh warna: info', water: 'IN' },
-                            { tone: 'amber', title: 'TOLERANSI', note: 'Contoh warna: warn', water: 'LATE' },
-                            { tone: 'rose', title: 'DITUTUP', note: 'Contoh warna: closed', water: 'TUTUP' },
-                            { tone: 'slate', title: 'LIBUR', note: 'Contoh warna: idle', water: 'OFF' },
-                        ].map((item) => {
-                            const pal = COUNTDOWN_STYLES[item.tone];
-                            return (
-                                <div key={item.title} className="bg-white rounded-sm border border-slate-200/90 shadow-2xs flex overflow-hidden">
-                                    <div className={`w-[3px] shrink-0 ${pal.accent}`} />
-                                    <div className="p-3.5 flex-1 flex flex-col justify-between gap-2">
-                                        <div className="flex items-center justify-between gap-2">
-                                            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700">{item.title}</span>
-                                            <Badge tone={item.tone}>15:00:00</Badge>
+                    return (
+                        <section className="space-y-3.5">
+                            {/* Versi Bawah (Terpisah): Hanya 1 Status Waktu Aktif Saat Ini */}
+                            <div className="bg-white rounded-sm border border-slate-200/90 shadow-2xs overflow-hidden">
+                                <div className={`h-[3px] w-full ${cdPalette.accent}`} />
+                                <div className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                                    <div className="flex items-center gap-3.5 min-w-0">
+                                        <div className={`w-11 h-11 rounded-sm flex items-center justify-center shrink-0 ${cdPalette.iconBg}`}>
+                                            <Timer className="w-5 h-5" />
                                         </div>
-                                        <p className={`text-2xl font-mono font-extrabold tracking-wider ${pal.text}`}>00:15:00</p>
-                                        <div className="flex items-center justify-between">
-                                            <p className="text-[11px] text-slate-500">{item.note}</p>
-                                            <span className="text-[10px] font-mono font-bold text-slate-300">{item.water}</span>
+                                        <div className="min-w-0 space-y-1">
+                                            <div className="flex items-center gap-2 flex-wrap">
+                                                <span className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
+                                                    {cd.title}
+                                                </span>
+                                                <Badge tone={cd.tone}>{cd.target}</Badge>
+                                                <Badge tone="slate">{cd.badge}</Badge>
+                                            </div>
+                                            <p className="text-[11px] text-slate-500">{cd.timelineCaption}</p>
+                                            {cd.nextLabel && (
+                                                <p className="text-[10px] font-mono text-slate-400">
+                                                    Berikutnya: {cd.nextLabel}
+                                                </p>
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    <div className="flex flex-col md:items-end gap-1.5 shrink-0 min-w-[200px]">
+                                        <p className={`text-2xl sm:text-3xl font-mono font-extrabold tracking-wider leading-none ${cdPalette.text}`}>
+                                            {cd.hms}
+                                        </p>
+                                        <div className="w-full md:w-48 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                                            <div
+                                                className={`h-full transition-all duration-500 rounded-full ${cdPalette.bar}`}
+                                                style={{ width: `${cd.progress ?? 0}%` }}
+                                            />
                                         </div>
                                     </div>
                                 </div>
-                            );
-                        })}
-                    </section>
-                </div>
+                            </div>
 
-                {/* ================= BARIS 6: Variasi Timeline Kosong ================= */}
-                <div className="pt-2 pb-4">
-                    <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600 mb-2.5">
-                        Variasi: Timeline Kosong
-                    </h2>
-                    <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-                        <TimelineColumn
-                            tone="rose"
-                            title="ALPA"
-                            countText="0"
-                            items={[]}
-                            mode="single"
-                            icon={ShieldAlert}
-                            emptyText="Alhamdulillah, belum ada siswa yang tercatat alpa hari ini."
-                        />
-                        <TimelineColumn
-                            tone="blue"
-                            title="IZIN & SAKIT"
-                            countText="0 Izin • 0 Sakit"
-                            items={[]}
-                            mode="single"
-                            icon={FileText}
-                            emptyText="Belum ada siswa yang izin atau sakit hari ini. Semoga semuanya sehat dan semangat."
-                        />
-                        <TimelineColumn
-                            tone="emerald"
-                            title="TEPAT WAKTU"
-                            countText="0"
-                            items={[]}
-                            mode="ontime"
-                            icon={CheckCircle2}
-                            emptyText="Bismillah, bersiap menyambut kedatangan siswa-siswi hebat hari ini."
-                        />
-                        <TimelineColumn
-                            tone="amber"
-                            title="TERLAMBAT"
-                            countText="0"
-                            items={[]}
-                            mode="late"
-                            icon={AlertTriangle}
-                            emptyText="Bismillah, semoga barokah waktunya dan kita berharap tidak ada siswa yang terlambat hari ini."
-                        />
-                    </section>
-                </div>
+                            {/* Hanya 1 Kartu Timeline Sesuai Status Waktu Saat Ini */}
+                            {(() => {
+                                const izinSakitCount = (timelines.izin_sakit || []).length;
+                                const displayed = timelineView === 'izin_sakit'
+                                    ? {
+                                        tone: 'amber',
+                                        title: 'PERIZINAN DISETUJUI (IZIN & SAKIT)',
+                                        countText: `${stats.izin ?? 0} Izin • ${stats.sakit ?? 0} Sakit`,
+                                        items: timelines.izin_sakit || [],
+                                        mode: 'single',
+                                        icon: FileText,
+                                        emptyText: 'Belum ada perizinan disetujui yang berlaku hari ini.',
+                                    }
+                                    : activeTimeline;
+
+                                return (
+                                    <TimelineColumn
+                                        tone={displayed.tone}
+                                        title={displayed.title}
+                                        countText={displayed.countText}
+                                        items={displayed.items}
+                                        mode={displayed.mode}
+                                        icon={displayed.icon}
+                                        emptyText={displayed.emptyText}
+                                        headerActions={(
+                                            <div className="inline-flex items-center rounded-sm border border-slate-200 bg-white p-0.5 text-[10px] font-semibold">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setTimelineView('current')}
+                                                    className={`px-2 py-0.5 rounded-sm transition-colors cursor-pointer ${
+                                                        timelineView === 'current'
+                                                            ? 'bg-emerald-700 text-white'
+                                                            : 'text-slate-600 hover:bg-slate-50'
+                                                    }`}
+                                                >
+                                                    Status Waktu Ini
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setTimelineView('izin_sakit')}
+                                                    className={`px-2 py-0.5 rounded-sm transition-colors cursor-pointer ${
+                                                        timelineView === 'izin_sakit'
+                                                            ? 'bg-amber-600 text-white'
+                                                            : 'text-slate-600 hover:bg-slate-50'
+                                                    }`}
+                                                >
+                                                    Izin & Sakit ({izinSakitCount})
+                                                </button>
+                                            </div>
+                                        )}
+                                    />
+                                );
+                            })()}
+                        </section>
+                    );
+                })()}
             </div>
         </>
     );

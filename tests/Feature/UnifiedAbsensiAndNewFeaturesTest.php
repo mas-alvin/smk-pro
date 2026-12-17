@@ -2,11 +2,14 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class UnifiedAbsensiAndNewFeaturesTest extends TestCase
 {
+    use RefreshDatabase;
+
     public function test_enhanced_kalender_akademik_supports_date_ranges_and_class_or_major_targets(): void
     {
         $this->get('/akademik/kalender')
@@ -50,8 +53,9 @@ class UnifiedAbsensiAndNewFeaturesTest extends TestCase
         $jadwalJsx = file_get_contents(resource_path('js/pages/Presensi/Jadwal.jsx'));
         $this->assertNotFalse($jadwalJsx);
         $this->assertStringContainsString('Jadwal Presensi & Batas Jam Check-In / Check-Out', $jadwalJsx);
-        $this->assertStringContainsString('MINIMAL BUKA CHECK-IN', $jadwalJsx);
-        $this->assertStringContainsString('BATAS MAKSIMAL CHECK-OUT', $jadwalJsx);
+        $this->assertStringContainsString('CHECK-IN TEPAT WAKTU', $jadwalJsx);
+        $this->assertStringContainsString('BATAS TOLERANSI', $jadwalJsx);
+        $this->assertStringContainsString('JENDELA CHECK-OUT', $jadwalJsx);
         $this->assertStringContainsString('Simulasi Uji Aturan Jam Presensi', $jadwalJsx);
     }
 
@@ -103,7 +107,7 @@ class UnifiedAbsensiAndNewFeaturesTest extends TestCase
             '/presensi/siswa' => 'Presensi/Siswa',
             '/presensi/guru' => 'Presensi/Guru',
             '/presensi/mapel' => 'Presensi/Mapel',
-            '/presensi/rfid' => 'Presensi/RfidGerbang',
+            '/presensi/timeline' => 'Presensi/Timeline',
             '/presensi/notifikasi' => 'Presensi/NotifikasiWali',
         ] as $url => $component) {
             $this->get($url)
@@ -125,5 +129,15 @@ class UnifiedAbsensiAndNewFeaturesTest extends TestCase
                 ->where('code', 'MKB-RPL-01')
                 ->where('meetingNumber', 12)
             );
+
+        $this->getJson('/presensi/timeline/data')
+            ->assertOk()
+            ->assertJsonStructure([
+                'school' => ['name', 'address'],
+                'server_time',
+                'schedule' => ['rule_code', 'min_check_in', 'on_time_end', 'tolerance_end', 'max_check_in', 'min_check_out', 'max_check_out', 'next_open_at', 'next_open_label', 'is_holiday'],
+                'stats',
+                'timelines' => ['alpa', 'izin_sakit', 'tepat', 'toleransi', 'terlambat', 'auto', 'checked_in', 'checked_out', 'not_checked_out'],
+            ]);
     }
 }

@@ -4,10 +4,12 @@ namespace Tests\Feature;
 
 use App\Models\AcademicSchedule;
 use App\Models\AcademicYear;
+use App\Models\Attendance;
 use App\Models\ClassStudent;
 use App\Models\Major;
 use App\Models\Person;
 use App\Models\SchoolClass;
+use App\Models\Semester;
 use App\Models\Subject;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -18,6 +20,15 @@ use Tests\TestCase;
 class LessonJournalAndBkFollowUpCrudTest extends TestCase
 {
     use DatabaseTransactions;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        if (config('database.default') === 'sqlite') {
+            $this->artisan('migrate');
+        }
+    }
 
     protected function setUpTraits(): array
     {
@@ -37,15 +48,22 @@ class LessonJournalAndBkFollowUpCrudTest extends TestCase
         $user = User::factory()->create();
         $year = AcademicYear::query()->firstOrCreate(
             ['is_active' => true],
-            ['name' => '2026/2027', 'is_active' => true],
+            [
+                'uuid' => (string) Str::uuid(),
+                'name' => '2026/2027',
+                'start_date' => '2026-07-13',
+                'end_date' => '2027-06-19',
+                'is_active' => true,
+                'status' => 'ACTIVE',
+            ],
         );
         $major = Major::query()->firstOrCreate(
             ['code' => 'PPLG-TEST'],
-            ['name' => 'Pengembangan Perangkat Lunak', 'campus_scope' => 'Putra', 'head_name' => 'Kaprog Test', 'is_active' => true],
+            ['uuid' => (string) Str::uuid(), 'name' => 'Pengembangan Perangkat Lunak', 'campus_scope' => 'Putra', 'head_name' => 'Kaprog Test', 'status' => 'ACTIVE'],
         );
         $class = SchoolClass::query()->firstOrCreate(
             ['class_code' => 'XII-PPLG-TEST'],
-            ['class_name' => 'XII PPLG TEST', 'academic_year_id' => $year->id, 'major_id' => $major->id, 'grade_level' => 12, 'campus_unit' => 'Putra', 'homeroom_teacher_name' => 'Wali Kelas Test'],
+            ['class_uuid' => (string) Str::uuid(), 'class_name' => 'XII PPLG TEST', 'academic_year_id' => $year->id, 'major_id' => $major->id, 'grade_level' => '12', 'campus_unit' => 'Putra', 'homeroom_teacher_name' => 'Wali Kelas Test'],
         );
         $subject = Subject::query()->firstOrCreate(
             ['subject_code' => 'PPLG-TEST-01'],
@@ -116,21 +134,29 @@ class LessonJournalAndBkFollowUpCrudTest extends TestCase
         $user = User::factory()->create();
         $year = AcademicYear::query()->firstOrCreate(
             ['is_active' => true],
-            ['name' => '2026/2027', 'is_active' => true],
+            [
+                'uuid' => (string) Str::uuid(),
+                'name' => '2026/2027',
+                'start_date' => '2026-07-13',
+                'end_date' => '2027-06-19',
+                'is_active' => true,
+                'status' => 'ACTIVE',
+            ],
         );
         $major = Major::query()->firstOrCreate(
             ['code' => 'PPLG-DRAFT'],
-            ['name' => 'PPLG Draft Test', 'campus_scope' => 'Putra', 'head_name' => 'Kaprog Draft', 'is_active' => true],
+            ['uuid' => (string) Str::uuid(), 'name' => 'PPLG Draft Test', 'campus_scope' => 'Putra', 'head_name' => 'Kaprog Draft', 'status' => 'ACTIVE'],
         );
         $class = SchoolClass::query()->firstOrCreate(
             ['class_code' => 'X-PPLG-DRAFT'],
-            ['class_name' => 'X PPLG DRAFT', 'academic_year_id' => $year->id, 'major_id' => $major->id, 'grade_level' => 10, 'campus_unit' => 'Putra', 'homeroom_teacher_name' => 'Wali Draft'],
+            ['class_uuid' => (string) Str::uuid(), 'class_name' => 'X PPLG DRAFT', 'academic_year_id' => $year->id, 'major_id' => $major->id, 'grade_level' => '10', 'campus_unit' => 'Putra', 'homeroom_teacher_name' => 'Wali Draft'],
         );
         $subject = Subject::query()->firstOrCreate(
             ['subject_code' => 'PPLG-DRAFT-01'],
             ['subject_name' => 'Dasar Pemrograman Draft', 'major_id' => $major->id, 'subject_type' => 'KEJURUAN', 'weekly_hours' => 4, 'lead_teacher_name' => 'Guru Draft'],
         );
 
+        Person::factory()->create(['person_type' => 'TEACHER', 'status' => 'ACTIVE']);
         $student = Person::factory()->create(['person_type' => 'STUDENT', 'status' => 'ACTIVE']);
 
         ClassStudent::query()->firstOrCreate(
@@ -196,15 +222,26 @@ class LessonJournalAndBkFollowUpCrudTest extends TestCase
         $user = User::factory()->create();
         $year = AcademicYear::query()->firstOrCreate(
             ['is_active' => true],
-            ['name' => '2026/2027', 'is_active' => true],
+            [
+                'uuid' => (string) Str::uuid(),
+                'name' => '2026/2027',
+                'start_date' => '2026-07-13',
+                'end_date' => '2027-06-19',
+                'is_active' => true,
+                'status' => 'ACTIVE',
+            ],
+        );
+        Semester::query()->firstOrCreate(
+            ['academic_year_id' => $year->id, 'name' => 'Ganjil'],
+            ['start_date' => '2026-07-13', 'end_date' => '2026-12-20', 'is_active' => true],
         );
         $major = Major::query()->firstOrCreate(
             ['code' => 'PPLG-BK'],
-            ['name' => 'PPLG BK Test', 'campus_scope' => 'Putra', 'head_name' => 'Kaprog BK Test', 'is_active' => true],
+            ['uuid' => (string) Str::uuid(), 'name' => 'PPLG BK Test', 'campus_scope' => 'Putra', 'head_name' => 'Kaprog BK Test', 'status' => 'ACTIVE'],
         );
         $class = SchoolClass::query()->firstOrCreate(
             ['class_code' => 'XI-PPLG-BK'],
-            ['class_name' => 'XI PPLG BK', 'academic_year_id' => $year->id, 'major_id' => $major->id, 'grade_level' => 11, 'campus_unit' => 'Putra', 'homeroom_teacher_name' => 'Wali Kelas BK Test'],
+            ['class_uuid' => (string) Str::uuid(), 'class_name' => 'XI PPLG BK', 'academic_year_id' => $year->id, 'major_id' => $major->id, 'grade_level' => '11', 'campus_unit' => 'Putra', 'homeroom_teacher_name' => 'Wali Kelas BK Test'],
         );
 
         Person::factory()->create(['person_type' => 'TEACHER', 'status' => 'ACTIVE']);
@@ -240,5 +277,107 @@ class LessonJournalAndBkFollowUpCrudTest extends TestCase
             ->assertJsonPath('deleted_id', $followUpId);
 
         $this->assertDatabaseMissing('bk_follow_ups', ['id' => $followUpId]);
+    }
+
+    public function test_future_meetings_follow_schedule_day_and_do_not_copy_today_attendance(): void
+    {
+        $user = User::factory()->create();
+        $year = AcademicYear::query()->firstOrCreate(
+            ['is_active' => true],
+            [
+                'uuid' => (string) Str::uuid(),
+                'name' => '2026/2027',
+                'start_date' => '2026-07-13',
+                'end_date' => '2027-06-19',
+                'is_active' => true,
+                'status' => 'ACTIVE',
+            ],
+        );
+        $semester = Semester::query()->firstOrCreate(
+            ['academic_year_id' => $year->id, 'name' => 'Ganjil'],
+            ['start_date' => '2026-07-13', 'end_date' => '2026-12-20', 'is_active' => true],
+        );
+        $major = Major::query()->firstOrCreate(
+            ['code' => 'PPLG-SCH'],
+            ['uuid' => (string) Str::uuid(), 'name' => 'PPLG Schedule Test', 'campus_scope' => 'Putra', 'head_name' => 'Kaprog Schedule', 'status' => 'ACTIVE'],
+        );
+        $class = SchoolClass::query()->firstOrCreate(
+            ['class_code' => 'XI-PPLG-SCH'],
+            ['class_uuid' => (string) Str::uuid(), 'class_name' => 'XI PPLG SCH', 'academic_year_id' => $year->id, 'major_id' => $major->id, 'grade_level' => '11', 'campus_unit' => 'Putra', 'homeroom_teacher_name' => 'Wali Schedule'],
+        );
+        $subject = Subject::query()->firstOrCreate(
+            ['subject_code' => 'PPLG-SCH-01'],
+            ['subject_name' => 'Basis Data Terjadwal', 'major_id' => $major->id, 'subject_type' => 'KEJURUAN', 'weekly_hours' => 4, 'lead_teacher_name' => 'Guru Schedule'],
+        );
+
+        $student = Person::factory()->create(['person_type' => 'STUDENT', 'status' => 'ACTIVE']);
+        ClassStudent::query()->firstOrCreate(
+            ['class_id' => $class->id, 'person_id' => $student->id],
+            ['academic_year_id' => $year->id, 'enrollment_status' => 'ACTIVE', 'start_date' => now()->toDateString()],
+        );
+
+        $today = now()->startOfDay();
+        $todayDayName = match ($today->dayOfWeek) {
+            0 => 'AHAD',
+            1 => 'SENIN',
+            2 => 'SELASA',
+            3 => 'RABU',
+            4 => 'KAMIS',
+            5 => 'JUMAT',
+            6 => 'SABTU',
+        };
+
+        Attendance::query()->create([
+            'attendance_uuid' => (string) Str::uuid(),
+            'academic_year_id' => $year->id,
+            'semester_id' => $semester->id,
+            'educational_unit_uuid' => (string) Str::uuid(),
+            'person_id' => $student->id,
+            'attendance_date' => $today->toDateString(),
+            'attendance_status' => 'PRESENT',
+            'verification_status' => 'VERIFIED',
+        ]);
+
+        $schedule = AcademicSchedule::query()->create([
+            'schedule_uuid' => (string) Str::uuid(),
+            'academic_year_id' => $year->id,
+            'class_id' => $class->id,
+            'subject_id' => $subject->id,
+            'teacher_name' => 'Guru Schedule',
+            'campus_unit' => 'Putra',
+            'day_name' => $todayDayName,
+            'jp_slot' => '1-2',
+            'time_range' => '07:30 - 09:00',
+            'jp_count' => 2,
+            'category' => 'KEJURUAN',
+            'room_name' => 'Lab Schedule',
+        ]);
+
+        // Pertemuan ke-1 hari ini membaca absensi gerbang hari ini
+        $this->actingAs($user)
+            ->getJson("/presensi/mapel/PPLG-SCH-01/pertemuan/1/detail?schedule_id={$schedule->id}")
+            ->assertOk()
+            ->assertJsonPath('meeting.meeting_date', $today->toDateString())
+            ->assertJsonPath('meeting.is_future', false)
+            ->assertJsonPath('entries.0.recommended_status', 'PRESENT')
+            ->assertJsonPath('entries.0.final_status', 'HADIR');
+
+        // Pertemuan ke-2 minggu depan tidak menyalin status hadir pertemuan ke-1
+        $expectedMeetingTwoDate = $today->copy()->addWeek()->toDateString();
+        $this->actingAs($user)
+            ->getJson("/presensi/mapel/PPLG-SCH-01/pertemuan/2/detail?schedule_id={$schedule->id}")
+            ->assertOk()
+            ->assertJsonPath('meeting.meeting_date', $expectedMeetingTwoDate)
+            ->assertJsonPath('meeting.is_future', true)
+            ->assertJsonPath('entries.0.recommended_status', 'BELUM')
+            ->assertJsonPath('entries.0.final_status', null);
+
+        // Matrix memuat 16 tanggal terjadwal berdasar hari mapel
+        $this->actingAs($user)
+            ->getJson("/presensi/mapel/PPLG-SCH-01/matrix?schedule_id={$schedule->id}")
+            ->assertOk()
+            ->assertJsonCount(16, 'scheduled_meetings')
+            ->assertJsonPath('scheduled_meetings.0.isoDate', $today->toDateString())
+            ->assertJsonPath('scheduled_meetings.1.isoDate', $expectedMeetingTwoDate);
     }
 }

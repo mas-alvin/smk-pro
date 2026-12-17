@@ -145,10 +145,12 @@ class LessonJournalService
                     'room' => '-',
                     'teacher' => '-',
                     'dayTime' => '-',
+                    'dayName' => '-',
                     'jp' => 2,
                     'scheduleId' => null,
                 ],
                 'meetings' => [],
+                'scheduled_meetings' => [],
                 'roster' => [],
                 'available_labels' => [],
                 'label_monitoring' => [
@@ -222,6 +224,25 @@ class LessonJournalService
             'status' => $m->status,
         ])->values()->all();
 
+        $todayStr = now()->toDateString();
+        $scheduledMeetings = [];
+        for ($num = 1; $num <= 16; $num++) {
+            $saved = $meetingMap->get($num);
+            $dateCarbon = $saved?->meeting_date
+                ? Carbon::parse($saved->meeting_date)->startOfDay()
+                : $this->resolveScheduledMeetingDate($schedule, $num, $meetingMap);
+            $isoDate = $dateCarbon->toDateString();
+            $scheduledMeetings[] = [
+                'num' => $num,
+                'isoDate' => $isoDate,
+                'shortDate' => $dateCarbon->format('d-m'),
+                'fullDate' => $dateCarbon->translatedFormat('d M Y'),
+                'dayName' => $schedule->day_name,
+                'isFuture' => $isoDate > $todayStr,
+                'isRealized' => $saved !== null,
+            ];
+        }
+
         return [
             'subject_info' => [
                 'code' => $schedule->subject?->subject_code ?? $subjectCode,
@@ -233,10 +254,12 @@ class LessonJournalService
                 'room' => $schedule->room_name ?? '-',
                 'teacher' => mb_strtoupper((string) ($schedule->teacher_name ?? '-')),
                 'dayTime' => "{$schedule->day_name} / {$schedule->time_range} WIB",
+                'dayName' => $schedule->day_name,
                 'jp' => $schedule->subject?->weekly_hours ?? $schedule->jp_count ?? 2,
                 'scheduleId' => $schedule->id,
             ],
             'meetings' => $meetingList,
+            'scheduled_meetings' => $scheduledMeetings,
             'roster' => $roster,
             'available_labels' => $availableLabels,
             'label_monitoring' => $labelMonitoring,
@@ -310,7 +333,7 @@ class LessonJournalService
     public function getMeetingDetail(string $subjectCode, int $meetingNumber, ?int $scheduleId = null, ?int $userId = null): array
     {
         $meeting = LessonMeeting::query()
-            ->with(['schoolClass:id,class_name', 'subject:id,subject_code,subject_name', 'teacher:id,full_name'])
+            ->with(['schoolClass:id,class_name', 'subject:id,subject_code,subject_name', 'teacher:id,full_name', 'schedule:id,day_name'])
             ->when(
                 $scheduleId !== null,
                 fn ($q) => $q->where('schedule_id', $scheduleId),
@@ -337,7 +360,9 @@ class LessonJournalService
                 ];
             }
 
-            $today = now()->toDateString();
+            $scheduledDate = $this->resolveScheduledMeetingDate($schedule, $meetingNumber)->toDateString();
+            $isFuture = $scheduledDate > now()->toDateString();
+
             $students = ClassStudent::query()
                 ->select(['id', 'class_id', 'person_id'])
                 ->with(['person:id,full_name,identity_number'])
@@ -345,16 +370,33 @@ class LessonJournalService
                 ->orderBy('id')
                 ->get();
 
-            $dailyByPerson = Attendance::query()
-                ->whereDate('attendance_date', $today)
-                ->whereIn('person_id', $students->pluck('person_id')->all())
-                ->get()
-                ->keyBy('person_id');
+            $dailyByPerson = ! $isFuture
+                ? Attendance::query()
+                    ->whereDate('attendance_date', $scheduledDate)
+                    ->whereIn('person_id', $students->pluck('person_id')->all())
+                    ->get()
+                    ->keyBy('person_id')
+                : collect();
 
             $availableLabels = $this->getAvailableLabels($schedule->id, $userId);
             $historyByStudent = $this->getStudentLabelHistory($schedule->id, $userId, $meetingNumber);
 
-            $entries = $students->map(function (ClassStudent $cs) use ($dailyByPerson, $historyByStudent): array {
+            $entries = $students->map(function (ClassStudent $cs) use ($dailyByPerson, $historyByStudent, $isFuture): array {
+                if ($isFuture) {
+                    return [
+                        'id' => null,
+                        'person_id' => $cs->person_id,
+                        'student_name' => $cs->person?->full_name,
+                        'identity_number' => $cs->person?->identity_number,
+                        'recommended_status' => 'BELUM',
+                        'final_status' => null,
+                        'is_overridden' => false,
+                        'label_ids' => [],
+                        'labels' => [],
+                        'history_labels' => $historyByStudent[$cs->person_id] ?? [],
+                    ];
+                }
+
                 $daily = $dailyByPerson->get($cs->person_id);
                 $recommended = $daily?->attendance_status ?? 'ABSENT';
                 $final = match ($recommended) {
@@ -383,7 +425,9 @@ class LessonJournalService
                     'id' => null,
                     'schedule_id' => $schedule->id,
                     'meeting_number' => $meetingNumber,
-                    'meeting_date' => $today,
+                    'meeting_date' => $scheduledDate,
+                    'is_future' => $isFuture,
+                    'schedule_day' => $schedule->day_name,
                     'journal_topic' => '',
                     'learning_objective' => '',
                     'status' => 'DRAFT',
@@ -401,7 +445,7 @@ class LessonJournalService
         $currentMeetingLabels = $this->getMeetingLabelsByPerson($meeting->id, $meeting->schedule_id, $userId);
         $historyByStudent = $this->getStudentLabelHistory($meeting->schedule_id, $userId, $meeting->meeting_number);
 
-        $entries = JournalAttendance::query()
+        $rawEntries = JournalAttendance::query()
             ->select([
                 'id',
                 'lesson_meeting_id',
@@ -413,16 +457,28 @@ class LessonJournalService
             ->with(['student:id,full_name,identity_number'])
             ->where('lesson_meeting_id', $meeting->id)
             ->orderBy('id')
-            ->get()
-            ->map(function (JournalAttendance $ja) use ($currentMeetingLabels, $historyByStudent): array {
+            ->get();
+
+        $liveDailyByPerson = $meeting->meeting_date && $rawEntries->isNotEmpty()
+            ? Attendance::query()
+                ->whereDate('attendance_date', $meeting->meeting_date->toDateString())
+                ->whereIn('person_id', $rawEntries->pluck('person_id')->all())
+                ->get()
+                ->keyBy('person_id')
+            : collect();
+
+        $entries = $rawEntries
+            ->map(function (JournalAttendance $ja) use ($currentMeetingLabels, $historyByStudent, $liveDailyByPerson): array {
                 $labels = $currentMeetingLabels[$ja->person_id] ?? [];
+                $liveDaily = $liveDailyByPerson->get($ja->person_id);
+                $recommended = $liveDaily?->attendance_status ?? $ja->recommended_status;
 
                 return [
                     'id' => $ja->id,
                     'person_id' => $ja->person_id,
                     'student_name' => $ja->student?->full_name,
                     'identity_number' => $ja->student?->identity_number,
-                    'recommended_status' => $ja->recommended_status,
+                    'recommended_status' => $recommended,
                     'final_status' => $ja->final_status,
                     'is_overridden' => (bool) $ja->is_overridden,
                     'label_ids' => array_column($labels, 'id'),
@@ -433,8 +489,11 @@ class LessonJournalService
             ->values()
             ->all();
 
+        $meetingDateStr = $meeting->meeting_date?->toDateString();
+        $isFuture = $meetingDateStr !== null && $meetingDateStr > now()->toDateString();
+
         if ($entries === [] && $meeting->class_id) {
-            $targetDate = $meeting->meeting_date?->toDateString() ?? now()->toDateString();
+            $targetDate = $meetingDateStr ?? now()->toDateString();
             $students = ClassStudent::query()
                 ->select(['id', 'class_id', 'person_id'])
                 ->with(['person:id,full_name,identity_number'])
@@ -442,13 +501,31 @@ class LessonJournalService
                 ->orderBy('id')
                 ->get();
 
-            $dailyByPerson = Attendance::query()
-                ->whereDate('attendance_date', $targetDate)
-                ->whereIn('person_id', $students->pluck('person_id')->all())
-                ->get()
-                ->keyBy('person_id');
+            $dailyByPerson = ! $isFuture
+                ? Attendance::query()
+                    ->whereDate('attendance_date', $targetDate)
+                    ->whereIn('person_id', $students->pluck('person_id')->all())
+                    ->get()
+                    ->keyBy('person_id')
+                : collect();
 
-            $entries = $students->map(function (ClassStudent $cs) use ($dailyByPerson, $currentMeetingLabels, $historyByStudent): array {
+            $entries = $students->map(function (ClassStudent $cs) use ($dailyByPerson, $currentMeetingLabels, $historyByStudent, $isFuture): array {
+                $labels = $currentMeetingLabels[$cs->person_id] ?? [];
+                if ($isFuture) {
+                    return [
+                        'id' => null,
+                        'person_id' => $cs->person_id,
+                        'student_name' => $cs->person?->full_name,
+                        'identity_number' => $cs->person?->identity_number,
+                        'recommended_status' => 'BELUM',
+                        'final_status' => null,
+                        'is_overridden' => false,
+                        'label_ids' => array_column($labels, 'id'),
+                        'labels' => $labels,
+                        'history_labels' => $historyByStudent[$cs->person_id] ?? [],
+                    ];
+                }
+
                 $daily = $dailyByPerson->get($cs->person_id);
                 $recommended = $daily?->attendance_status ?? 'ABSENT';
                 $final = match ($recommended) {
@@ -457,7 +534,6 @@ class LessonJournalService
                     'LEAVE', 'EXCUSED' => 'IZIN',
                     default => 'ALPA',
                 };
-                $labels = $currentMeetingLabels[$cs->person_id] ?? [];
 
                 return [
                     'id' => null,
@@ -479,7 +555,9 @@ class LessonJournalService
                 'id' => $meeting->id,
                 'schedule_id' => $meeting->schedule_id,
                 'meeting_number' => $meeting->meeting_number,
-                'meeting_date' => $meeting->meeting_date?->toDateString(),
+                'meeting_date' => $meetingDateStr,
+                'is_future' => $isFuture,
+                'schedule_day' => $meeting->schedule?->day_name,
                 'journal_topic' => $meeting->journal_topic,
                 'learning_objective' => $meeting->learning_objective,
                 'status' => $meeting->status,
@@ -593,7 +671,7 @@ class LessonJournalService
                     'class_id' => $schedule->class_id,
                     'subject_id' => $schedule->subject_id,
                     'teacher_person_id' => $teacher->id,
-                    'meeting_date' => $data['meeting_date'] ?? now()->toDateString(),
+                    'meeting_date' => $data['meeting_date'] ?? $this->resolveScheduledMeetingDate($schedule, $meetingNumber)->toDateString(),
                     'journal_topic' => $data['journal_topic'] ?: "Pertemuan ke-{$meetingNumber}",
                     'learning_objective' => $data['learning_objective'] ?? null,
                     'status' => ! empty($data['finalize']) ? 'FINALIZED' : 'DRAFT',
@@ -739,7 +817,7 @@ class LessonJournalService
                     'class_id' => $schedule->class_id,
                     'subject_id' => $schedule->subject_id,
                     'teacher_person_id' => $teacher->id,
-                    'meeting_date' => now()->toDateString(),
+                    'meeting_date' => $this->resolveScheduledMeetingDate($schedule, $meetingNumber)->toDateString(),
                     'journal_topic' => "Pertemuan ke-{$meetingNumber}",
                     'status' => 'DRAFT',
                 ],
@@ -1020,5 +1098,78 @@ class LessonJournalService
                 'students' => $studentsList,
             ],
         ];
+    }
+
+    /**
+     * Hitung tanggal terjadwal tiap pertemuan (1..16) berdasarkan hari mapel di academic_schedules
+     * dan anchor pertemuan yang sudah pernah dibuat, sehingga pertemuan ke-2 dst. tidak pernah
+     * menimpa tanggal atau menyalin status absensi hari ini.
+     *
+     * @param  Collection<int, LessonMeeting>|null  $existingMeetings
+     */
+    private function resolveScheduledMeetingDate(
+        AcademicSchedule $schedule,
+        int $meetingNumber,
+        ?Collection $existingMeetings = null,
+    ): Carbon {
+        $meetingsByNumber = $existingMeetings
+            ?? LessonMeeting::query()
+                ->select(['id', 'meeting_number', 'meeting_date'])
+                ->where('schedule_id', $schedule->id)
+                ->orderBy('meeting_number')
+                ->get()
+                ->keyBy('meeting_number');
+
+        $exact = $meetingsByNumber->get($meetingNumber);
+        if ($exact?->meeting_date !== null) {
+            return Carbon::parse($exact->meeting_date)->startOfDay();
+        }
+
+        $targetDow = $this->dayNameToCarbonDay((string) $schedule->day_name) ?? now()->dayOfWeek;
+
+        $prev = $meetingsByNumber
+            ->filter(fn (LessonMeeting $m): bool => (int) $m->meeting_number < $meetingNumber && $m->meeting_date !== null)
+            ->sortByDesc('meeting_number')
+            ->first();
+
+        if ($prev !== null) {
+            $diff = max(1, $meetingNumber - (int) $prev->meeting_number);
+            $anchor = Carbon::parse($prev->meeting_date)->startOfDay();
+
+            return $anchor->next($targetDow)->addWeeks($diff - 1);
+        }
+
+        $next = $meetingsByNumber
+            ->filter(fn (LessonMeeting $m): bool => (int) $m->meeting_number > $meetingNumber && $m->meeting_date !== null)
+            ->sortBy('meeting_number')
+            ->first();
+
+        if ($next !== null) {
+            $diff = max(1, (int) $next->meeting_number - $meetingNumber);
+            $anchor = Carbon::parse($next->meeting_date)->startOfDay();
+
+            return $anchor->previous($targetDow)->subWeeks($diff - 1);
+        }
+
+        $today = now()->startOfDay();
+        $meetingOneDate = $today->dayOfWeek === $targetDow
+            ? $today->copy()
+            : $today->copy()->next($targetDow);
+
+        return $meetingOneDate->addWeeks(max(0, $meetingNumber - 1));
+    }
+
+    private function dayNameToCarbonDay(string $dayName): ?int
+    {
+        return match (strtoupper(trim($dayName))) {
+            'AHAD', 'MINGGU' => Carbon::SUNDAY,
+            'SENIN' => Carbon::MONDAY,
+            'SELASA' => Carbon::TUESDAY,
+            'RABU' => Carbon::WEDNESDAY,
+            'KAMIS' => Carbon::THURSDAY,
+            'JUMAT' => Carbon::FRIDAY,
+            'SABTU' => Carbon::SATURDAY,
+            default => null,
+        };
     }
 }

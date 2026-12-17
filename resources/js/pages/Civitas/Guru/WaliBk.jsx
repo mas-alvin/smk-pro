@@ -8,6 +8,7 @@ import StatCard from '../../../components/common/StatCard';
 import DataTable from '../../../components/tables/DataTable';
 import Modal from '../../../components/common/Modal';
 import Button from '../../../components/ui/Button';
+import Combobox from '../../../components/ui/Combobox';
 import Input from '../../../components/ui/Input';
 import Select from '../../../components/ui/Select';
 import Textarea from '../../../components/ui/Textarea';
@@ -424,26 +425,32 @@ export default function CivitasGuruWaliBk() {
                             />
                         </div>
 
-                        <Select
+                        <Combobox
                             label="Guru Wali Kelas"
                             required
+                            placeholder="Pilih guru wali kelas..."
+                            searchPlaceholder="Ketik nama guru atau unit..."
                             value={form.homeroom_person_id}
-                            onChange={(e) => setForm((p) => ({ ...p, homeroom_person_id: e.target.value }))}
+                            onChange={(val) => setForm((p) => ({ ...p, homeroom_person_id: val }))}
                             options={teacherOptions.map((t) => ({
                                 value: String(t.id),
-                                label: `${t.full_name} (${t.unit_placement})`,
+                                label: t.full_name,
+                                description: `Unit SMK ${t.unit_placement || '-'}`,
                             }))}
                         />
 
                         <div className="space-y-1.5">
-                            <Select
+                            <Combobox
                                 label="Konselor BK Pendamping"
                                 required
+                                placeholder="Pilih konselor BK..."
+                                searchPlaceholder="Ketik nama guru BK atau unit..."
                                 value={form.counselor_person_id}
-                                onChange={(e) => setForm((p) => ({ ...p, counselor_person_id: e.target.value }))}
+                                onChange={(val) => setForm((p) => ({ ...p, counselor_person_id: val }))}
                                 options={teacherOptions.map((t) => ({
                                     value: String(t.id),
-                                    label: `${t.full_name} (${t.unit_placement})`,
+                                    label: t.full_name,
+                                    description: `Unit SMK ${t.unit_placement || '-'}`,
                                 }))}
                             />
                             <p className="text-[11px] text-slate-500 flex items-center gap-1.5">

@@ -199,7 +199,6 @@ function SidebarContent({ mobile = false }) {
     const isPresensiHarianActive =
         isPath('/presensi/siswa') || isPath('/presensi/mapel') || isPath('/presensi/guru');
     const isPresensiRfidActive =
-        isPath('/presensi/rfid') ||
         isPath('/presensi/timeline') ||
         isPath('/presensi/gate') ||
         isPath('/presensi/jadwal') ||
@@ -407,9 +406,6 @@ function SidebarContent({ mobile = false }) {
                     active={isPresensiRfidActive}
                     defaultOpen={isPresensiRfidActive}
                 >
-                    <SidebarSubItem href="/presensi/rfid" active={isPath('/presensi/rfid')} onClick={closeMobile}>
-                        Presensi RFID Gerbang
-                    </SidebarSubItem>
                     <SidebarSubItem href="/presensi/timeline" active={isPath('/presensi/timeline')} onClick={closeMobile}>
                         Stand Absen (Timeline)
                     </SidebarSubItem>
@@ -565,7 +561,7 @@ const QUICK_LINKS = [
     { label: 'Jurusan & Kompetensi', desc: 'Master kompetensi keahlian & Kaprog', href: '/akademik/jurusan', icon: Cpu },
     { label: 'Kenaikan & Kelulusan', desc: 'Promosi kelas & penetapan alumni', href: '/akademik/kenaikan', icon: GraduationCap },
     { label: 'Kalender Akademik', desc: 'Event PKL/Magang, ujian & target rombel', href: '/akademik/kalender', icon: Calendar },
-    { label: 'Presensi RFID Gerbang', desc: 'Mesin tap kartu siswa & guru real-time', href: '/presensi/rfid', icon: ScanLine },
+    { label: 'Stand Absen (Timeline)', desc: 'Kiosk scan kartu RFID, countdown jadwal & timeline real-time', href: '/presensi/timeline', icon: ScanLine },
     { label: 'Rekap & Tindak Lanjut BK', desc: 'Rekapitulasi alpa, telat & tindak lanjut Guru BK', href: '/presensi/rekap', icon: FileBarChart2 },
     { label: 'Rekap Absensi Siswa', desc: 'Akumulasi kehadiran siswa per rombel & tanggal', href: '/presensi/rekap/siswa', icon: FileBarChart2 },
     { label: 'Rekap Absensi Guru', desc: 'Akumulasi kehadiran guru per rombel & tanggal', href: '/presensi/rekap/guru', icon: FileBarChart2 },
@@ -859,7 +855,7 @@ export default function AppLayout({ title, breadcrumb = [], children }) {
                                         Notifikasi Sistem Terbaru
                                     </p>
                                     <Link
-                                        href="/presensi/rfid"
+                                        href="/presensi/gate"
                                         onClick={() => setNotifOpen(false)}
                                         className="block px-3 py-2 hover:bg-slate-50 text-slate-700"
                                     >

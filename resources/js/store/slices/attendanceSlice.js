@@ -44,7 +44,7 @@ const initialState = {
         { label: 'Belum Tap / Alpa', unitLabel: 'Alpa', value: 10, color: '#e11d48' },
     ],
     recentActivities: [
-        { id: 'HIST-01', type: 'PRESENSI', title: 'Tap Masuk Gate Utama Putra #01', actor: 'Randi Pangalila Putra (XII RPL 1)', meta: '06:34:12 WIB • Tepat Waktu', href: '/presensi/rfid', time: '2 mnt lalu' },
+        { id: 'HIST-01', type: 'PRESENSI', title: 'Tap Masuk Gate Utama Putra #01', actor: 'Randi Pangalila Putra (XII RPL 1)', meta: '06:34:12 WIB • Tepat Waktu', href: '/presensi/timeline', time: '2 mnt lalu' },
         { id: 'HIST-02', type: 'PRESTASI', title: 'Juara 1 LKS Web Technologies (+50 Poin)', actor: 'Muhammad Zaky Al-Faruq (XII RPL 1)', meta: 'Diverifikasi Ahmad Fauzi, S.Kom', href: '/kesiswaan/prestasi', time: '18 mnt lalu' },
         { id: 'HIST-03', type: 'AKADEMIK', title: 'Jurnal Mapel Pemrograman Web (Pertemuan ke-12)', actor: 'Ahmad Fauzi, S.Kom • Lab RPL 1', meta: '31 Hadir • 1 Izin Lomba', href: '/presensi/mapel/MKB-RPL-01/pertemuan/12', time: '42 mnt lalu' },
         { id: 'HIST-04', type: 'PELANGGARAN', title: 'Terlambat Tap Gerbang Pagi (-10 Poin)', actor: 'Faris Dimas Hidayatullah (XI TKJ 1)', meta: 'Dalam Pembinaan Guru Piket', href: '/kesiswaan/pelanggaran', time: '1 jam lalu' },

@@ -11,7 +11,16 @@ import { Badge, Button, Checkbox, Combobox, Input, Select, Textarea } from '../.
 import { invalidateAutoRuleCache, setAutoRuleDetailCache, setAutoRulePageCache } from '../../store/slices/attendanceSlice';
 import { useActionLock } from '../../utils/security';
 
-const DAYS_OPTIONS = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+const DAYS_OPTIONS = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Ahad'];
+
+function getJakartaTodayIso() {
+    return new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Jakarta',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+    }).format(new Date());
+}
 
 export default function PresensiOtomatis() {
     const dispatch = useDispatch();
@@ -37,8 +46,8 @@ export default function PresensiOtomatis() {
         activity: '',
         days_json: ['Senin', 'Rabu'],
         is_forever: true,
-        start_date: new Date().toISOString().slice(0, 10),
-        end_date: new Date().toISOString().slice(0, 10),
+        start_date: getJakartaTodayIso(),
+        end_date: getJakartaTodayIso(),
         status_effect: 'AUTO',
         person_ids: [],
         notes: '',
@@ -258,7 +267,7 @@ export default function PresensiOtomatis() {
     );
 
     return (
-        <AppLayout title="Presensi Otomatis" breadcrumb={[{ label: 'Gerbang RFID & Aturan', href: '/presensi/rfid' }, { label: 'Presensi Otomatis' }]}>
+        <AppLayout title="Presensi Otomatis" breadcrumb={[{ label: 'Gerbang RFID & Aturan', href: '/presensi/timeline' }, { label: 'Presensi Otomatis' }]}>
             <PageHeader
                 variant="list"
                 icon={Zap}

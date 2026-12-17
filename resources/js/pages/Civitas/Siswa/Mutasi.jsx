@@ -38,6 +38,15 @@ const STATUS_LABELS = {
     REJECTED: { label: 'Ditolak', tone: 'rose' },
 };
 
+function getJakartaTodayIso() {
+    return new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Jakarta',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+    }).format(new Date());
+}
+
 const INITIAL_FORM = {
     mutation_type: 'MUTATION_IN',
     person_id: '',
@@ -47,7 +56,7 @@ const INITIAL_FORM = {
     target_class_id: '',
     external_school_name: '',
     certificate_number: '',
-    effective_date: '2026-12-03',
+    effective_date: getJakartaTodayIso(),
     verification_status: 'VERIFIED',
     reason: '',
 };
@@ -156,6 +165,7 @@ export default function CivitasSiswaMutasi() {
     const openCreateModal = () => {
         setForm({
             ...INITIAL_FORM,
+            effective_date: getJakartaTodayIso(),
             person_id: activeStudents[0]?.id ? String(activeStudents[0].id) : '',
             target_class_id: classOptions[0]?.id ? String(classOptions[0].id) : '',
         });
@@ -198,6 +208,15 @@ export default function CivitasSiswaMutasi() {
     const handleSubmit = (e) => {
         e.preventDefault();
         runLocked(async () => {
+            if (form.mutation_type === 'MUTATION_IN' && !sanitizeText(form.full_name, 160)) {
+                toast.error('Nama lengkap siswa wajib dipilih atau diisi.');
+                return;
+            }
+            if (form.mutation_type !== 'MUTATION_IN' && !form.person_id) {
+                toast.error('Silakan pilih siswa terlebih dahulu.');
+                return;
+            }
+
             const safeSchool = sanitizeText(form.external_school_name, 160);
             const safeCert = sanitizeCode(form.certificate_number, 80);
             const safeReason = sanitizeText(form.reason, 500);
@@ -465,12 +484,27 @@ export default function CivitasSiswaMutasi() {
                     {form.mutation_type === 'MUTATION_IN' ? (
                         <>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                <Input
+                                <Combobox
                                     label="Nama Lengkap Siswa"
                                     required
+                                    allowCustom
+                                    placeholder="Pilih atau ketik nama lengkap siswa..."
+                                    searchPlaceholder="Ketik nama siswa baru atau pilih..."
                                     value={form.full_name}
-                                    onChange={(e) => setForm((p) => ({ ...p, full_name: e.target.value }))}
-                                    placeholder="Contoh: Ahmad Dani Pratama"
+                                    onChange={(val) => {
+                                        const matched = activeStudents.find((s) => s.full_name === val);
+                                        setForm((p) => ({
+                                            ...p,
+                                            full_name: val,
+                                            identity_number: matched?.identity_number || p.identity_number,
+                                            unit_placement: matched?.unit_placement || p.unit_placement,
+                                        }));
+                                    }}
+                                    options={activeStudents.map((s) => ({
+                                        value: s.full_name,
+                                        label: s.full_name,
+                                        description: `${s.identity_number || '-'} • ${s.class_name || '-'}`,
+                                    }))}
                                 />
                                 <Input
                                     label="NISN Siswa"

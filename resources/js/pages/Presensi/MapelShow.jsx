@@ -67,6 +67,7 @@ export default function PresensiMapelShow({ code = 'PPLG-WEB', scheduleId = null
         scheduleId: null,
     });
     const [realizedMeetings, setRealizedMeetings] = useState([]);
+    const [scheduledMeetings, setScheduledMeetings] = useState([]);
     const [roster, setRoster] = useState([]);
     const [availableLabels, setAvailableLabels] = useState([]);
     const [labelMonitoring, setLabelMonitoring] = useState({ summary_by_label: [], students: [] });
@@ -92,6 +93,7 @@ export default function PresensiMapelShow({ code = 'PPLG-WEB', scheduleId = null
             const json = await res.json();
             if (json.subject_info) setSubjectInfo(json.subject_info);
             setRealizedMeetings(json.meetings || []);
+            setScheduledMeetings(json.scheduled_meetings || []);
             setRoster(json.roster || []);
             setAvailableLabels(json.available_labels || []);
             setLabelMonitoring(json.label_monitoring || { summary_by_label: [], students: [] });
@@ -128,6 +130,14 @@ export default function PresensiMapelShow({ code = 'PPLG-WEB', scheduleId = null
         });
         return m;
     }, [realizedMeetings]);
+
+    const scheduledMap = useMemo(() => {
+        const m = {};
+        scheduledMeetings.forEach((item) => {
+            m[item.num] = item;
+        });
+        return m;
+    }, [scheduledMeetings]);
 
     const handleCycleCell = (studentIndex, meetingIndex) => {
         setRoster((prev) =>
@@ -422,9 +432,10 @@ export default function PresensiMapelShow({ code = 'PPLG-WEB', scheduleId = null
                         size="sm"
                         leftIcon={Plus}
                         onClick={() => {
+                            const nextNum = Math.min(16, realizedCount + 1);
                             setCreateForm({
-                                meeting_number: Math.min(16, realizedCount + 1),
-                                meeting_date: new Date().toISOString().slice(0, 10),
+                                meeting_number: nextNum,
+                                meeting_date: scheduledMap[nextNum]?.isoDate || new Date().toISOString().slice(0, 10),
                                 journal_topic: '',
                                 learning_objective: '',
                             });
@@ -463,16 +474,23 @@ export default function PresensiMapelShow({ code = 'PPLG-WEB', scheduleId = null
                             <tr className="text-[10px] font-bold text-white text-center">
                                 {MEETING_SLOTS.map((m) => {
                                     const saved = realizedMap[m.num];
+                                    const scheduled = scheduledMap[m.num];
                                     const bgCls = saved ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-[#2a6f97] hover:bg-[#1b4965]';
+                                    const subDate = saved ? saved.shortDate : (scheduled?.shortDate || m.tag || '-');
+                                    const titleText = saved
+                                        ? `Buka jurnal & absensi pertemuan ke-${m.num} (${saved.fullDate})`
+                                        : scheduled
+                                          ? `Pertemuan ke-${m.num} — Terjadwal ${scheduled.dayName || ''}, ${scheduled.fullDate}${scheduled.isFuture ? ' (Mendatang)' : ''}`
+                                          : `Buka jurnal & absensi pertemuan ke-${m.num}`;
                                     return (
                                         <th key={m.num} className={`border border-white/25 p-0 min-w-[40px] ${bgCls}`}>
                                             <Link
                                                 href={`/presensi/mapel/${subjectInfo.code}/pertemuan/${m.num}${scheduleQuery}`}
                                                 className="block px-1 py-1.5 text-white hover:underline"
-                                                title={`Buka jurnal & absensi pertemuan ke-${m.num}`}
+                                                title={titleText}
                                             >
                                                 <div>{m.label}</div>
-                                                <div className="text-[9px] opacity-90">{saved ? saved.shortDate : (m.tag || '-')}</div>
+                                                <div className="text-[9px] opacity-90">{subDate}</div>
                                             </Link>
                                         </th>
                                     );
@@ -746,7 +764,22 @@ export default function PresensiMapelShow({ code = 'PPLG-WEB', scheduleId = null
             <Modal open={showCreateModal} onClose={() => setShowCreateModal(false)} title="Buka Pertemuan Baru & Tarik Tap Gerbang" maxWidth="max-w-md">
                 <form onSubmit={handleCreateMeetingAndSync} className="space-y-3 text-xs">
                     <div className="grid grid-cols-2 gap-3">
-                        <Input label="Pertemuan Ke-" type="number" min="1" max="16" required value={createForm.meeting_number} onChange={(e) => setCreateForm((f) => ({ ...f, meeting_number: e.target.value }))} />
+                        <Input
+                            label="Pertemuan Ke-"
+                            type="number"
+                            min="1"
+                            max="16"
+                            required
+                            value={createForm.meeting_number}
+                            onChange={(e) => {
+                                const nextNum = Number(e.target.value);
+                                setCreateForm((f) => ({
+                                    ...f,
+                                    meeting_number: e.target.value,
+                                    meeting_date: scheduledMap[nextNum]?.isoDate || f.meeting_date,
+                                }));
+                            }}
+                        />
                         <Input label="Tanggal" type="date" required value={createForm.meeting_date} onChange={(e) => setCreateForm((f) => ({ ...f, meeting_date: e.target.value }))} />
                     </div>
                     <Textarea label="Pokok Bahasan / Materi" rows={3} required value={createForm.journal_topic} onChange={(e) => setCreateForm((f) => ({ ...f, journal_topic: e.target.value }))} />

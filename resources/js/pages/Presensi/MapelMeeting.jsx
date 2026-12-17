@@ -100,11 +100,25 @@ export default function PresensiMapelMeeting({ code = 'PPLG-WEB', meetingNumber 
         [students],
     );
 
-    const handleSyncFromGate = () => {
-        setStudents((prev) =>
-            prev.map((stu) => {
+    const handleSyncFromGate = async () => {
+        try {
+            const res = await fetch(`/presensi/mapel/${encodeURIComponent(code)}/pertemuan/${meetingNumber}/detail${scheduleQuery}`, {
+                headers: { Accept: 'application/json' },
+            });
+            const json = res.ok ? await res.json() : null;
+            if (json?.meeting) setMeeting(json.meeting);
+            if (json?.meeting?.is_future || meeting?.is_future) {
+                const targetDate = json?.meeting?.meeting_date || meeting?.meeting_date || '-';
+                toast.info(`Pertemuan ke-${meetingNumber} dijadwalkan pada ${targetDate}. Data tap gerbang belum tersedia sebelum tanggal pertemuan tiba.`);
+                return;
+            }
+            const sourceStudents = Array.isArray(json?.entries) ? json.entries : students;
+            const synced = sourceStudents.map((stu) => {
                 const mapped =
-                    stu.recommended_status === 'PRESENT' || stu.recommended_status === 'LATE' || stu.recommended_status === 'AUTO'
+                    stu.recommended_status === 'PRESENT'
+                    || stu.recommended_status === 'LATE'
+                    || stu.recommended_status === 'AUTO'
+                    || stu.recommended_status === 'OFFICIAL_DUTY'
                         ? 'HADIR'
                         : stu.recommended_status === 'SICK'
                           ? 'SAKIT'
@@ -112,11 +126,14 @@ export default function PresensiMapelMeeting({ code = 'PPLG-WEB', meetingNumber 
                             ? 'IZIN'
                             : 'ALPA';
                 return { ...stu, final_status: mapped };
-            }),
-        );
-        const nowStr = new Date().toTimeString().slice(0, 8);
-        setSyncTime(`Sinkron gerbang: ${nowStr} WIB`);
-        toast.success(`Berhasil menyinkronkan ${students.length} status kehadiran siswa dari rekomendasi tap gerbang.`);
+            });
+            setStudents(synced);
+            const nowStr = new Date().toTimeString().slice(0, 8);
+            setSyncTime(`Sinkron gerbang: ${nowStr} WIB`);
+            toast.success(`Berhasil menyinkronkan ${synced.length} status kehadiran siswa dari gerbang tanggal ${json?.meeting?.meeting_date || meeting?.meeting_date || 'hari ini'}.`);
+        } catch {
+            toast.error('Gagal mengambil data gerbang terbaru.');
+        }
     };
 
     const handleMarkAllPresent = () => {
@@ -126,6 +143,11 @@ export default function PresensiMapelMeeting({ code = 'PPLG-WEB', meetingNumber 
 
     const handleSave = async (finalize = true) => {
         if (!meeting || saving) return;
+        const hasUnfilled = students.some((s) => !s.final_status);
+        if (hasUnfilled) {
+            toast.error('Masih ada siswa yang status kehadirannya belum dipilih (H / I / S / A).');
+            return;
+        }
         setSaving(true);
         try {
             const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
@@ -405,11 +427,17 @@ export default function PresensiMapelMeeting({ code = 'PPLG-WEB', meetingNumber 
             {
                 header: 'Rekomendasi Tap Gerbang',
                 accessorKey: 'recommended_status',
-                cell: ({ getValue }) => (
-                    <Badge tone={getValue() === 'PRESENT' ? 'emerald' : getValue() === 'LATE' ? 'amber' : getValue() === 'ABSENT' ? 'rose' : 'blue'}>
-                        {getValue()}
-                    </Badge>
-                ),
+                cell: ({ getValue }) => {
+                    const val = getValue();
+                    if (!val || val === 'BELUM') {
+                        return <Badge tone="slate">BELUM TERJADWAL</Badge>;
+                    }
+                    return (
+                        <Badge tone={val === 'PRESENT' ? 'emerald' : val === 'LATE' ? 'amber' : val === 'ABSENT' ? 'rose' : 'blue'}>
+                            {val}
+                        </Badge>
+                    );
+                },
             },
             {
                 header: 'Presensi Cepat (H / I / S / A)',
@@ -525,9 +553,12 @@ export default function PresensiMapelMeeting({ code = 'PPLG-WEB', meetingNumber 
                                 <Badge tone={meeting?.status === 'FINALIZED' ? 'emerald' : 'amber'} dot>
                                     {meeting ? `${meeting.subject_name} • ${meeting.status}` : 'Pertemuan Belum Dibuka'}
                                 </Badge>
+                                {meeting?.is_future && (
+                                    <Badge tone="slate">Tanggal Pertemuan Mendatang</Badge>
+                                )}
                             </div>
                             <p className="text-xs text-slate-500">
-                                {meeting?.class_name || '-'} &bull; Tanggal {meeting?.meeting_date || '-'} &bull; Pertemuan ke-{meetingNumber}
+                                {meeting?.class_name || '-'} &bull; Hari {meeting?.schedule_day || '-'} &bull; Tanggal {meeting?.meeting_date || '-'} &bull; Pertemuan ke-{meetingNumber}
                             </p>
                         </div>
                     </div>
@@ -536,11 +567,25 @@ export default function PresensiMapelMeeting({ code = 'PPLG-WEB', meetingNumber 
                         <Button variant="secondary" size="sm" leftIcon={CheckCheck} onClick={handleMarkAllPresent} disabled={!meeting}>
                             Tandai Semua Hadir
                         </Button>
-                        <Button variant="primary" size="sm" leftIcon={RefreshCw} onClick={handleSyncFromGate} disabled={!meeting}>
-                            Ambil Data Tap Gerbang Hari Ini
+                        <Button
+                            variant="primary"
+                            size="sm"
+                            leftIcon={RefreshCw}
+                            onClick={handleSyncFromGate}
+                            disabled={!meeting || Boolean(meeting?.is_future)}
+                            title={meeting?.is_future ? `Data tap gerbang baru tersedia pada ${meeting?.meeting_date}` : 'Tarik data absensi gerbang sesuai tanggal pertemuan'}
+                        >
+                            {meeting?.meeting_date ? `Ambil Data Tap Gerbang (${meeting.meeting_date})` : 'Ambil Data Tap Gerbang'}
                         </Button>
                     </div>
                 </div>
+
+                {meeting?.is_future && (
+                    <div className="rounded-sm border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+                        <strong>Belum Memasuki Jadwal Pertemuan:</strong> Pertemuan ke-{meetingNumber} dijadwalkan pada hari{' '}
+                        <strong>{meeting.schedule_day || '-'}</strong> tanggal <strong>{meeting.meeting_date}</strong>. Status siswa tidak menyalin presensi pertemuan sebelumnya dan data tap gerbang akan muncul pada tanggal tersebut.
+                    </div>
+                )}
 
                 <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-slate-500">
                     <p>

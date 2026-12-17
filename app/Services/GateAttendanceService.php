@@ -7,6 +7,7 @@ use App\Models\AcademicYear;
 use App\Models\Attendance;
 use App\Models\AttendanceDevice;
 use App\Models\AttendanceEvent;
+use App\Models\AttendancePermission;
 use App\Models\AttendanceRule;
 use App\Models\NotificationLog;
 use App\Models\Person;
@@ -15,12 +16,17 @@ use App\Models\Semester;
 use App\Models\SystemSetting;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class GateAttendanceService
 {
-    public function __construct(private readonly AttendanceCalendarGuardService $calendarGuard) {}
+    public function __construct(
+        private readonly AttendanceCalendarGuardService $calendarGuard,
+        private readonly AttendanceScheduleResolverService $scheduleResolver,
+        private readonly SystemSettingService $settingService,
+    ) {}
 
     /**
      * @return array<string, mixed>
@@ -262,13 +268,28 @@ class GateAttendanceService
                 ->first();
 
             $overrideEvent = $this->calendarGuard->findActiveAttendanceOverrideEvent($now, $person);
+            $window = $this->scheduleResolver->resolveEffectiveWindow($person, $rule, $now, $overrideEvent, $device);
 
-            $effectiveMinCheckIn = $overrideEvent?->custom_min_check_in ?: $rule?->min_check_in;
-            $effectiveOnTimeEnd = $overrideEvent?->custom_on_time_end ?: ($rule?->on_time_end ?? '07:00:00');
-            $effectiveMaxCheckIn = $overrideEvent?->custom_max_check_in ?: $rule?->max_check_in;
-            $effectiveMinCheckOut = $overrideEvent?->custom_min_check_out ?: $rule?->min_check_out;
-            $effectiveMaxCheckOut = $overrideEvent?->custom_max_check_out ?: $rule?->max_check_out;
+            if (! $window['has_schedule']) {
+                return $this->rejectGateTap(
+                    $person,
+                    $credential,
+                    $data,
+                    $now,
+                    "Tidak ada jadwal mengajar aktif pada hari {$window['day_name']}.",
+                );
+            }
+
+            $effectiveMinCheckIn = $window['min_check_in'];
+            $effectiveOnTimeEnd = $window['on_time_end'];
+            $effectiveToleranceEnd = $window['tolerance_end'] ?? $effectiveOnTimeEnd;
+            $effectiveMaxCheckIn = $window['max_check_in'];
+            $effectiveMinCheckOut = $window['min_check_out'];
+            $effectiveMaxCheckOut = $window['max_check_out'];
             $overrideLabel = $overrideEvent ? " (Aturan Khusus: {$overrideEvent->title})" : '';
+            $scheduleSuffix = $window['mode'] === 'SCHEDULE_BASED' && $window['first_start']
+                ? " (Jadwal {$window['first_start']}–{$window['last_end']})"
+                : '';
 
             if ($rule && $rule->debounce_seconds > 0) {
                 $lastValidEvent = AttendanceEvent::query()
@@ -291,12 +312,16 @@ class GateAttendanceService
             $currentTime = $now->format('H:i:s');
             if ($data['event_type'] === 'CHECK_IN') {
                 if ($effectiveMinCheckIn && $currentTime < $effectiveMinCheckIn) {
+                    $earlyReason = $window['mode'] === 'SCHEDULE_BASED' && $window['first_start']
+                        ? "Belum memasuki jendela check-in jadwal mengajar Anda (buka {$effectiveMinCheckIn} untuk kelas pukul {$window['first_start']}){$overrideLabel}."
+                        : "Belum memasuki jam minimal check-in ({$effectiveMinCheckIn}){$overrideLabel}.";
+
                     return $this->rejectGateTap(
                         $person,
                         $credential,
                         $data,
                         $now,
-                        "Belum memasuki jam minimal check-in ({$effectiveMinCheckIn}){$overrideLabel}.",
+                        $earlyReason,
                     );
                 }
                 if ($effectiveMaxCheckIn && $currentTime > $effectiveMaxCheckIn) {
@@ -305,7 +330,7 @@ class GateAttendanceService
                         $credential,
                         $data,
                         $now,
-                        "Melewati batas maksimal check-in ({$effectiveMaxCheckIn}){$overrideLabel}.",
+                        "Melewati batas maksimal check-in ({$effectiveMaxCheckIn}){$scheduleSuffix}{$overrideLabel}.",
                     );
                 }
             } else {
@@ -315,7 +340,7 @@ class GateAttendanceService
                         $credential,
                         $data,
                         $now,
-                        "Belum memasuki jam minimal check-out ({$effectiveMinCheckOut}){$overrideLabel}.",
+                        "Belum memasuki jam minimal check-out ({$effectiveMinCheckOut}){$scheduleSuffix}{$overrideLabel}.",
                     );
                 }
                 if ($effectiveMaxCheckOut && $currentTime > $effectiveMaxCheckOut) {
@@ -324,7 +349,7 @@ class GateAttendanceService
                         $credential,
                         $data,
                         $now,
-                        "Melewati batas maksimal check-out ({$effectiveMaxCheckOut}){$overrideLabel}.",
+                        "Melewati batas maksimal check-out ({$effectiveMaxCheckOut}){$scheduleSuffix}{$overrideLabel}.",
                     );
                 }
             }
@@ -351,7 +376,7 @@ class GateAttendanceService
                 );
 
             $today = $now->toDateString();
-            $attendance = Attendance::query()->firstOrNew([
+            $attendance = $existingToday ?? new Attendance([
                 'person_id' => $person->id,
                 'attendance_date' => $today,
                 'educational_unit_uuid' => $person->educational_unit_uuid,
@@ -366,11 +391,20 @@ class GateAttendanceService
             }
 
             if ($data['event_type'] === 'CHECK_IN') {
-                $isLate = $now->format('H:i:s') > $effectiveOnTimeEnd;
+                $tapTime = $now->format('H:i:s');
+                $lateCutoff = $effectiveToleranceEnd && $effectiveToleranceEnd > $effectiveOnTimeEnd
+                    ? $effectiveToleranceEnd
+                    : $effectiveOnTimeEnd;
+                $isLate = $tapTime > $lateCutoff;
+                $isTolerance = ! $isLate && $tapTime > $effectiveOnTimeEnd;
                 $attendance->first_check_in_event_id = $attendance->first_check_in_event_id ?? $event->id;
                 $attendance->first_check_in_at = $attendance->first_check_in_at ?? $now;
                 $attendance->attendance_status = $isLate ? 'LATE' : 'PRESENT';
-                $attendance->notes = $isLate ? "Terlambat tap gerbang{$overrideLabel}." : "Tap gerbang tepat waktu{$overrideLabel}.";
+                $attendance->notes = $isLate
+                    ? "Terlambat tap gerbang{$scheduleSuffix}{$overrideLabel}."
+                    : ($isTolerance
+                        ? "Tap gerbang dalam masa toleransi{$scheduleSuffix}{$overrideLabel}."
+                        : "Tap gerbang tepat waktu{$scheduleSuffix}{$overrideLabel}.");
             } else {
                 $attendance->last_check_out_event_id = $event->id;
                 $attendance->last_check_out_at = $now;
@@ -448,22 +482,21 @@ class GateAttendanceService
                     ['start_date' => '2026-07-13', 'end_date' => '2026-12-19', 'is_active' => true],
                 );
 
-            $attendance = Attendance::query()->updateOrCreate(
-                [
-                    'person_id' => $person->id,
-                    'attendance_date' => $data['attendance_date'],
-                    'educational_unit_uuid' => $person->educational_unit_uuid,
-                ],
-                [
-                    'attendance_uuid' => (string) Str::uuid(),
-                    'academic_year_id' => $yearId,
-                    'semester_id' => $semester->id,
-                    'attendance_status' => $data['attendance_status'],
-                    'verification_status' => 'VERIFIED',
-                    'evaluated_at' => now(),
-                    'notes' => $finalNotes,
-                ],
-            );
+            $attendance = $existing ?? new Attendance([
+                'person_id' => $person->id,
+                'attendance_date' => $data['attendance_date'],
+                'educational_unit_uuid' => $person->educational_unit_uuid,
+            ]);
+            $attendance->fill([
+                'attendance_uuid' => $attendance->attendance_uuid ?: (string) Str::uuid(),
+                'academic_year_id' => $yearId,
+                'semester_id' => $semester->id,
+                'attendance_status' => $data['attendance_status'],
+                'verification_status' => 'VERIFIED',
+                'evaluated_at' => now(),
+                'notes' => $finalNotes,
+            ]);
+            $attendance->save();
 
             return $attendance->load([
                 'person:id,full_name,person_type,unit_placement,identity_number',
@@ -514,6 +547,7 @@ class GateAttendanceService
         $rule = AttendanceRule::query()
             ->where('person_type', 'STUDENT')
             ->where('status', 'ACTIVE')
+            ->orderBy('id')
             ->first();
 
         $specialEvent = AcademicCalendarEvent::query()
@@ -526,27 +560,59 @@ class GateAttendanceService
             ->orderBy('id')
             ->first();
 
-        $isHoliday = $specialEvent && $specialEvent->event_type === 'HOLIDAY' && $specialEvent->affects_attendance;
+        $weeklyHolidays = $this->settingService->getWeeklyHolidays();
+        $todayDayName = $this->calendarGuard->resolveDayName($now);
+        $isHoliday = ($specialEvent && $specialEvent->event_type === 'HOLIDAY' && $specialEvent->affects_attendance)
+            || in_array($todayDayName, $weeklyHolidays, true);
+
+        $minCheckIn = $specialEvent?->custom_min_check_in ?: ($rule?->min_check_in ?? '06:30:00');
+        $nextOpenDate = $now->copy()->addDay();
+        for ($i = 0; $i < 7; $i++) {
+            $candidateDay = $this->calendarGuard->resolveDayName($nextOpenDate);
+            if (! in_array($candidateDay, $weeklyHolidays, true)) {
+                break;
+            }
+            $nextOpenDate->addDay();
+        }
+        $nextOpenAt = Carbon::parse($nextOpenDate->toDateString().' '.$minCheckIn, $now->getTimezone());
+        $nextOpenLabel = $nextOpenDate->isSameDay($now->copy()->addDay())
+            ? 'Besok '.substr((string) $minCheckIn, 0, 5)
+            : $nextOpenDate->locale('id')->translatedFormat('l').' '.substr((string) $minCheckIn, 0, 5);
 
         $totalStudents = Person::query()
             ->where('person_type', 'STUDENT')
             ->where('status', 'ACTIVE')
             ->count();
 
+        app(AutomaticAttendanceService::class)->applyRulesForDate($now);
+
+        $permissionService = app(AttendancePermissionService::class);
+        AttendancePermission::query()
+            ->where('status', 'APPROVED')
+            ->where('free_gate', true)
+            ->where('start_at', '<=', $now->copy()->endOfDay())
+            ->where('end_at', '>=', $now->copy()->startOfDay())
+            ->get()
+            ->each(fn (AttendancePermission $perm) => $permissionService->syncPermissionToAttendances($perm, $now));
+
         $todayAttendances = Attendance::query()
             ->select([
                 'id',
                 'person_id',
                 'attendance_date',
+                'auto_rule_person_id',
                 'first_check_in_at',
                 'last_check_out_at',
                 'attendance_status',
+                'notes',
                 'updated_at',
             ])
             ->with([
                 'person:id,full_name,person_type',
                 'person.activeClassEnrollment:id,person_id,class_id',
                 'person.activeClassEnrollment.schoolClass:id,class_name',
+                'autoRulePerson:id,auto_rule_id',
+                'autoRulePerson.rule:id,activity,status_effect',
             ])
             ->whereDate('attendance_date', $today)
             ->whereHas('person', fn ($q) => $q->where('person_type', 'STUDENT'))
@@ -555,16 +621,28 @@ class GateAttendanceService
 
         $minCheckOut = $specialEvent?->custom_min_check_out ?: ($rule?->min_check_out ?? '15:00:00');
         $onTimeEnd = $specialEvent?->custom_on_time_end ?: ($rule?->on_time_end ?? '07:00:00');
+        $maxCheckIn = $specialEvent?->custom_max_check_in ?: ($rule?->max_check_in ?? '07:30:00');
+        $rawToleranceEnd = Schema::hasColumn('attendance_rules', 'tolerance_end') ? $rule?->tolerance_end : null;
+        $toleranceEnd = ($rawToleranceEnd && $rawToleranceEnd >= $onTimeEnd) ? $rawToleranceEnd : $onTimeEnd;
+        if ($maxCheckIn && $toleranceEnd > $maxCheckIn) {
+            $toleranceEnd = $maxCheckIn;
+        }
 
         $alpaList = [];
         $izinSakitList = [];
         $tepatList = [];
+        $toleransiList = [];
         $terlambatList = [];
+        $autoList = [];
+        $checkedInList = [];
+        $checkedOutList = [];
+        $notCheckedOutList = [];
 
         $alpaCount = 0;
         $izinCount = 0;
         $sakitCount = 0;
         $hadirCount = 0;
+        $autoCount = 0;
         $keluarCount = 0;
         $tepatInCount = 0;
         $terlambatCount = 0;
@@ -575,6 +653,8 @@ class GateAttendanceService
             $status = (string) $att->attendance_status;
             $checkIn = $att->first_check_in_at?->format('H:i:s');
             $checkOut = $att->last_check_out_at?->format('H:i:s');
+            $isAuto = $att->auto_rule_person_id !== null || $status === 'AUTO';
+            $autoActivity = $att->autoRulePerson?->rule?->activity;
             $item = [
                 'id' => $att->id,
                 'person_id' => $att->person_id,
@@ -583,10 +663,21 @@ class GateAttendanceService
                 'check_in' => $checkIn,
                 'check_out' => $checkOut,
                 'status' => $status,
+                'is_auto' => $isAuto,
+                'activity' => $autoActivity,
                 'time' => $checkIn ?? $att->updated_at?->format('H:i:s') ?? '--:--:--',
             ];
 
-            if ($status === 'ABSENT') {
+            if ($isAuto) {
+                $hadirCount++;
+                $tepatInCount++;
+                $autoCount++;
+                $autoBadge = $status === 'OFFICIAL_DUTY' ? 'OTOMATIS • DINAS' : 'OTOMATIS';
+                $autoItem = array_merge($item, ['badge' => $autoBadge]);
+                $autoList[] = $autoItem;
+                $tepatList[] = $autoItem;
+                $checkedInList[] = $autoItem;
+            } elseif ($status === 'ABSENT') {
                 $alpaCount++;
                 $alpaList[] = $item;
             } elseif ($status === 'SICK') {
@@ -601,19 +692,33 @@ class GateAttendanceService
                 $hadirCount++;
                 $terlambatCount++;
                 $terlambatList[] = $item;
+                $checkedInList[] = array_merge($item, ['badge' => 'TERLAMBAT']);
             } else {
                 $hadirCount++;
                 $tepatInCount++;
-                $tepatList[] = $item;
+                if ($checkIn !== null && $toleranceEnd > $onTimeEnd && $checkIn > $onTimeEnd && $checkIn <= $toleranceEnd) {
+                    $tolItem = array_merge($item, ['badge' => 'TOLERANSI']);
+                    $toleransiList[] = $tolItem;
+                    $checkedInList[] = $tolItem;
+                } else {
+                    $tepatList[] = $item;
+                    $checkedInList[] = array_merge($item, ['badge' => 'TEPAT WAKTU']);
+                }
             }
 
             if ($checkOut !== null) {
                 $keluarCount++;
-                if ($minCheckOut && $checkOut < $minCheckOut) {
+                $isEarlyOut = $minCheckOut && $checkOut < $minCheckOut;
+                if ($isEarlyOut) {
                     $lebihAwalCount++;
                 } else {
                     $tepatOutCount++;
                 }
+                $checkedOutList[] = array_merge($item, [
+                    'badge' => $isEarlyOut ? 'PULANG AWAL' : 'PULANG TEPAT',
+                ]);
+            } elseif (! $isAuto && ! in_array($status, ['ABSENT', 'SICK', 'LEAVE', 'EXCUSED', 'OFFICIAL_DUTY'], true)) {
+                $notCheckedOutList[] = array_merge($item, ['badge' => 'BELUM PULANG']);
             }
         }
 
@@ -649,11 +754,15 @@ class GateAttendanceService
             ],
             'server_time' => $now->toIso8601String(),
             'schedule' => [
-                'min_check_in' => $specialEvent?->custom_min_check_in ?: ($rule?->min_check_in ?? '05:30:00'),
+                'rule_code' => $rule?->rule_code,
+                'min_check_in' => $minCheckIn,
                 'on_time_end' => $onTimeEnd,
-                'max_check_in' => $specialEvent?->custom_max_check_in ?: ($rule?->max_check_in ?? '09:00:00'),
+                'tolerance_end' => $toleranceEnd,
+                'max_check_in' => $maxCheckIn,
                 'min_check_out' => $minCheckOut,
                 'max_check_out' => $specialEvent?->custom_max_check_out ?: ($rule?->max_check_out ?? '17:00:00'),
+                'next_open_at' => $nextOpenAt->toIso8601String(),
+                'next_open_label' => $nextOpenLabel,
                 'is_holiday' => $isHoliday,
                 'special_event' => $specialEvent && ! $isHoliday ? [
                     'title' => $specialEvent->title,
@@ -667,6 +776,7 @@ class GateAttendanceService
                 'izin' => $izinCount,
                 'sakit' => $sakitCount,
                 'hadir' => $hadirCount,
+                'auto' => $autoCount,
                 'keluar' => $keluarCount,
                 'belum_hadir' => $belumHadirCount,
                 'belum_keluar' => $belumKeluarCount,
@@ -684,7 +794,12 @@ class GateAttendanceService
                 'alpa' => $alpaList,
                 'izin_sakit' => $izinSakitList,
                 'tepat' => $tepatList,
+                'toleransi' => $toleransiList,
                 'terlambat' => $terlambatList,
+                'auto' => $autoList,
+                'checked_in' => $checkedInList,
+                'checked_out' => $checkedOutList,
+                'not_checked_out' => $notCheckedOutList,
             ],
         ];
     }

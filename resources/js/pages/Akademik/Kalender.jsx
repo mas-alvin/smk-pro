@@ -66,11 +66,29 @@ function toIsoDate(year, monthIndex, day) {
     return `${year}-${mm}-${dd}`;
 }
 
+function getJakartaTodayParts(serverToday = null) {
+    const iso = serverToday && /^\d{4}-\d{2}-\d{2}$/.test(String(serverToday))
+        ? String(serverToday)
+        : new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'Asia/Jakarta',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+        }).format(new Date());
+    const [y, m, d] = iso.split('-').map(Number);
+    return {
+        iso,
+        year: y,
+        monthIndex: m - 1,
+        day: d,
+    };
+}
+
 function getCsrfToken() {
     return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 }
 
-function createEmptyEvent(dateStr = '2026-12-07', majorOptions = []) {
+function createEmptyEvent(dateStr = getJakartaTodayParts().iso, majorOptions = []) {
     return {
         title: '',
         event_type: 'PKL',
@@ -107,7 +125,7 @@ function StatCardSkeleton() {
     );
 }
 
-export default function AkademikKalender() {
+export default function AkademikKalender({ serverToday = null }) {
     const dispatch = useDispatch();
     const pagesCache = useSelector((state) => state.academic.calendarCache?.pages || {});
     const monthsCache = useSelector((state) => state.academic.calendarCache?.months || {});
@@ -117,10 +135,12 @@ export default function AkademikKalender() {
     const classOptions = useSelector((state) => state.academic.calendarCache?.classOptions || []);
     const { isLocked, runLocked } = useActionLock();
 
+    const todayParts = useMemo(() => getJakartaTodayParts(serverToday), [serverToday]);
+
     const [viewTab, setViewTab] = useState('calendar');
-    const [viewYear, setViewYear] = useState(2026);
-    const [viewMonth, setViewMonth] = useState(11);
-    const [selectedDate, setSelectedDate] = useState('2026-12-07');
+    const [viewYear, setViewYear] = useState(() => todayParts.year);
+    const [viewMonth, setViewMonth] = useState(() => todayParts.monthIndex);
+    const [selectedDate, setSelectedDate] = useState(() => todayParts.iso);
     const [categoryFilter, setCategoryFilter] = useState('ALL');
     const [scopeFilter, setScopeFilter] = useState('ALL');
 
@@ -135,7 +155,7 @@ export default function AkademikKalender() {
 
     const [showModal, setShowModal] = useState(false);
     const [editingId, setEditingId] = useState(null);
-    const [form, setForm] = useState(() => createEmptyEvent());
+    const [form, setForm] = useState(() => createEmptyEvent(todayParts.iso));
     const [deleteTarget, setDeleteTarget] = useState(null);
 
     const monthSeqRef = useRef(0);
@@ -708,12 +728,13 @@ export default function AkademikKalender() {
                                         variant="outline"
                                         size="xs"
                                         onClick={() => {
-                                            setViewYear(2026);
-                                            setViewMonth(11);
-                                            setSelectedDate('2026-12-01');
+                                            const latest = getJakartaTodayParts(serverToday);
+                                            setViewYear(latest.year);
+                                            setViewMonth(latest.monthIndex);
+                                            setSelectedDate(latest.iso);
                                         }}
                                     >
-                                        Des 2026
+                                        Hari Ini
                                     </Button>
                                 </div>
 
@@ -752,7 +773,7 @@ export default function AkademikKalender() {
                                     {calendarCells.map((cell) => {
                                         const dayEvents = getEventsForDate(cell.dateStr);
                                         const isSelected = cell.dateStr === selectedDate;
-                                        const isToday = cell.dateStr === '2026-12-01';
+                                        const isToday = cell.dateStr === todayParts.iso;
                                         return (
                                             <button
                                                 key={cell.dateStr}

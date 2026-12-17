@@ -19,6 +19,15 @@ function getCsrfToken() {
     return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 }
 
+function getJakartaTodayIso() {
+    return new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Jakarta',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+    }).format(new Date());
+}
+
 const STATUS_DISPLAY = {
     APPROVED: { label: 'Disetujui', tone: 'emerald' },
     REJECTED: { label: 'Ditolak', tone: 'rose' },
@@ -50,16 +59,18 @@ export default function KesiswaanPerizinan() {
     const [decisionNotes, setDecisionNotes] = useState('');
 
     const [showAddModal, setShowAddModal] = useState(false);
-    const [form, setForm] = useState({
-        person_ids: [],
-        picked_person_id: '',
-        permission_type_id: '',
-        title: '',
-        start_at: '2026-12-03T07:30',
-        end_at: '2026-12-03T15:30',
-        scope_type: 'FULL_DAY',
-        reason: '',
-        free_gate: true,
+    const [form, setForm] = useState(() => {
+        const todayIso = getJakartaTodayIso();
+        return {
+            person_ids: [],
+            permission_type_id: '',
+            title: '',
+            start_at: `${todayIso}T07:30`,
+            end_at: `${todayIso}T15:30`,
+            scope_type: 'FULL_DAY',
+            reason: '',
+            free_gate: true,
+        };
     });
 
     const listSeqRef = useRef(0);
@@ -136,16 +147,35 @@ export default function KesiswaanPerizinan() {
         return () => controller.abort();
     }, [statusFilter, page, perPage, debouncedSearch, cacheKey, currentPageEntry, dispatch]);
 
+    useEffect(() => {
+        if (!showAddModal) return;
+        setForm((prev) => {
+            const next = { ...prev };
+            let changed = false;
+            if (!prev.permission_type_id && typeOptions.length > 0) {
+                next.permission_type_id = String(typeOptions[0].id);
+                next.free_gate = Boolean(typeOptions[0].free_gate);
+                changed = true;
+            }
+            if (prev.person_ids.length === 0 && studentOptions.length > 0 && !prev._touchedStudents) {
+                next.person_ids = [Number(studentOptions[0].id)];
+                changed = true;
+            }
+            return changed ? next : prev;
+        });
+    }, [showAddModal, typeOptions, studentOptions]);
+
     const openAddModal = () => {
-        const defaultStudentId = studentOptions[0]?.id ? String(studentOptions[0].id) : '';
+        const todayIso = getJakartaTodayIso();
+        const defaultStudentId = studentOptions[0]?.id ? Number(studentOptions[0].id) : null;
         const defaultType = typeOptions[0];
         setForm({
-            person_ids: defaultStudentId ? [Number(defaultStudentId)] : [],
-            picked_person_id: defaultStudentId,
+            person_ids: defaultStudentId ? [defaultStudentId] : [],
+            _touchedStudents: false,
             permission_type_id: defaultType?.id ? String(defaultType.id) : '',
             title: '',
-            start_at: '2026-12-03T07:30',
-            end_at: '2026-12-03T15:30',
+            start_at: `${todayIso}T07:30`,
+            end_at: `${todayIso}T15:30`,
             scope_type: 'FULL_DAY',
             reason: '',
             free_gate: defaultType ? Boolean(defaultType.free_gate) : true,
@@ -188,19 +218,21 @@ export default function KesiswaanPerizinan() {
         }
     };
 
-    const addStudentToPermissionList = (idStr) => {
-        const numId = Number(idStr);
-        if (!numId) return;
+    const handleStudentsChange = (selectedIdStrings) => {
+        const nextIds = Array.from(
+            new Set((Array.isArray(selectedIdStrings) ? selectedIdStrings : []).map(Number).filter((id) => id > 0)),
+        );
         setForm((prev) => ({
             ...prev,
-            picked_person_id: idStr,
-            person_ids: prev.person_ids.includes(numId) ? prev.person_ids : [...prev.person_ids, numId],
+            _touchedStudents: true,
+            person_ids: nextIds,
         }));
     };
 
     const removeStudentFromPermissionList = (numId) => {
         setForm((prev) => ({
             ...prev,
+            _touchedStudents: true,
             person_ids: prev.person_ids.filter((id) => id !== numId),
         }));
     };
@@ -209,8 +241,16 @@ export default function KesiswaanPerizinan() {
         e.preventDefault();
         runLocked(async () => {
             const cleanReason = sanitizeText(form.reason, 500);
-            if (form.person_ids.length === 0 || !form.permission_type_id || !cleanReason) {
-                toast.error('Pilih siswa, jenis perizinan, dan isi keterangan izin.');
+            if (form.person_ids.length === 0) {
+                toast.error('Silakan pilih minimal satu siswa terlebih dahulu.');
+                return;
+            }
+            if (!form.permission_type_id) {
+                toast.error('Silakan pilih jenis perizinan.');
+                return;
+            }
+            if (!cleanReason) {
+                toast.error('Silakan isi alasan atau keterangan izin.');
                 return;
             }
 
@@ -449,11 +489,14 @@ export default function KesiswaanPerizinan() {
             >
                 <form onSubmit={handleCreatePermission} className="space-y-3.5">
                     <Combobox
-                        label="Tambahkan Siswa"
+                        label="Siswa yang Mengajukan Izin"
+                        required
+                        multiple
                         options={comboboxStudentOptions}
-                        value={form.picked_person_id}
-                        onChange={addStudentToPermissionList}
-                        placeholder="Cari & pilih siswa..."
+                        value={form.person_ids.map(String)}
+                        onChange={handleStudentsChange}
+                        placeholder="Cari & pilih satu atau lebih siswa..."
+                        searchPlaceholder="Ketik nama siswa atau rombel..."
                     />
 
                     {form.person_ids.length > 0 ? (
@@ -480,6 +523,7 @@ export default function KesiswaanPerizinan() {
                         <Select
                             label="Jenis Perizinan"
                             required
+                            placeholder="Pilih jenis perizinan..."
                             value={form.permission_type_id}
                             onChange={(e) => {
                                 const picked = typeOptions.find((t) => String(t.id) === e.target.value);

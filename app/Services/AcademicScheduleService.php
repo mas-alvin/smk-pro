@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\AcademicSchedule;
 use App\Models\AcademicYear;
+use App\Models\Person;
 use App\Models\SchoolClass;
 use App\Models\Subject;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -285,6 +286,51 @@ class AcademicScheduleService
             ])
             ->all();
 
+        $teachers = Person::query()
+            ->select(['id', 'full_name', 'unit_placement'])
+            ->with('teacherProfile:id,person_id,main_subject,role_title')
+            ->where('person_type', 'TEACHER')
+            ->where('status', 'ACTIVE')
+            ->orderBy('full_name')
+            ->get()
+            ->map(fn (Person $teacher): array => [
+                'id' => $teacher->id,
+                'full_name' => $teacher->full_name,
+                'unit_placement' => $teacher->unit_placement,
+                'main_subject' => $teacher->teacherProfile?->main_subject,
+                'role_title' => $teacher->teacherProfile?->role_title,
+            ])
+            ->all();
+
+        $existingRooms = AcademicSchedule::query()
+            ->whereNotNull('room_name')
+            ->where('room_name', '!=', '')
+            ->distinct()
+            ->orderBy('room_name')
+            ->pluck('room_name')
+            ->all();
+
+        $classRooms = collect($classes)
+            ->map(fn (array $c): string => "Ruang Teori {$c['class_name']}")
+            ->all();
+
+        $defaultRooms = [
+            'Lab PPLG 1',
+            'Lab PPLG 2',
+            'Lab Jaringan & Server',
+            'Workshop Jahit & Pola 1',
+            'Workshop Butik & Kebaya',
+            'Aula Utama',
+        ];
+
+        $roomOptions = collect([...$existingRooms, ...$classRooms, ...$defaultRooms])
+            ->map(fn (string $room): string => trim($room))
+            ->filter()
+            ->unique()
+            ->sort()
+            ->values()
+            ->all();
+
         $defaultYear = collect($years)->firstWhere('is_active', true) ?? ($years[0] ?? null);
         $defaultClass = $classes[0] ?? null;
 
@@ -292,6 +338,8 @@ class AcademicScheduleService
             'academic_year_options' => $years,
             'class_options' => $classes,
             'subject_options' => $subjects,
+            'teacher_options' => $teachers,
+            'room_options' => $roomOptions,
             'default_academic_year_id' => $defaultYear['id'] ?? null,
             'default_class_id' => $defaultClass['id'] ?? null,
         ];
