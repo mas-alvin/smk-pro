@@ -207,56 +207,12 @@ export default function PresensiMapel() {
                 description="Alur presensi mapel 3 langkah: pilih mata pelajaran, buka matriks 16 rencana tatap muka (P1–P16), lalu sinkronkan data tap gerbang siswa."
             />
 
-            {/* 3-Step Workflow Banner */}
-            <div className="bg-white rounded-sm border border-slate-200/90 p-3.5 shadow-2xs grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-                <div className="flex items-center gap-3 p-2.5 rounded-sm bg-emerald-50/70 border border-emerald-200/70">
-                    <span className="w-6 h-6 rounded-sm bg-[#044735] text-white font-bold flex items-center justify-center shrink-0">1</span>
-                    <div>
-                        <p className="font-bold text-slate-900">Pilih Mata Pelajaran</p>
-                        <p className="text-[11px] text-slate-600">Pantau progress RTM &amp; status tap guru pengampu</p>
-                    </div>
-                </div>
-                <div className="flex items-center gap-3 p-2.5 rounded-sm bg-slate-50 border border-slate-200/70">
-                    <span className="w-6 h-6 rounded-sm bg-slate-700 text-white font-bold flex items-center justify-center shrink-0">2</span>
-                    <div>
-                        <p className="font-bold text-slate-900">Buka Matriks Pertemuan (P1–P16)</p>
-                        <p className="text-[11px] text-slate-600">Lihat rekap hadir per pertemuan &amp; histori sesi</p>
-                    </div>
-                </div>
-                <div className="flex items-center gap-3 p-2.5 rounded-sm bg-slate-50 border border-slate-200/70">
-                    <span className="w-6 h-6 rounded-sm bg-slate-700 text-white font-bold flex items-center justify-center shrink-0">3</span>
-                    <div>
-                        <p className="font-bold text-slate-900">Tarik Tap Gerbang &amp; Isi Jurnal</p>
-                        <p className="text-[11px] text-slate-600">Otomatis validasi hadir, terlambat, izin, &amp; alpa</p>
-                    </div>
-                </div>
-            </div>
-
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <StatCard title="MATA PELAJARAN AKTIF" value={summary.total_schedules ?? 0} unit="Jadwal" subtitle="Tahun Ajaran Aktif" color="blue" icon={BookOpen} />
                 <StatCard title="RATA-RATA REALISASI TM" value={avgPct} subtitle="Target 16 Tatap Muka / Semester" color="emerald" icon={BarChart3} />
                 <StatCard title="PERTEMUAN TERBUKA" value={summary.total_meetings ?? 0} unit="Sesi" subtitle="Tercatat dalam jurnal" color="purple" icon={Clock} />
                 <StatCard title="JURNAL DIFINALISASI" value={summary.finalized_meetings ?? 0} unit="Sesi" subtitle="Terverifikasi pengampu" color="orange" icon={CheckCircle2} />
             </div>
-
-            {scope?.mode === 'TEACHER_OWN' && (
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-sm border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200">
-                    <div className="flex items-center gap-2.5">
-                        <Calendar className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
-                        <div>
-                            <span className="font-bold">Mode Jadwal Guru Pengampu</span>
-                            <span className="mx-1.5 text-emerald-500">•</span>
-                            <span>
-                                Menampilkan seluruh mata pelajaran &amp; jadwal mengajar yang diampu oleh{' '}
-                                <strong>{scope.teacher_name || auth?.user?.name}</strong> (semua hari).
-                            </span>
-                        </div>
-                    </div>
-                    <Badge variant="success" size="sm">
-                        Jadwal Saya
-                    </Badge>
-                </div>
-            )}
 
             <DataTable
                 title="Daftar Mata Pelajaran & Realisasi Pertemuan"

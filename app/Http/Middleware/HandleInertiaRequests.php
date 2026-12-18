@@ -87,7 +87,7 @@ class HandleInertiaRequests extends Middleware
                 'name' => $appName,
                 'subtitle' => $appSubtitle,
                 'school_name' => $runtime['school_name'],
-                'copyright' => "Hak Cipta © 2026 {$appName} • Sistem Informasi Manajemen Pendidikan",
+                'copyright' => "Hak Cipta © 2026 {$appName} | All rights reserved. | Built by Pesantren Dev",
                 'terms' => [
                     'student' => config('institution.terms.student', 'Siswa'),
                     'student_group' => config('institution.terms.student_group', 'Manajemen Siswa'),

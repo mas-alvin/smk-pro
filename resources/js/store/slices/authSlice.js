@@ -10,7 +10,7 @@ const initialState = {
     institution: {
         name: "E-SMK AMT",
         subtitle: 'Sistem Informasi Akademik',
-        copyright: "Hak Cipta © 2026 E-SMK AMT • Sistem Informasi Manajemen Pendidikan",
+        copyright: "Hak Cipta © 2026 E-SMK AMT | All rights reserved. | Built by Pesantren Dev",
     },
     applications: [],
     currentApp: null,

@@ -33,7 +33,7 @@ return [
     'name' => env('INSTITUTION_NAME', 'e-SMK MT Pro'),
     'subtitle' => env('INSTITUTION_SUBTITLE', $type === 'smk' ? 'Sistem Informasi Akademik' : 'Sistem Informasi Pesantren'),
     'type' => $type,
-    'copyright' => 'Hak Cipta © 2026 E-SMK AMT • Sistem Informasi Manajemen Pendidikan',
+    'copyright' => 'Hak Cipta © 2026 E-SMK AMT | All rights reserved. | Built by Pesantren Dev',
     'academic_context' => env('ACADEMIC_CONTEXT', 'T.A. 2026/2027 • Semester Ganjil'),
     'terms' => $terminologies[$type] ?? $terminologies['smk'],
 ];

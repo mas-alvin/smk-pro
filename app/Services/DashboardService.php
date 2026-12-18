@@ -68,7 +68,7 @@ class DashboardService
         $onTimeCount = $studentAttendances->whereIn('attendance_status', ['PRESENT', 'AUTO', 'OFFICIAL_DUTY'])->count();
         $lateCount = $studentAttendances->where('attendance_status', 'LATE')->count();
         $excusedCount = $studentAttendances->whereIn('attendance_status', ['IZIN', 'SAKIT', 'PERMISSION'])->count();
-        $absentCount = $studentAttendances->where('attendance_status', 'ALPHA')->count();
+        $absentCount = $studentAttendances->whereIn('attendance_status', ['ALPHA', 'ABSENT'])->count();
 
         $presentTotal = $onTimeCount + $lateCount;
         $attendanceRate = $totalAtt > 0
@@ -85,7 +85,7 @@ class DashboardService
         $teacherOnTimeCount = $teacherAttendances->whereIn('attendance_status', ['PRESENT', 'AUTO', 'OFFICIAL_DUTY'])->count();
         $teacherLateCount = $teacherAttendances->where('attendance_status', 'LATE')->count();
         $teacherExcusedCount = $teacherAttendances->whereIn('attendance_status', ['IZIN', 'SAKIT', 'PERMISSION'])->count();
-        $teacherAbsentCount = $teacherAttendances->where('attendance_status', 'ALPHA')->count();
+        $teacherAbsentCount = $teacherAttendances->whereIn('attendance_status', ['ALPHA', 'ABSENT'])->count();
 
         $gateTapsPeriod = AttendanceEvent::query()
             ->whereHas('person', fn ($q) => $q->where('person_type', 'STUDENT'))
@@ -157,14 +157,14 @@ class DashboardService
 
         $majors = Major::query()
             ->where('status', 'ACTIVE')
-            ->with(['classes' => fn ($q) => $q->where('status', 'ACTIVE')->withCount(['enrollments as active_students_count' => fn ($eq) => $eq->where('enrollment_status', 'ACTIVE')])])
+            ->with(['schoolClasses' => fn ($q) => $q->where('status', 'ACTIVE')->withCount(['enrollments as active_students_count' => fn ($eq) => $eq->where('enrollment_status', 'ACTIVE')])])
             ->orderBy('code')
             ->get();
 
         $programDistribution = $majors->map(function (Major $major): array {
             $male = 0;
             $female = 0;
-            foreach ($major->classes as $cls) {
+            foreach ($major->schoolClasses as $cls) {
                 if ($cls->campus_unit === 'Putri') {
                     $female += (int) ($cls->active_students_count ?? 0);
                 } else {
@@ -348,7 +348,7 @@ class DashboardService
             $onTime = $rows->whereIn('attendance_status', ['PRESENT', 'AUTO', 'OFFICIAL_DUTY'])->count();
             $late = $rows->where('attendance_status', 'LATE')->count();
             $excused = $rows->whereIn('attendance_status', ['IZIN', 'SAKIT', 'PERMISSION'])->count();
-            $absent = $rows->where('attendance_status', 'ALPHA')->count();
+            $absent = $rows->whereIn('attendance_status', ['ALPHA', 'ABSENT'])->count();
             $rate = $tot > 0 ? round((($onTime + $late) / $tot) * 100, 1) : 0.0;
 
             $series[] = [

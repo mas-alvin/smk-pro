@@ -97,7 +97,7 @@ class AppShellAndPageHeaderTest extends TestCase
         $this->get('/civitas/siswa')
             ->assertStatus(200)
             ->assertInertia(fn (Assert $page): Assert => $page
-                ->where('institution.copyright', 'Hak Cipta © 2026 e-SMK MT Pro • Develop By Pesantren Dev')
+                ->where('institution.copyright', 'Hak Cipta © 2026 E-SMK AMT Pro • Develop By Pesantren Dev')
             );
 
         $appLayout = file_get_contents(resource_path('js/layouts/AppLayout.jsx'));

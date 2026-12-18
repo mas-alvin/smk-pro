@@ -9,8 +9,8 @@ import { tooltip } from '@tanstack/charts/tooltip';
 import { TrendingUp } from 'lucide-react';
 import { Select } from '../ui';
 
-const STUDENT_PALETTE = ['#059669', '#d97706', '#0284c7', '#e11d48', '#6366f1'];
-const TEACHER_PALETTE = ['#10b981', '#f59e0b', '#38bdf8', '#f43f5e', '#818cf8'];
+const STUDENT_PALETTE = ['#16a34a', '#f59e0b', '#0284c7', '#dc2626', '#6366f1'];
+const TEACHER_PALETTE = ['#6d28d9', '#ea580c', '#0891b2', '#be185d', '#4f46e5'];
 
 function normalizeBreakdown(source, palette, prefix, groupLabel) {
     const rows = Array.isArray(source) && source.length > 0
@@ -352,19 +352,19 @@ export default function CompositionDonutChart({
                                 setActiveStatusIdx(null);
                             }
                         }}
-                        className={`absolute inset-0 m-auto w-24 h-24 rounded-full flex flex-col items-center justify-center text-center px-2 select-none ${
+                        className={`absolute inset-0 m-auto w-20 h-20 rounded-full flex flex-col items-center justify-center text-center px-1.5 select-none ${
                             drillTarget !== 'all' || activeStatusIdx !== null ? 'cursor-pointer' : 'pointer-events-none'
                         }`}
                         title={drillTarget !== 'all' ? 'Klik untuk kembali ke semua ring' : undefined}
                     >
-                        <span className="text-2xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight leading-none">
+                        <span className="text-lg font-bold text-slate-900 dark:text-slate-100 tracking-tight leading-none">
                             {centerTitle}
                         </span>
-                        <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-1 leading-tight">
+                        <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 mt-1 leading-tight">
                             {centerSubtitle}
                         </span>
                         {datasetKey === 'attendance' && drillTarget !== 'all' && (
-                            <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5">
+                            <span className="text-[9px] font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5">
                                 ↑ semua
                             </span>
                         )}
