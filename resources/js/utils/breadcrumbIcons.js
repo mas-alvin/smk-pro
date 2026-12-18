@@ -29,8 +29,10 @@ import {
     Users,
     Zap,
 } from 'lucide-react';
+import { NAVIGATION_CATEGORY_LABELS } from '../config/navigation';
 
 const CATEGORY_CRUMB_LABELS = new Set([
+    ...NAVIGATION_CATEGORY_LABELS,
     'kurikulum & kbm',
     'akademik & kurikulum',
     'manajemen siswa',

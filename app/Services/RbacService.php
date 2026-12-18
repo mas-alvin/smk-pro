@@ -68,73 +68,78 @@ class RbacService
     }
 
     /**
-     * @return array<int, array{group: string, permissions: array<int, array{key: string, label: string}>}>
+     * @return array<int, array{group: string, permissions: array<int, array{key: string, label: string, submenu: string}>}>
      */
     public static function getPermissionCatalog(): array
     {
         return [
             [
-                'group' => 'Beranda & Profil',
+                'group' => 'Utama',
                 'permissions' => [
-                    ['key' => 'dashboard.view', 'label' => 'Lihat Dashboard Analitik'],
-                    ['key' => 'profil.manage', 'label' => 'Kelola Profil Akun'],
+                    ['key' => 'dashboard.view', 'label' => 'Dashboard Analitik', 'submenu' => 'Menu Utama'],
                 ],
             ],
             [
-                'group' => 'Akademik & Kurikulum',
+                'group' => 'Civitas Sekolah',
                 'permissions' => [
-                    ['key' => 'akademik.tahun_ajaran.manage', 'label' => 'Tahun Ajaran'],
-                    ['key' => 'akademik.jurusan.manage', 'label' => 'Jurusan & Kompetensi'],
-                    ['key' => 'akademik.rombel.manage', 'label' => 'Rombel (Kelas)'],
-                    ['key' => 'akademik.mapel.manage', 'label' => 'Mata Pelajaran'],
-                    ['key' => 'akademik.jadwal.manage', 'label' => 'Jadwal Pelajaran'],
-                    ['key' => 'akademik.kalender.manage', 'label' => 'Kalender Akademik'],
-                    ['key' => 'akademik.kenaikan.manage', 'label' => 'Kenaikan & Kelulusan'],
+                    ['key' => 'civitas.siswa.manage', 'label' => 'Data Siswa', 'submenu' => 'Manajemen Siswa'],
+                    ['key' => 'civitas.mutasi.manage', 'label' => 'Mutasi & Alumni', 'submenu' => 'Manajemen Siswa'],
+                    ['key' => 'civitas.guru.manage', 'label' => 'Data Guru', 'submenu' => 'Guru & Tendik'],
+                    ['key' => 'civitas.staf.manage', 'label' => 'Pengurus & Staf', 'submenu' => 'Guru & Tendik'],
+                    ['key' => 'civitas.penugasan.manage', 'label' => 'Penugasan Unit & Lokasi', 'submenu' => 'Guru & Tendik'],
+                    ['key' => 'civitas.wali_bk.manage', 'label' => 'Wali Kelas & BK', 'submenu' => 'Guru & Tendik'],
                 ],
             ],
             [
-                'group' => 'Civitas (Siswa, Guru & Staf)',
+                'group' => 'Akademik & KBM',
                 'permissions' => [
-                    ['key' => 'civitas.siswa.manage', 'label' => 'Data Siswa & Cetak Kartu'],
-                    ['key' => 'civitas.rfid.manage', 'label' => 'Kartu RFID Siswa'],
-                    ['key' => 'civitas.mutasi.manage', 'label' => 'Mutasi & Alumni'],
-                    ['key' => 'civitas.guru.manage', 'label' => 'Data Guru & Cetak Kartu'],
-                    ['key' => 'civitas.penugasan.manage', 'label' => 'Penugasan Lintas Unit'],
-                    ['key' => 'civitas.wali_bk.manage', 'label' => 'Plotting Wali Kelas & BK'],
-                    ['key' => 'civitas.staf.manage', 'label' => 'Pengurus & Staf'],
+                    ['key' => 'akademik.tahun_ajaran.manage', 'label' => 'Tahun Ajaran', 'submenu' => 'Master Akademik'],
+                    ['key' => 'akademik.jurusan.manage', 'label' => 'Jurusan & Kompetensi', 'submenu' => 'Master Akademik'],
+                    ['key' => 'akademik.rombel.manage', 'label' => 'Rombel (Kelas)', 'submenu' => 'Master Akademik'],
+                    ['key' => 'akademik.mapel.manage', 'label' => 'Mata Pelajaran', 'submenu' => 'Master Akademik'],
+                    ['key' => 'akademik.jadwal.manage', 'label' => 'Jadwal Pelajaran', 'submenu' => 'Jadwal & Agenda KBM'],
+                    ['key' => 'akademik.kalender.manage', 'label' => 'Kalender Akademik', 'submenu' => 'Jadwal & Agenda KBM'],
+                    ['key' => 'akademik.kenaikan.manage', 'label' => 'Kenaikan & Kelulusan', 'submenu' => 'Jadwal & Agenda KBM'],
+                ],
+            ],
+            [
+                'group' => 'Presensi & Kehadiran',
+                'permissions' => [
+                    ['key' => 'presensi.monitoring.view', 'label' => 'Monitoring Presensi', 'submenu' => 'Presensi Harian & KBM'],
+                    ['key' => 'presensi.siswa.manage', 'label' => 'Presensi Siswa', 'submenu' => 'Presensi Harian & KBM'],
+                    ['key' => 'presensi.mapel.manage', 'label' => 'Absensi & Jurnal Mapel', 'submenu' => 'Presensi Harian & KBM'],
+                    ['key' => 'presensi.guru.manage', 'label' => 'Presensi Guru & Staf', 'submenu' => 'Presensi Harian & KBM'],
+                    ['key' => 'presensi.timeline.view', 'label' => 'Stand Absen (Timeline)', 'submenu' => 'Gerbang RFID & Otomatisasi'],
+                    ['key' => 'presensi.gate.manage', 'label' => 'Terminal Gerbang', 'submenu' => 'Gerbang RFID & Otomatisasi'],
+                    ['key' => 'presensi.jadwal.manage', 'label' => 'Jadwal Presensi & Jam', 'submenu' => 'Gerbang RFID & Otomatisasi'],
+                    ['key' => 'presensi.otomatis.manage', 'label' => 'Presensi Otomatis (Piket)', 'submenu' => 'Gerbang RFID & Otomatisasi'],
+                    ['key' => 'presensi.notifikasi.manage', 'label' => 'Notifikasi Wali & Pesan', 'submenu' => 'Gerbang RFID & Otomatisasi'],
+                    ['key' => 'presensi.rekap_bk.manage', 'label' => 'Rekap & Tindak Lanjut BK', 'submenu' => 'Rekap & Laporan Absensi'],
+                    ['key' => 'presensi.rekap_siswa.view', 'label' => 'Rekap Absensi Siswa', 'submenu' => 'Rekap & Laporan Absensi'],
+                    ['key' => 'presensi.rekap_guru.view', 'label' => 'Rekap Absensi Guru', 'submenu' => 'Rekap & Laporan Absensi'],
                 ],
             ],
             [
                 'group' => 'Kesiswaan & Disiplin',
                 'permissions' => [
-                    ['key' => 'kesiswaan.perizinan.manage', 'label' => 'Perizinan Siswa'],
-                    ['key' => 'kesiswaan.perizinan_jenis.manage', 'label' => 'Jenis Perizinan'],
-                    ['key' => 'kesiswaan.prestasi.manage', 'label' => 'Prestasi & Poin Positif'],
-                    ['key' => 'kesiswaan.pelanggaran.manage', 'label' => 'Pelanggaran & Akumulasi'],
-                    ['key' => 'kesiswaan.takzir.manage', 'label' => 'Takzir & Pembinaan'],
-                    ['key' => 'kesiswaan.asrama.manage', 'label' => 'Asrama / Pondok'],
-                ],
-            ],
-            [
-                'group' => 'Presensi & Gerbang RFID',
-                'permissions' => [
-                    ['key' => 'presensi.monitoring.view', 'label' => 'Monitoring Presensi'],
-                    ['key' => 'presensi.rekap_bk.manage', 'label' => 'Rekap Presensi (BK)'],
-                    ['key' => 'presensi.siswa.manage', 'label' => 'Presensi Harian Siswa'],
-                    ['key' => 'presensi.guru.manage', 'label' => 'Presensi Guru & Staf'],
-                    ['key' => 'presensi.mapel.manage', 'label' => 'Absensi & Jurnal Mapel'],
-                    ['key' => 'presensi.gate.manage', 'label' => 'Terminal Gerbang'],
-                    ['key' => 'presensi.otomatis.manage', 'label' => 'Presensi Otomatis (Piket)'],
-                    ['key' => 'presensi.jadwal.manage', 'label' => 'Jadwal Presensi & Cronjob'],
-                    ['key' => 'presensi.notifikasi.manage', 'label' => 'Notifikasi Wali'],
+                    ['key' => 'kesiswaan.perizinan.manage', 'label' => 'Perizinan', 'submenu' => 'Perizinan & Layanan BK'],
+                    ['key' => 'kesiswaan.persetujuan_bk.manage', 'label' => 'Persetujuan BK', 'submenu' => 'Perizinan & Layanan BK'],
+                    ['key' => 'kesiswaan.perizinan_jenis.manage', 'label' => 'Jenis Perizinan', 'submenu' => 'Perizinan & Layanan BK'],
+                    ['key' => 'kesiswaan.prestasi.manage', 'label' => 'Riwayat Prestasi', 'submenu' => 'Prestasi Siswa'],
+                    ['key' => 'kesiswaan.prestasi_kategori.manage', 'label' => 'Kategori Prestasi', 'submenu' => 'Prestasi Siswa'],
+                    ['key' => 'kesiswaan.prestasi_peringkat.view', 'label' => 'Peringkat Poin Siswa', 'submenu' => 'Prestasi Siswa'],
+                    ['key' => 'kesiswaan.pelanggaran.manage', 'label' => 'Log Pelanggaran Siswa', 'submenu' => 'Pelanggaran & Pembinaan'],
+                    ['key' => 'kesiswaan.pelanggaran_kategori.manage', 'label' => 'Kategori & Bobot Pelanggaran', 'submenu' => 'Pelanggaran & Pembinaan'],
+                    ['key' => 'kesiswaan.pelanggaran_akumulasi.view', 'label' => 'Akumulasi Poin Pelanggaran', 'submenu' => 'Pelanggaran & Pembinaan'],
                 ],
             ],
             [
                 'group' => 'Pengaturan Sistem',
                 'permissions' => [
-                    ['key' => 'pengaturan.rbac.manage', 'label' => 'Role & Hak Akses'],
-                    ['key' => 'pengaturan.kartu.manage', 'label' => 'Manajemen Kartu'],
-                    ['key' => 'pengaturan.setting.manage', 'label' => 'Pengaturan Sistem'],
+                    ['key' => 'pengaturan.rbac.manage', 'label' => 'Role & Hak Akses', 'submenu' => 'Menu Langsung'],
+                    ['key' => 'pengaturan.kartu.manage', 'label' => 'Manajemen Kartu', 'submenu' => 'Menu Langsung'],
+                    ['key' => 'pengaturan.setting.manage', 'label' => 'Pengaturan Sistem', 'submenu' => 'Menu Langsung'],
+                    ['key' => 'profil.manage', 'label' => 'Profil Akun Saya', 'submenu' => 'Menu Langsung'],
                 ],
             ],
         ];

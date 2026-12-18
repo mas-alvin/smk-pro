@@ -367,7 +367,7 @@ const TIMELINE_PALETTES = {
     slate: {
         accent: 'bg-slate-400',
         headerBg: 'bg-slate-50 border-slate-200',
-        iconBg: 'bg-slate-200 text-slate-700',
+        iconBg: 'bg-slate-100 text-slate-700',
         titleColor: 'text-slate-800',
         badgeTone: 'slate',
     },

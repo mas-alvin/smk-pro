@@ -153,10 +153,12 @@ Route::middleware('sso')->group(function () {
         // 3. Pengurus & Staf
         Route::get('/staf', [StaffController::class, 'index'])->name('staf.index');
         Route::get('/staf/records', [StaffController::class, 'records'])->name('staf.records');
+        Route::get('/staf/{staff}/detail', [StaffController::class, 'showDetail'])->name('staf.detail');
         Route::get('/staf/{staff}', [StaffController::class, 'show'])->whereNumber('staff')->name('staf.show');
         Route::post('/staf', [StaffController::class, 'store'])->name('staf.store');
         Route::put('/staf/{staff}', [StaffController::class, 'update'])->whereNumber('staff')->name('staf.update');
         Route::delete('/staf/{staff}', [StaffController::class, 'destroy'])->whereNumber('staff')->name('staf.destroy');
+        Route::get('/staf/{id}', [StaffController::class, 'showPage'])->name('staf.page');
     });
 
     // Modul Kesiswaan & Kedisiplinan

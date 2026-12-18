@@ -8,7 +8,7 @@ import DataTable from '../../../components/tables/DataTable';
 import Modal from '../../../components/common/Modal';
 import CardPrintModal from '../../../components/common/CardPrintModal';
 import ImageCropModal from '../../../components/common/ImageCropModal';
-import { Badge, Button, Input, Select, Tabs } from '../../../components/ui';
+import { Badge, Button, Input, Select, Tabs, Textarea } from '../../../components/ui';
 import {
     patchTeacherAfterMutation,
     setTeacherDetailCache,
@@ -87,15 +87,21 @@ export default function CivitasGuruShow({ teacherId = '1' }) {
             full_name: teacherData.full_name || '',
             identity_number: teacherData.identity_number || '',
             gender: teacherData.gender || 'L',
+            birth_place: teacherData.birth_place || '',
+            birth_date: teacherData.birth_date || '',
             unit_placement: teacherData.unit_placement || 'Putra',
             status: teacherData.status || 'ACTIVE',
+            employment_status: teacherData.employment_status || 'Guru Tetap Yayasan (GTY)',
             teacher_category: teacherData.teacher_category || 'Guru Produktif Kejuruan',
+            join_year: teacherData.join_year || '',
             main_subject: teacherData.main_subject || '',
             role_title: teacherData.role_title || '',
             phone: teacherData.phone || '',
             education: teacherData.education || '',
             address: teacherData.address || '',
             sso_account: teacherData.sso_account || '',
+            rfid_uid: teacherData.rfid_uid === 'BELUM-TAUT' ? '' : teacherData.rfid_uid || '',
+            notes: teacherData.notes || '',
         });
     }, [teacherData]);
 
@@ -115,15 +121,21 @@ export default function CivitasGuruShow({ teacherId = '1' }) {
                 full_name: sanitizeText(merged.full_name, 160) || teacherData.full_name,
                 identity_number: merged.identity_number || teacherData.identity_number,
                 gender: merged.gender || teacherData.gender || 'L',
+                birth_place: sanitizeText(merged.birth_place, 120) || null,
+                birth_date: sanitizeText(merged.birth_date, 60) || null,
                 unit_placement: merged.unit_placement || teacherData.unit_placement || 'Putra',
                 status: merged.status || teacherData.status || 'ACTIVE',
+                employment_status: sanitizeText(merged.employment_status, 80) || null,
                 teacher_category: merged.teacher_category || teacherData.teacher_category || 'Guru Produktif Kejuruan',
+                join_year: sanitizeText(merged.join_year, 20) || null,
                 main_subject: sanitizeText(merged.main_subject, 140) || teacherData.main_subject || '-',
                 role_title: sanitizeText(merged.role_title, 140) || null,
                 phone: sanitizeText(merged.phone, 30) || null,
                 education: sanitizeText(merged.education, 120) || null,
                 address: sanitizeText(merged.address, 255) || null,
                 sso_account: sanitizeText(merged.sso_account, 160) || null,
+                rfid_uid: sanitizeText(merged.rfid_uid, 50) || null,
+                notes: sanitizeText(merged.notes, 1000) || null,
                 cross_campus: merged.unit_placement === 'Lintas Unit Pa/Pi' ? true : Boolean(teacherData.cross_campus),
                 photo: overrideFields.photo ?? photoPreview ?? null,
             };
@@ -390,37 +402,172 @@ export default function CivitasGuruShow({ teacherId = '1' }) {
                 </div>
             )}
 
-            <Modal open={showEditModal} onClose={() => setShowEditModal(false)} title={`Edit Profil — ${teacherData.full_name || ''}`} maxWidth="max-w-2xl">
+            <Modal open={showEditModal} onClose={() => setShowEditModal(false)} title={`Edit Profil — ${teacherData.full_name || ''}`} maxWidth="max-w-3xl">
                 <form
                     onSubmit={(e) => {
                         e.preventDefault();
                         saveTeacherUpdate();
                     }}
-                    className="space-y-3.5"
+                    className="space-y-4"
                 >
-                    <Input label="Nama Lengkap & Gelar" required value={editForm.full_name || ''} onChange={(e) => setEditForm((p) => ({ ...p, full_name: e.target.value }))} />
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <Input label="NIP / NUPTK" value={editForm.identity_number || ''} onChange={(e) => setEditForm((p) => ({ ...p, identity_number: e.target.value }))} />
-                        <Select
-                            label="Penempatan Unit"
-                            value={editForm.unit_placement || 'Putra'}
-                            onChange={(e) => setEditForm((p) => ({ ...p, unit_placement: e.target.value }))}
-                            options={[
-                                { value: 'Putra', label: 'Unit SMK Putra' },
-                                { value: 'Putri', label: 'Unit SMK Putri' },
-                                { value: 'Lintas Unit Pa/Pi', label: 'Lintas Unit Pa/Pi' },
-                            ]}
-                        />
+                    <div className="max-h-[70vh] overflow-y-auto pr-1 space-y-4">
+                        <div className="space-y-3">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 border-b border-slate-100 pb-1">
+                                Identitas Pribadi Pendidik
+                            </p>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <Input
+                                    label="Nama Lengkap & Gelar"
+                                    required
+                                    value={editForm.full_name || ''}
+                                    onChange={(e) => setEditForm((p) => ({ ...p, full_name: e.target.value }))}
+                                />
+                                <Input
+                                    label="NIP / NUPTK"
+                                    required
+                                    value={editForm.identity_number || ''}
+                                    onChange={(e) => setEditForm((p) => ({ ...p, identity_number: e.target.value }))}
+                                />
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <Select
+                                    label="Jenis Kelamin"
+                                    value={editForm.gender || 'L'}
+                                    onChange={(e) => setEditForm((p) => ({ ...p, gender: e.target.value }))}
+                                    options={[
+                                        { value: 'L', label: 'Laki-laki' },
+                                        { value: 'P', label: 'Perempuan' },
+                                    ]}
+                                />
+                                <Input
+                                    label="Tempat Lahir"
+                                    value={editForm.birth_place || ''}
+                                    onChange={(e) => setEditForm((p) => ({ ...p, birth_place: e.target.value }))}
+                                />
+                                <Input
+                                    label="Tanggal Lahir"
+                                    value={editForm.birth_date || ''}
+                                    onChange={(e) => setEditForm((p) => ({ ...p, birth_date: e.target.value }))}
+                                    placeholder="YYYY-MM-DD / 15 Mei 1990"
+                                />
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <Input
+                                    label="Pendidikan Terakhir"
+                                    value={editForm.education || ''}
+                                    onChange={(e) => setEditForm((p) => ({ ...p, education: e.target.value }))}
+                                />
+                                <Input
+                                    label="No. WhatsApp"
+                                    value={editForm.phone || ''}
+                                    onChange={(e) => setEditForm((p) => ({ ...p, phone: e.target.value }))}
+                                />
+                            </div>
+                            <Input
+                                label="Alamat Domisili"
+                                value={editForm.address || ''}
+                                onChange={(e) => setEditForm((p) => ({ ...p, address: e.target.value }))}
+                            />
+                        </div>
+
+                        <div className="space-y-3">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 border-b border-slate-100 pb-1">
+                                Kepegawaian &amp; Penugasan
+                            </p>
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <Select
+                                    label="Penempatan Unit"
+                                    value={editForm.unit_placement || 'Putra'}
+                                    onChange={(e) => setEditForm((p) => ({ ...p, unit_placement: e.target.value }))}
+                                    options={[
+                                        { value: 'Putra', label: 'Unit SMK Putra' },
+                                        { value: 'Putri', label: 'Unit SMK Putri' },
+                                        { value: 'Lintas Unit Pa/Pi', label: 'Lintas Unit Pa/Pi' },
+                                    ]}
+                                />
+                                <Select
+                                    label="Status Keaktifan"
+                                    value={editForm.status || 'ACTIVE'}
+                                    onChange={(e) => setEditForm((p) => ({ ...p, status: e.target.value }))}
+                                    options={[
+                                        { value: 'ACTIVE', label: 'Aktif Mengajar' },
+                                        { value: 'INACTIVE', label: 'Non-Aktif' },
+                                    ]}
+                                />
+                                <Input
+                                    label="Tahun Bergabung"
+                                    value={editForm.join_year || ''}
+                                    onChange={(e) => setEditForm((p) => ({ ...p, join_year: e.target.value }))}
+                                    placeholder="2024"
+                                />
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <Select
+                                    label="Status Pegawai"
+                                    value={editForm.employment_status || 'Guru Tetap Yayasan (GTY)'}
+                                    onChange={(e) => setEditForm((p) => ({ ...p, employment_status: e.target.value }))}
+                                    options={[
+                                        { value: 'Guru Tetap Yayasan (GTY)', label: 'Guru Tetap Yayasan (GTY)' },
+                                        { value: 'Guru Tidak Tetap (GTT)', label: 'Guru Tidak Tetap (GTT)' },
+                                        { value: 'PNS / DPK', label: 'PNS / DPK' },
+                                        { value: 'Tenaga Kependidikan', label: 'Tenaga Kependidikan' },
+                                    ]}
+                                />
+                                <Select
+                                    label="Rumpun / Kategori Guru"
+                                    value={editForm.teacher_category || 'Guru Produktif Kejuruan'}
+                                    onChange={(e) => setEditForm((p) => ({ ...p, teacher_category: e.target.value }))}
+                                    options={[
+                                        { value: 'Guru Produktif Kejuruan', label: 'Guru Produktif Kejuruan' },
+                                        { value: 'Guru Umum & Normatif', label: 'Guru Umum & Normatif' },
+                                        { value: 'Guru Agama & Adab', label: 'Guru Agama & Adab' },
+                                        { value: 'Guru BK / Konselor', label: 'Guru BK / Konselor' },
+                                        { value: 'Manajemen / Kepala', label: 'Manajemen / Kepala' },
+                                    ]}
+                                />
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <Input
+                                    label="Mata Pelajaran Utama"
+                                    required
+                                    value={editForm.main_subject || ''}
+                                    onChange={(e) => setEditForm((p) => ({ ...p, main_subject: e.target.value }))}
+                                />
+                                <Input
+                                    label="Amanah / Tugas Tambahan"
+                                    value={editForm.role_title || ''}
+                                    onChange={(e) => setEditForm((p) => ({ ...p, role_title: e.target.value }))}
+                                />
+                            </div>
+                        </div>
+
+                        <div className="space-y-3">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 border-b border-slate-100 pb-1">
+                                Kredensial RFID, Akun SSO &amp; Catatan
+                            </p>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <Input
+                                    label="Akun SSO Email"
+                                    value={editForm.sso_account || ''}
+                                    onChange={(e) => setEditForm((p) => ({ ...p, sso_account: e.target.value }))}
+                                    placeholder="guru@almujtama.sch.id"
+                                />
+                                <Input
+                                    label="UID Kartu RFID"
+                                    value={editForm.rfid_uid || ''}
+                                    onChange={(e) => setEditForm((p) => ({ ...p, rfid_uid: e.target.value }))}
+                                    placeholder="Kosongkan jika belum ada"
+                                />
+                            </div>
+                            <Textarea
+                                label="Catatan Tambahan"
+                                rows={2}
+                                value={editForm.notes || ''}
+                                onChange={(e) => setEditForm((p) => ({ ...p, notes: e.target.value }))}
+                            />
+                        </div>
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <Input label="Mata Pelajaran Utama" value={editForm.main_subject || ''} onChange={(e) => setEditForm((p) => ({ ...p, main_subject: e.target.value }))} />
-                        <Input label="Amanah / Tugas Tambahan" value={editForm.role_title || ''} onChange={(e) => setEditForm((p) => ({ ...p, role_title: e.target.value }))} />
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <Input label="No. WhatsApp" value={editForm.phone || ''} onChange={(e) => setEditForm((p) => ({ ...p, phone: e.target.value }))} />
-                        <Input label="Pendidikan Terakhir" value={editForm.education || ''} onChange={(e) => setEditForm((p) => ({ ...p, education: e.target.value }))} />
-                    </div>
-                    <Input label="Alamat Domisili" value={editForm.address || ''} onChange={(e) => setEditForm((p) => ({ ...p, address: e.target.value }))} />
+
                     <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">
                         <Button variant="secondary" size="sm" onClick={() => setShowEditModal(false)}>Batal</Button>
                         <Button type="submit" variant="primary" size="sm" loading={isLocked}>Simpan Perubahan</Button>

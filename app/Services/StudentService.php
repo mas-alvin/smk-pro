@@ -67,21 +67,7 @@ class StudentService
             });
         }
 
-        $classOptions = SchoolClass::query()
-            ->select(['id', 'class_name', 'campus_unit', 'major_id', 'homeroom_teacher_name'])
-            ->with('major:id,code,name')
-            ->where('status', 'ACTIVE')
-            ->orderByRaw("CASE grade_level WHEN 'X' THEN 1 WHEN 'XI' THEN 2 WHEN 'XII' THEN 3 ELSE 4 END")
-            ->orderBy('class_name')
-            ->get()
-            ->map(fn (SchoolClass $class): array => [
-                'id' => $class->id,
-                'class_name' => $class->class_name,
-                'campus_unit' => $class->campus_unit,
-                'major_name' => $class->major?->name,
-                'homeroom_teacher_name' => $class->homeroom_teacher_name,
-            ])
-            ->all();
+        $classOptions = $this->getClassOptions();
 
         return [
             'paginator' => $query->paginate($clampedPerPage),
@@ -229,10 +215,33 @@ class StudentService
                 'rfid_uid' => $loaded->activeRfidCredential?->credential_value ?? 'BELUM-TAUT',
                 'attendance_history' => $attendanceHistory,
                 'point_logs' => $pointLogs,
+                'class_options' => $this->getClassOptions(),
             ]);
         }
 
         return $payload;
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function getClassOptions(): array
+    {
+        return SchoolClass::query()
+            ->select(['id', 'class_name', 'campus_unit', 'major_id', 'homeroom_teacher_name'])
+            ->with('major:id,code,name')
+            ->where('status', 'ACTIVE')
+            ->orderByRaw("CASE grade_level WHEN 'X' THEN 1 WHEN 'XI' THEN 2 WHEN 'XII' THEN 3 ELSE 4 END")
+            ->orderBy('class_name')
+            ->get()
+            ->map(fn (SchoolClass $class): array => [
+                'id' => $class->id,
+                'class_name' => $class->class_name,
+                'campus_unit' => $class->campus_unit,
+                'major_name' => $class->major?->name,
+                'homeroom_teacher_name' => $class->homeroom_teacher_name,
+            ])
+            ->all();
     }
 
     /**

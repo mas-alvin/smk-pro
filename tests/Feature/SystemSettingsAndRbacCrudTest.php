@@ -171,10 +171,20 @@ class SystemSettingsAndRbacCrudTest extends TestCase
         $assignRes->assertCreated()->assertJsonPath('data.unit_scope', 'Unit Putra');
         $assignmentId = $assignRes->json('data.id');
 
-        $this->actingAs($admin)
+        $rbacRecords = $this->actingAs($admin)
             ->getJson('/pengaturan/rbac/records')
             ->assertOk()
             ->assertJsonStructure(['roles', 'assignments', 'user_options', 'permission_catalog', 'summary']);
+
+        $catalogGroups = collect($rbacRecords->json('permission_catalog'))->pluck('group')->all();
+        $this->assertSame([
+            'Utama',
+            'Civitas Sekolah',
+            'Akademik & KBM',
+            'Presensi & Kehadiran',
+            'Kesiswaan & Disiplin',
+            'Pengaturan Sistem',
+        ], $catalogGroups);
 
         $this->actingAs($admin)
             ->deleteJson("/pengaturan/rbac/assign/{$assignmentId}")

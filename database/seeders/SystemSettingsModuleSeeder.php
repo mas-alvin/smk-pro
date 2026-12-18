@@ -17,7 +17,7 @@ class SystemSettingsModuleSeeder extends Seeder
             [
                 'role_name' => 'Administrator Pusat',
                 'scope_label' => 'Global Semua Unit',
-                'permissions_json' => ['akademik.*', 'civitas.*', 'kesiswaan.*', 'presensi.*', 'pengaturan.*'],
+                'permissions_json' => ['dashboard.*', 'profil.*', 'akademik.*', 'civitas.*', 'kesiswaan.*', 'presensi.*', 'pengaturan.*'],
                 'description' => 'Akses penuh seluruh modul dan pengaturan sistem.',
             ],
         );
@@ -27,8 +27,8 @@ class SystemSettingsModuleSeeder extends Seeder
             [
                 'role_name' => 'Waka Kesiswaan & BK',
                 'scope_label' => 'Kesiswaan & Presensi',
-                'permissions_json' => ['kesiswaan.*', 'presensi.rekap', 'presensi.monitoring'],
-                'description' => 'Mengelola perizinan, poin kedisiplinan, takzir, asrama, dan tindak lanjut BK.',
+                'permissions_json' => ['dashboard.view', 'profil.manage', 'kesiswaan.*', 'presensi.rekap_bk.manage', 'presensi.rekap_siswa.view', 'presensi.monitoring.view'],
+                'description' => 'Mengelola perizinan, poin kedisiplinan, layanan BK, dan tindak lanjut kehadiran.',
             ],
         );
 
@@ -37,7 +37,7 @@ class SystemSettingsModuleSeeder extends Seeder
             [
                 'role_name' => 'Guru Mata Pelajaran',
                 'scope_label' => 'Akademik & Jurnal Mapel',
-                'permissions_json' => ['akademik.jadwal.view', 'presensi.mapel.*'],
+                'permissions_json' => ['dashboard.view', 'profil.manage', 'akademik.jadwal.manage', 'presensi.mapel.*'],
                 'description' => 'Mengisi jurnal pertemuan dan presensi siswa per mata pelajaran.',
             ],
         );

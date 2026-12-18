@@ -44,13 +44,36 @@ class StaffController extends Controller
         ]);
     }
 
-    public function show(Person $staff): JsonResponse
+    public function show(Request $request, Person $staff): JsonResponse|Response
     {
-        $detail = $this->service->getLazyDetail($staff);
+        if (! $request->expectsJson()) {
+            return Inertia::render('Civitas/Staf/Show', [
+                'staffId' => (string) $staff->id,
+            ]);
+        }
+
+        $detail = $this->service->getLazyDetail($staff, $request->boolean('include_base', false));
 
         return response()->json([
             'data' => $detail,
             'selected_columns' => $detail['selected_columns'],
+        ]);
+    }
+
+    public function showDetail(Request $request, string $staff): JsonResponse
+    {
+        $detail = $this->service->getLazyDetail($staff, $request->boolean('include_base', false));
+
+        return response()->json([
+            'data' => $detail,
+            'selected_columns' => $detail['selected_columns'],
+        ]);
+    }
+
+    public function showPage(string $id): Response
+    {
+        return Inertia::render('Civitas/Staf/Show', [
+            'staffId' => $id,
         ]);
     }
 

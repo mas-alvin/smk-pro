@@ -21,6 +21,14 @@ class StaffProfile extends Model
         'id',
         'person_id',
         'phone',
+        'birth_place',
+        'birth_date',
+        'education',
+        'address',
+        'employment_status',
+        'join_year',
+        'sso_account',
+        'photo',
     ];
 
     protected $fillable = [
@@ -31,6 +39,14 @@ class StaffProfile extends Model
         'campus_location',
         'duty_status',
         'phone',
+        'birth_place',
+        'birth_date',
+        'education',
+        'address',
+        'employment_status',
+        'join_year',
+        'sso_account',
+        'photo',
     ];
 
     public function person(): BelongsTo

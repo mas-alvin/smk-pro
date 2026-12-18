@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from '@inertiajs/react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, ArrowRight } from 'lucide-react';
 import { usePageBreadcrumb } from './BreadcrumbContext';
 import { normalizeMenuBreadcrumb, resolveBreadcrumbIcon } from '../../utils/breadcrumbIcons';
 

@@ -4,40 +4,26 @@ import { useDispatch, useSelector } from 'react-redux';
 import {
     ArrowRight,
     Bell,
-    BookOpen,
-    Calendar,
     ChevronDown,
-    ClipboardCheck,
-    Clock,
-    Cpu,
-    FileBarChart2,
-    GraduationCap,
-    Home,
     IdCard,
     LayoutGrid,
-    Lock,
     LogOut,
     Menu,
-    MessageSquare,
     Monitor,
     Moon,
-    Radio,
-    ScanLine,
     Search,
     Settings,
-    ShieldAlert,
-    ShieldCheck,
     Sun,
-    Trophy,
     User,
-    UserCheck,
-    Users,
     Wrench,
     X,
-    Zap,
-    CreditCard,
 } from 'lucide-react';
 import { BreadcrumbContext } from '../components/common/BreadcrumbContext';
+import {
+    buildSidebarSections,
+    filterSidebarSections,
+    flattenSidebarQuickLinks,
+} from '../config/navigation';
 import { syncAuthContext } from '../store/slices/authSlice';
 import {
     applyStyleTemplate,
@@ -68,7 +54,7 @@ function NavSectionLabel({ label }) {
     );
 }
 
-function SidebarNavItem({ href, active, title, icon: Icon, badge = null, onClick }) {
+function SidebarNavItem({ href, active, title, icon: Icon, badge = null, onClick, external = false }) {
     const isClean = React.useContext(SidebarStyleContext);
     const activeCls = isClean
         ? 'border-emerald-600 dark:border-emerald-500 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 font-semibold'
@@ -80,13 +66,9 @@ function SidebarNavItem({ href, active, title, icon: Icon, badge = null, onClick
         ? (isClean ? 'text-emerald-700 dark:text-emerald-400' : 'text-lime-300 dark:text-emerald-300')
         : (isClean ? 'text-slate-400 dark:text-slate-400 group-hover:text-slate-700 dark:group-hover:text-white' : 'text-white/70 group-hover:text-white');
 
-    return (
-        <Link
-            href={href}
-            title={title}
-            onClick={onClick}
-            className={`desktop-sidebar-nav-item group flex items-center text-xs relative shrink-0 cursor-pointer w-full justify-between px-4 py-2 border-l-[3px] rounded-none transition-colors ${active ? activeCls : inactiveCls}`}
-        >
+    const cls = `desktop-sidebar-nav-item group flex items-center text-xs relative shrink-0 cursor-pointer w-full justify-between px-4 py-2 border-l-[3px] rounded-none transition-colors ${active ? activeCls : inactiveCls}`;
+    const inner = (
+        <>
             <div className="desktop-sidebar-nav-item-inner flex items-center min-w-0 gap-2.5">
                 <span className={`shrink-0 flex items-center justify-center w-5 h-5 transition-colors ${iconCls}`}>
                     <Icon className="w-4 h-4" />
@@ -106,6 +88,20 @@ function SidebarNavItem({ href, active, title, icon: Icon, badge = null, onClick
                     {badge}
                 </span>
             ) : null}
+        </>
+    );
+
+    if (external) {
+        return (
+            <a href={href} title={title} onClick={onClick} className={cls}>
+                {inner}
+            </a>
+        );
+    }
+
+    return (
+        <Link href={href} title={title} onClick={onClick} className={cls}>
+            {inner}
         </Link>
     );
 }
@@ -219,32 +215,16 @@ function SidebarContent({ mobile = false, styleTemplate = 'emerald_classic' }) {
         if (mobile) dispatch(setMobileSidebarOpen(false));
     };
 
-    const isPath = (prefix) => url === prefix || url.startsWith(`${prefix}/`);
-    const isExact = (target) => url === target;
+    const visibleSections = useMemo(
+        () =>
+            filterSidebarSections(
+                buildSidebarSections({ terms, profileUrl }),
+                user.permissions,
+                user.role_code,
+            ),
+        [terms, profileUrl, user.permissions, user.role_code],
+    );
 
-    const isSiswaActive = isPath('/civitas/siswa') || isExact('/siswa');
-    const isGuruActive = isPath('/civitas/guru') || isExact('/guru');
-    const isKurikulumActive =
-        isExact('/akademik') ||
-        isExact('/admin/akademik') ||
-        isPath('/akademik/tahun-ajaran') ||
-        isPath('/akademik/jurusan') ||
-        isPath('/akademik/jadwal') ||
-        isPath('/akademik/rombel') ||
-        isPath('/akademik/mapel') ||
-        isPath('/admin/akademik/jadwal') ||
-        isPath('/admin/akademik/rombel') ||
-        isPath('/admin/akademik/mapel');
-    const isPresensiHarianActive =
-        isPath('/presensi/siswa') || isPath('/presensi/mapel') || isPath('/presensi/guru');
-    const isPresensiRfidActive =
-        isPath('/presensi/timeline') ||
-        isPath('/presensi/gate') ||
-        isPath('/presensi/jadwal') ||
-        isPath('/presensi/otomatis') ||
-        isPath('/presensi/notifikasi');
-    const isSistemActive =
-        isPath('/pengaturan/rbac') || isPath('/pengaturan/setting') || isPath('/pengaturan/kartu') || isPath('/profil') || isExact('/pengaturan') || isExact('/setting');
     const brandName = institution.name || 'e-SMK MT Pro';
     const hasProSuffix = /\bpro\b/i.test(brandName);
 
@@ -306,264 +286,54 @@ function SidebarContent({ mobile = false, styleTemplate = 'emerald_classic' }) {
                     ) : null}
                 </div>
 
-                {/* Categorized Entity Dropdown Navigation */}
+                {/* Categorized & RBAC-Filtered Dropdown Navigation */}
                 <div className={`desktop-sidebar-nav-container flex-1 overflow-y-auto space-y-0.5 text-xs px-0 py-2 ${
                     isClean ? '' : 'sidebar-dark-scroll'
                 }`}>
-                <NavSectionLabel label="NAVIGASI UTAMA" />
-                <SidebarNavItem
-                    href="/admin/dashboard"
-                    active={url === '/' || isExact('/admin/dashboard')}
-                    title="Dashboard"
-                    icon={LayoutGrid}
-                    onClick={closeMobile}
-                />
+                    {visibleSections.map((section) => (
+                        <React.Fragment key={section.id}>
+                            <NavSectionLabel label={section.label} />
+                            {section.entries.map((entry) => {
+                                if (entry.type === 'item') {
+                                    return (
+                                        <SidebarNavItem
+                                            key={entry.key}
+                                            href={entry.href}
+                                            external={Boolean(entry.external)}
+                                            active={entry.isActive(url)}
+                                            title={entry.title}
+                                            icon={entry.icon}
+                                            onClick={closeMobile}
+                                        />
+                                    );
+                                }
 
-                <NavSectionLabel label="MANAJEMEN PENGGUNA & CIVITAS" />
-                <SidebarNavGroup
-                    title={`Manajemen ${terms.student || 'Siswa'}`}
-                    icon={Users}
-                    active={isSiswaActive}
-                    defaultOpen={isSiswaActive}
-                >
-                    <SidebarSubItem
-                        href="/civitas/siswa"
-                        active={isExact('/civitas/siswa') || isExact('/siswa') || (isPath('/civitas/siswa') && !isPath('/civitas/siswa/mutasi'))}
-                        onClick={closeMobile}
-                    >
-                        Data {terms.student || 'Siswa'}
-                    </SidebarSubItem>
-                    <SidebarSubItem href="/civitas/siswa/mutasi" active={isPath('/civitas/siswa/mutasi')} onClick={closeMobile}>
-                        Mutasi &amp; Alumni
-                    </SidebarSubItem>
-                </SidebarNavGroup>
-
-                <SidebarNavGroup
-                    title={`Manajemen ${terms.teacher_label || 'Guru'}`}
-                    icon={UserCheck}
-                    active={isGuruActive}
-                    defaultOpen={isGuruActive}
-                >
-                    <SidebarSubItem href="/civitas/guru" active={isExact('/civitas/guru') || isExact('/guru')} onClick={closeMobile}>
-                        Data {terms.teacher_label || 'Guru'}
-                    </SidebarSubItem>
-                    <SidebarSubItem href="/civitas/guru/penugasan" active={isPath('/civitas/guru/penugasan')} onClick={closeMobile}>
-                        Penugasan Unit &amp; Lokasi
-                    </SidebarSubItem>
-                    <SidebarSubItem href="/civitas/guru/wali-bk" active={isPath('/civitas/guru/wali-bk')} onClick={closeMobile}>
-                        Wali Kelas &amp; BK
-                    </SidebarSubItem>
-                </SidebarNavGroup>
-
-                <SidebarNavItem
-                    href="/civitas/staf"
-                    active={isPath('/civitas/staf') || isExact('/staf')}
-                    title="Pengurus & Staf"
-                    icon={IdCard}
-                    onClick={closeMobile}
-                />
-
-                <NavSectionLabel label="AKADEMIK & KURIKULUM" />
-                <SidebarNavItem
-                    href="/akademik/kalender"
-                    active={isPath('/akademik/kalender') || isPath('/admin/akademik/kalender')}
-                    title="Kalender Akademik"
-                    icon={Calendar}
-                    onClick={closeMobile}
-                />
-                <SidebarNavGroup
-                    title="Kurikulum & KBM"
-                    icon={GraduationCap}
-                    active={isKurikulumActive}
-                    defaultOpen={isKurikulumActive}
-                >
-                    <SidebarSubItem
-                        href="/akademik/tahun-ajaran"
-                        active={isPath('/akademik/tahun-ajaran')}
-                        onClick={closeMobile}
-                    >
-                        Tahun Ajaran
-                    </SidebarSubItem>
-                    <SidebarSubItem
-                        href="/akademik/jurusan"
-                        active={isPath('/akademik/jurusan')}
-                        onClick={closeMobile}
-                    >
-                        Jurusan &amp; Kompetensi
-                    </SidebarSubItem>
-                    <SidebarSubItem
-                        href="/akademik/jadwal"
-                        active={isExact('/akademik') || isExact('/admin/akademik') || isExact('/akademik/jadwal') || isExact('/admin/akademik/jadwal')}
-                        onClick={closeMobile}
-                    >
-                        Jadwal Pelajaran
-                    </SidebarSubItem>
-                    <SidebarSubItem
-                        href="/akademik/rombel"
-                        active={isPath('/akademik/rombel') || isPath('/admin/akademik/rombel')}
-                        onClick={closeMobile}
-                    >
-                        Rombel (Kelas)
-                    </SidebarSubItem>
-                    <SidebarSubItem
-                        href="/akademik/mapel"
-                        active={isPath('/akademik/mapel') || isPath('/admin/akademik/mapel')}
-                        onClick={closeMobile}
-                    >
-                        Mata Pelajaran
-                    </SidebarSubItem>
-                </SidebarNavGroup>
-                <SidebarNavItem
-                    href="/akademik/kenaikan"
-                    active={isPath('/akademik/kenaikan')}
-                    title="Kenaikan & Kelulusan"
-                    icon={Cpu}
-                    onClick={closeMobile}
-                />
-
-                <NavSectionLabel label="PRESENSI & KEHADIRAN" />
-                <SidebarNavItem
-                    href="/presensi"
-                    active={isExact('/presensi')}
-                    title="Monitoring Presensi"
-                    icon={ClipboardCheck}
-                    onClick={closeMobile}
-                />
-                <SidebarNavGroup
-                    title="Rekap Absensi"
-                    icon={FileBarChart2}
-                    active={isPath('/presensi/rekap')}
-                    defaultOpen={isPath('/presensi/rekap')}
-                >
-                    <SidebarSubItem href="/presensi/rekap" active={isExact('/presensi/rekap')} onClick={closeMobile}>
-                        Rekap &amp; Tindak Lanjut BK
-                    </SidebarSubItem>
-                    <SidebarSubItem href="/presensi/rekap/siswa" active={isPath('/presensi/rekap/siswa')} onClick={closeMobile}>
-                        Rekap Absensi {terms.student || 'Siswa'}
-                    </SidebarSubItem>
-                    <SidebarSubItem href="/presensi/rekap/guru" active={isPath('/presensi/rekap/guru')} onClick={closeMobile}>
-                        Rekap Absensi {terms.teacher_label || 'Guru'}
-                    </SidebarSubItem>
-                </SidebarNavGroup>
-                <SidebarNavGroup
-                    title="Presensi Harian & Mapel"
-                    icon={BookOpen}
-                    active={isPresensiHarianActive}
-                    defaultOpen={isPresensiHarianActive}
-                >
-                    <SidebarSubItem href="/presensi/siswa" active={isPath('/presensi/siswa')} onClick={closeMobile}>
-                        Presensi {terms.student || 'Siswa'}
-                    </SidebarSubItem>
-                    <SidebarSubItem href="/presensi/mapel" active={isPath('/presensi/mapel')} onClick={closeMobile}>
-                        Absensi &amp; Jurnal Mapel
-                    </SidebarSubItem>
-                    <SidebarSubItem href="/presensi/guru" active={isPath('/presensi/guru')} onClick={closeMobile}>
-                        Presensi Guru &amp; Staf
-                    </SidebarSubItem>
-                </SidebarNavGroup>
-
-                <SidebarNavGroup
-                    title="Gerbang RFID & Aturan"
-                    icon={Radio}
-                    active={isPresensiRfidActive}
-                    defaultOpen={isPresensiRfidActive}
-                >
-                    <SidebarSubItem href="/presensi/timeline" active={isPath('/presensi/timeline')} onClick={closeMobile}>
-                        Stand Absen (Timeline)
-                    </SidebarSubItem>
-                    <SidebarSubItem href="/presensi/gate" active={isPath('/presensi/gate')} onClick={closeMobile}>
-                        Terminal Gerbang
-                    </SidebarSubItem>
-                    <SidebarSubItem href="/presensi/jadwal" active={isPath('/presensi/jadwal')} onClick={closeMobile}>
-                        Jadwal Presensi &amp; Jam
-                    </SidebarSubItem>
-                    <SidebarSubItem href="/presensi/otomatis" active={isPath('/presensi/otomatis')} onClick={closeMobile}>
-                        Presensi Otomatis (Piket)
-                    </SidebarSubItem>
-                    <SidebarSubItem href="/presensi/notifikasi" active={isPath('/presensi/notifikasi')} onClick={closeMobile}>
-                        Notifikasi Wali &amp; Pesan
-                    </SidebarSubItem>
-                </SidebarNavGroup>
-
-                <NavSectionLabel label="KESISWAAN & DISIPLIN" />
-                <SidebarNavGroup
-                    title="Manajemen Perizinan"
-                    icon={ClipboardCheck}
-                    active={isPath('/kesiswaan/perizinan') || isExact('/kesiswaan')}
-                    defaultOpen={isPath('/kesiswaan/perizinan') || isExact('/kesiswaan')}
-                >
-                    <SidebarSubItem href="/kesiswaan/perizinan" active={isExact('/kesiswaan/perizinan') || isExact('/kesiswaan')} onClick={closeMobile}>
-                        Perizinan
-                    </SidebarSubItem>
-                    <SidebarSubItem href="/kesiswaan/perizinan/jenis" active={isPath('/kesiswaan/perizinan/jenis')} onClick={closeMobile}>
-                        Jenis Perizinan
-                    </SidebarSubItem>
-                </SidebarNavGroup>
-                <SidebarNavGroup
-                    title="Manajemen Prestasi"
-                    icon={Trophy}
-                    active={isPath('/kesiswaan/prestasi')}
-                    defaultOpen={isPath('/kesiswaan/prestasi')}
-                >
-                    <SidebarSubItem href="/kesiswaan/prestasi" active={isExact('/kesiswaan/prestasi')} onClick={closeMobile}>
-                        Riwayat Prestasi
-                    </SidebarSubItem>
-                    <SidebarSubItem href="/kesiswaan/prestasi/kategori" active={isPath('/kesiswaan/prestasi/kategori')} onClick={closeMobile}>
-                        Kategori Prestasi
-                    </SidebarSubItem>
-                    <SidebarSubItem href="/kesiswaan/prestasi/peringkat" active={isPath('/kesiswaan/prestasi/peringkat')} onClick={closeMobile}>
-                        Peringkat Poin Siswa
-                    </SidebarSubItem>
-                </SidebarNavGroup>
-                <SidebarNavGroup
-                    title="Manajemen Pelanggaran"
-                    icon={ShieldAlert}
-                    active={isPath('/kesiswaan/pelanggaran') || isPath('/kesiswaan/takzir')}
-                    defaultOpen={isPath('/kesiswaan/pelanggaran') || isPath('/kesiswaan/takzir')}
-                >
-                    <SidebarSubItem href="/kesiswaan/pelanggaran" active={isExact('/kesiswaan/pelanggaran')} onClick={closeMobile}>
-                        Log Pelanggaran Siswa
-                    </SidebarSubItem>
-                    <SidebarSubItem href="/kesiswaan/pelanggaran/kategori" active={isPath('/kesiswaan/pelanggaran/kategori')} onClick={closeMobile}>
-                        Kategori &amp; Bobot Pelanggaran
-                    </SidebarSubItem>
-                    <SidebarSubItem href="/kesiswaan/pelanggaran/akumulasi" active={isPath('/kesiswaan/pelanggaran/akumulasi')} onClick={closeMobile}>
-                        Akumulasi Poin Pelanggaran
-                    </SidebarSubItem>
-                </SidebarNavGroup>
-                <SidebarNavItem
-                    href="/kesiswaan/persetujuan-bk"
-                    active={isPath('/kesiswaan/persetujuan-bk')}
-                    title="Persetujuan BK"
-                    icon={ShieldCheck}
-                    onClick={closeMobile}
-                />
-
-                <NavSectionLabel label="PENGATURAN & AKSES" />
-                <SidebarNavGroup
-                    title="Akses & Sistem"
-                    icon={Settings}
-                    active={isSistemActive}
-                    defaultOpen={isSistemActive}
-                >
-                    <SidebarSubItem href="/pengaturan/rbac" active={isPath('/pengaturan/rbac')} onClick={closeMobile}>
-                        Role &amp; Hak Akses
-                    </SidebarSubItem>
-                    <SidebarSubItem href="/pengaturan/kartu" active={isPath('/pengaturan/kartu')} onClick={closeMobile}>
-                        Manajemen Kartu
-                    </SidebarSubItem>
-                    <SidebarSubItem
-                        href="/pengaturan/setting"
-                        active={isPath('/pengaturan/setting') || isExact('/pengaturan') || isExact('/setting')}
-                        onClick={closeMobile}
-                    >
-                        Pengaturan Sistem
-                    </SidebarSubItem>
-                    <SidebarSubItem href={profileUrl} external active={isPath('/profil')} onClick={closeMobile}>
-                        Profil Akun Saya
-                    </SidebarSubItem>
-                </SidebarNavGroup>
-            </div>
+                                const groupActive = entry.items.some((item) => item.isActive(url));
+                                return (
+                                    <SidebarNavGroup
+                                        key={entry.key}
+                                        title={entry.title}
+                                        icon={entry.icon}
+                                        active={groupActive}
+                                        defaultOpen={groupActive}
+                                    >
+                                        {entry.items.map((item) => (
+                                            <SidebarSubItem
+                                                key={item.key}
+                                                href={item.href}
+                                                external={Boolean(item.external)}
+                                                active={item.isActive(url)}
+                                                onClick={closeMobile}
+                                            >
+                                                {item.title}
+                                            </SidebarSubItem>
+                                        ))}
+                                    </SidebarNavGroup>
+                                );
+                            })}
+                        </React.Fragment>
+                    ))}
+                </div>
 
             {/* Sidebar Profile Footer */}
             <div className={`p-3 border-t shrink-0 ${
@@ -619,29 +389,6 @@ function SidebarContent({ mobile = false, styleTemplate = 'emerald_classic' }) {
         </SidebarStyleContext.Provider>
     );
 }
-
-const QUICK_LINKS = [
-    { label: 'Data Siswa', desc: 'Daftar induk dan profil lengkap', href: '/civitas/siswa', icon: Users },
-    { label: 'Tahun Ajaran', desc: 'Aktivasi periode tahun ajaran & semester', href: '/akademik/tahun-ajaran', icon: Calendar },
-    { label: 'Jurusan & Kompetensi', desc: 'Master kompetensi keahlian & Kaprog', href: '/akademik/jurusan', icon: Cpu },
-    { label: 'Kenaikan & Kelulusan', desc: 'Promosi kelas & penetapan alumni', href: '/akademik/kenaikan', icon: GraduationCap },
-    { label: 'Kalender Akademik', desc: 'Event PKL/Magang, ujian & target rombel', href: '/akademik/kalender', icon: Calendar },
-    { label: 'Stand Absen (Timeline)', desc: 'Kiosk scan kartu RFID, countdown jadwal & timeline real-time', href: '/presensi/timeline', icon: ScanLine },
-    { label: 'Rekap & Tindak Lanjut BK', desc: 'Rekapitulasi alpa, telat & tindak lanjut Guru BK', href: '/presensi/rekap', icon: FileBarChart2 },
-    { label: 'Rekap Absensi Siswa', desc: 'Akumulasi kehadiran siswa per rombel & tanggal', href: '/presensi/rekap/siswa', icon: FileBarChart2 },
-    { label: 'Rekap Absensi Guru', desc: 'Akumulasi kehadiran guru per rombel & tanggal', href: '/presensi/rekap/guru', icon: FileBarChart2 },
-    { label: 'Jadwal Presensi & Jam', desc: 'Minimal check-in, terlambat & maksimal check-out', href: '/presensi/jadwal', icon: Clock },
-    { label: 'Presensi Otomatis', desc: 'Jadwal piket sekolah & tugas operasional terus-menerus', href: '/presensi/otomatis', icon: Zap },
-    { label: 'Absensi & Jurnal Mapel', desc: 'Matriks P1-P16 & tarik data tap gerbang', href: '/presensi/mapel', icon: BookOpen },
-    { label: 'Manajemen Perizinan', desc: 'Pengajuan izin siswa & sinkronisasi gerbang', href: '/kesiswaan/perizinan', icon: ClipboardCheck },
-    { label: 'Persetujuan BK', desc: 'Approve pelanggaran & perizinan siswa oleh BK', href: '/kesiswaan/persetujuan-bk', icon: ShieldCheck },
-    { label: 'Jenis Perizinan', desc: 'Master jenis izin, syarat surat & dampak presensi', href: '/kesiswaan/perizinan/jenis', icon: ClipboardCheck },
-    { label: 'Prestasi & Pelanggaran', desc: 'Catatan poin positif & negatif siswa', href: '/kesiswaan/prestasi', icon: Trophy },
-    { label: 'Notifikasi Wali & Pesan', desc: 'WhatsApp & Aplikasi Pesan Wali Mandiri', href: '/presensi/notifikasi', icon: MessageSquare },
-    { label: 'Role & Hak Akses', desc: 'RBAC multi-role lintas modul', href: '/pengaturan/rbac', icon: Lock },
-    { label: 'Manajemen Kartu', desc: 'Upload template kartu & atur posisi layout', href: '/pengaturan/kartu', icon: CreditCard },
-    { label: 'Profil Akun Saya', desc: 'Kelola biodata, password, dan katalog aplikasi di Portal Auth SSO', href: '/profil', icon: User, external: true },
-];
 
 export default function AppLayout({ title, breadcrumb = [], children }) {
     const dispatch = useDispatch();
@@ -726,13 +473,31 @@ export default function AppLayout({ title, breadcrumb = [], children }) {
         };
     }, [dispatch]);
 
+    const profileUrl = props.auth?.profile_url || 'http://localhost:5251/profile';
+    const userTerms = props.institution?.terms;
+    const userPerms = props.auth?.user?.permissions;
+    const userRoleCode = props.auth?.user?.role_code;
+
+    const quickLinks = useMemo(() => {
+        const filtered = filterSidebarSections(
+            buildSidebarSections({ terms: userTerms || {}, profileUrl }),
+            userPerms,
+            userRoleCode,
+        );
+        return flattenSidebarQuickLinks(filtered);
+    }, [userTerms, profileUrl, userPerms, userRoleCode]);
+
     const filteredQuickLinks = useMemo(() => {
         const q = searchQuery.trim().toLowerCase();
-        if (!q) return QUICK_LINKS;
-        return QUICK_LINKS.filter(
-            (item) => item.label.toLowerCase().includes(q) || item.desc.toLowerCase().includes(q),
+        if (!q) return quickLinks;
+        return quickLinks.filter(
+            (item) =>
+                item.label.toLowerCase().includes(q) ||
+                item.desc.toLowerCase().includes(q) ||
+                (item.category || '').toLowerCase().includes(q) ||
+                (item.group || '').toLowerCase().includes(q),
         );
-    }, [searchQuery]);
+    }, [searchQuery, quickLinks]);
 
     const handleSidebarToggle = () => {
         if (typeof window !== 'undefined' && window.innerWidth < 1024) {
@@ -751,7 +516,6 @@ export default function AppLayout({ title, breadcrumb = [], children }) {
         .filter(Boolean);
     const primaryRoleLabel = roleSegments[0] || 'Admin';
     const extraRolesCount = Math.max(0, roleSegments.length - 1);
-    const profileUrl = props.auth?.profile_url || 'http://localhost:5251/profile';
     const logoutUrl = props.auth?.logout_url || '/auth/logout';
     const applications = props.auth?.applications || [];
     const currentAppCode = props.auth?.current_app?.code || 'SMKS-API';
@@ -1161,12 +925,17 @@ export default function AppLayout({ title, breadcrumb = [], children }) {
                                 const ItemIcon = item.icon;
                                 const content = (
                                     <>
-                                        <span className="w-8 h-8 rounded-sm bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100 shrink-0">
+                                        <span className="w-8 h-8 rounded-sm bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-100 dark:border-emerald-800 shrink-0">
                                             <ItemIcon className="w-4 h-4" />
                                         </span>
-                                        <div>
-                                            <p className="font-semibold text-slate-800 text-xs">{item.label}</p>
-                                            <p className="text-[11px] text-slate-500">{item.desc}</p>
+                                        <div className="min-w-0 flex-1">
+                                            <div className="flex items-center justify-between gap-2">
+                                                <p className="font-semibold text-slate-800 dark:text-slate-100 text-xs truncate">{item.label}</p>
+                                                <span className="text-[10px] font-medium text-slate-400 shrink-0">
+                                                    {item.group || item.category}
+                                                </span>
+                                            </div>
+                                            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{item.desc}</p>
                                         </div>
                                     </>
                                 );

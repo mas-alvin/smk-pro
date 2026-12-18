@@ -369,7 +369,7 @@ export default function PresensiMapelShow({ code = 'PPLG-WEB', scheduleId = null
                     </div>
 
                     <div className="lg:col-span-4 p-3 flex flex-col gap-2 bg-slate-50/40">
-                        <div className="p-2.5 rounded-sm bg-sky-50 border border-sky-200/80 text-[11px] text-sky-900 flex items-start gap-2">
+                        <div className="p-2.5 rounded-sm bg-sky-50 border border-sky-200/80 text-[11px] text-sky-200/80 flex items-start gap-2">
                             <Info className="w-3.5 h-3.5 text-sky-600 shrink-0 mt-0.5" />
                             <span>
                                 Histori Absensi ini terhitung sebagai realisasi tatap muka Guru Pengampu pada mata pelajaran ini.

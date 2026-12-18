@@ -266,7 +266,7 @@ export default function PengaturanRbac() {
                 id: 'role_name',
                 accessorKey: 'role_name',
                 header: 'Role',
-                cell: ({ row }) => <span className="rounded-sm bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700 border border-indigo-200">{row.original.role_name}</span>,
+                cell: ({ row }) => <span className="rounded-sm bg-indigo-100 px-2 py-0.5 text-xs font-semibold text-indigo-700 border border-indigo-100">{row.original.role_name}</span>,
             },
             {
                 id: 'unit_scope',
@@ -279,7 +279,7 @@ export default function PengaturanRbac() {
                 header: 'Aksi',
                 enableSorting: false,
                 cell: ({ row }) => (
-                    <button type="button" onClick={() => handleRevoke(row.original)} className="rounded-sm border border-rose-200 px-2.5 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50 cursor-pointer">
+                    <button type="button" onClick={() => handleRevoke(row.original)} className="rounded-sm border border-rose-600 px-2.5 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50 cursor-pointer">
                         Cabut
                     </button>
                 ),
@@ -493,7 +493,7 @@ export default function PengaturanRbac() {
                                             {group.permissions.map((perm) => (
                                                 <Checkbox
                                                     key={perm.key}
-                                                    label={`${perm.label} (${perm.key})`}
+                                                    label={perm.submenu ? `${perm.label} — ${perm.submenu}` : `${perm.label} (${perm.key})`}
                                                     checked={roleForm.permissions.includes(perm.key)}
                                                     onChange={() => togglePermission(perm.key)}
                                                 />
