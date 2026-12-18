@@ -41,16 +41,16 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         $activeUser = $request->user();
-        $roleAssignment = null;
+        $roleAssignments = collect();
 
         try {
             $activeUser = $activeUser ?? User::query()->orderBy('id')->first();
             if ($activeUser) {
-                $roleAssignment = RbacUserRole::query()
+                $roleAssignments = RbacUserRole::query()
                     ->with('role:id,role_code,role_name,permissions_json')
                     ->where('user_id', $activeUser->id)
                     ->where('status', 'ACTIVE')
-                    ->first();
+                    ->get();
             }
         } catch (\Throwable) {
             // Fallback ke profil default saat environment test tidak memiliki driver DB aktif
@@ -62,9 +62,22 @@ class HandleInertiaRequests extends Middleware
         $profileUrl = session('sso_profile_url') ?: (rtrim((string) config('sso.auth_url', 'http://localhost:5251'), '/').'/profile');
 
         $ssoRoleNames = collect($ssoRoles)->pluck('name')->filter()->unique()->values();
-        $resolvedRole = $ssoRoleNames->isNotEmpty()
-            ? $ssoRoleNames->implode(', ')
-            : ($roleAssignment?->role?->role_name ?? 'Administrator Pusat');
+        $localRoleNames = $roleAssignments->map(fn (RbacUserRole $a) => $a->role?->role_name)->filter()->unique()->values();
+        $localRoleCodes = $roleAssignments->map(fn (RbacUserRole $a) => $a->role?->role_code)->filter()->unique()->values();
+        $mergedPermissions = $roleAssignments
+            ->flatMap(fn (RbacUserRole $a): array => is_array($a->role?->permissions_json) ? $a->role->permissions_json : [])
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        $primaryRoleCode = $localRoleCodes->first(
+            fn (string $code): bool => in_array(strtoupper($code), ['SUPER_ADMIN', 'SYS_ADMIN', 'ADMIN_PUSAT'], true),
+        ) ?? ($localRoleCodes->first() ?? 'SUPER_ADMIN');
+
+        $resolvedRole = $localRoleNames->isNotEmpty()
+            ? $localRoleNames->implode(', ')
+            : ($ssoRoleNames->isNotEmpty() ? $ssoRoleNames->implode(', ') : 'Administrator Pusat');
 
         $resolvedInstitution = data_get($ssoApplication, 'institution.name')
             ?? data_get($ssoRoles, '0.institution.name')
@@ -118,10 +131,11 @@ class HandleInertiaRequests extends Middleware
                     'bio' => $activeUser?->bio ?? '',
                     'avatar_url' => $activeUser?->avatar_path,
                     'role' => $resolvedRole,
-                    'role_code' => $roleAssignment?->role?->role_code ?? 'SUPER_ADMIN',
-                    'unit_scope' => $roleAssignment?->unit_scope ?? 'Semua Unit',
+                    'role_code' => $primaryRoleCode,
+                    'role_codes' => $localRoleCodes->all(),
+                    'unit_scope' => $roleAssignments->first()?->unit_scope ?? 'Semua Unit',
                     'institution_name' => $resolvedInstitution,
-                    'permissions' => $roleAssignment?->role?->permissions_json ?? [],
+                    'permissions' => $mergedPermissions,
                     'initials' => $initials,
                 ],
                 'profile_url' => $profileUrl,

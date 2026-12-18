@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { defineChart } from '@tanstack/charts';
 import { sunburst } from '@tanstack/charts/hierarchy/sunburst';
 import { motion } from '@tanstack/charts/motion';
@@ -73,6 +73,21 @@ export default function CompositionDonutChart({
     const [datasetKey, setDatasetKey] = useState('attendance'); // attendance | major
     const [drillTarget, setDrillTarget] = useState('all'); // all | student | teacher
     const [activeStatusIdx, setActiveStatusIdx] = useState(null);
+    const [isDark, setIsDark] = useState(() =>
+        typeof document !== 'undefined' ? document.documentElement.classList.contains('dark') : false,
+    );
+
+    useEffect(() => {
+        if (typeof document === 'undefined') return undefined;
+        const root = document.documentElement;
+        const sync = () => setIsDark(root.classList.contains('dark'));
+        sync();
+        const observer = new MutationObserver(sync);
+        observer.observe(root, { attributes: true, attributeFilter: ['class'] });
+        return () => observer.disconnect();
+    }, []);
+
+    const ringStrokeColor = isDark ? '#0f172a' : '#ffffff';
 
     const chartRenderer = useMemo(
         () => motion({ initial: true, transition: { duration: 600, easing: 'ease-out' } }),
@@ -128,7 +143,7 @@ export default function CompositionDonutChart({
                     outerRadius: ({ radius }) => radius * (drillTarget === 'teacher' ? 0.94 : 0.63),
                     fill: (node) => node.data?.color || '#10b981',
                     fillOpacity: teacherSeries.hasData ? 0.95 : 0.35,
-                    stroke: '#ffffff',
+                    stroke: ringStrokeColor,
                     strokeWidth: 2,
                     color: (node) => node.data?.displayName || node.id,
                 }),
@@ -148,7 +163,7 @@ export default function CompositionDonutChart({
                     outerRadius: ({ radius }) => radius * 0.96,
                     fill: (node) => node.data?.color || '#059669',
                     fillOpacity: studentSeries.hasData ? 0.98 : 0.35,
-                    stroke: '#ffffff',
+                    stroke: ringStrokeColor,
                     strokeWidth: 2,
                     color: (node) => node.data?.displayName || node.id,
                 }),
@@ -167,7 +182,7 @@ export default function CompositionDonutChart({
             scales: { x: null, y: null },
             tooltip,
         });
-    }, [teacherSeries.hierarchy, teacherSeries.hasData, studentSeries.hierarchy, studentSeries.hasData, drillTarget]);
+    }, [teacherSeries.hierarchy, teacherSeries.hasData, studentSeries.hierarchy, studentSeries.hasData, drillTarget, ringStrokeColor]);
 
     const majorDefinition = useMemo(() => {
         const slices = pie(programChartItems, { value: 'value', gapAngle: 0.015 });

@@ -1,7 +1,7 @@
 import { createSlice } from '@reduxjs/toolkit';
 
 const initialState = {
-    rbacCache: { loaded: false, roles: [], assignments: [], userOptions: [], permissionCatalog: [], summary: {}, roleDetails: {} },
+    rbacCache: { loaded: false, roles: [], assignments: [], userAssignments: [], userOptions: [], permissionCatalog: [], summary: {}, roleDetails: {} },
     systemSettingCache: { loaded: false, items: [], backupHistory: [] },
     cardTemplateCache: { pages: {}, details: {}, summary: {} },
 };
@@ -16,6 +16,7 @@ const settingsSlice = createSlice({
                 loaded: true,
                 roles: action.payload.roles || [],
                 assignments: action.payload.assignments || [],
+                userAssignments: action.payload.user_assignments || [],
                 userOptions: action.payload.user_options || [],
                 permissionCatalog: action.payload.permission_catalog || [],
                 summary: action.payload.summary || {},

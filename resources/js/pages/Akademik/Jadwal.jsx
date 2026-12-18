@@ -28,6 +28,7 @@ import {
     setSchedulePageCache,
 } from '../../store/slices/academicSlice';
 import { clampNumber, sanitizeText, useActionLock } from '../../utils/security';
+import { usePermission } from '../../hooks/usePermission';
 
 const ALL_DAYS = ['SABTU', 'AHAD', 'SENIN', 'SELASA', 'RABU', 'KAMIS', 'JUMAT'];
 
@@ -68,6 +69,11 @@ export default function AkademikJadwal({
     jpSlotsByCampus: initialJpSlotsByCampus = null,
 }) {
     const dispatch = useDispatch();
+    const { can } = usePermission();
+    const canCreateJadwal = can('akademik.jadwal.create');
+    const canUpdateJadwal = can('akademik.jadwal.update');
+    const canDeleteJadwal = can('akademik.jadwal.delete');
+    const canJadwalSettings = can('akademik.jadwal.settings');
     const matricesCache = useSelector((state) => state.academic.scheduleCache?.matrices || {});
     const pagesCache = useSelector((state) => state.academic.scheduleCache?.pages || {});
     const detailsCache = useSelector((state) => state.academic.scheduleCache?.details || {});
@@ -578,29 +584,36 @@ export default function AkademikJadwal({
                 enableSorting: false,
                 cell: ({ row }) => (
                     <div className="inline-flex items-center gap-1">
-                        <button
-                            type="button"
-                            disabled={isLocked}
-                            onClick={() => openEditModal(row.original)}
-                            title="Edit Jadwal"
-                            className="p-1.5 rounded-sm text-slate-400 hover:text-emerald-700 hover:bg-emerald-50 cursor-pointer"
-                        >
-                            <Edit3 className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                            type="button"
-                            disabled={isLocked}
-                            onClick={() => handleDeleteSlot(row.original)}
-                            title="Hapus Slot"
-                            className="p-1.5 rounded-sm text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
-                        >
-                            <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        {canUpdateJadwal && (
+                            <button
+                                type="button"
+                                disabled={isLocked}
+                                onClick={() => openEditModal(row.original)}
+                                title="Edit Jadwal"
+                                className="p-1.5 rounded-sm text-slate-400 hover:text-emerald-700 hover:bg-emerald-50 cursor-pointer"
+                            >
+                                <Edit3 className="w-3.5 h-3.5" />
+                            </button>
+                        )}
+                        {canDeleteJadwal && (
+                            <button
+                                type="button"
+                                disabled={isLocked}
+                                onClick={() => handleDeleteSlot(row.original)}
+                                title="Hapus Slot"
+                                className="p-1.5 rounded-sm text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                            >
+                                <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                        )}
+                        {!canUpdateJadwal && !canDeleteJadwal && (
+                            <span className="text-[11px] text-slate-400">-</span>
+                        )}
                     </div>
                 ),
             },
         ],
-        [isLocked, detailsCache],
+        [isLocked, detailsCache, canUpdateJadwal, canDeleteJadwal],
     );
 
     const tableRows = currentTableEntry?.items || [];
@@ -662,30 +675,38 @@ export default function AkademikJadwal({
                             }))}
                         />
 
-                        <Select
-                            label="Hari Libur Mingguan"
-                            size="sm"
-                            value={holidayPresetValue}
-                            onChange={(e) => handleChangeWeeklyHoliday(e.target.value)}
-                            options={WEEKLY_HOLIDAY_PRESETS}
-                        />
+                        {canJadwalSettings && (
+                            <Select
+                                label="Hari Libur Mingguan"
+                                size="sm"
+                                value={holidayPresetValue}
+                                onChange={(e) => handleChangeWeeklyHoliday(e.target.value)}
+                                options={WEEKLY_HOLIDAY_PRESETS}
+                            />
+                        )}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        <Button
-                            variant="secondary"
-                            size="sm"
-                            leftIcon={Settings2}
-                            onClick={openJpModal}
-                        >
-                            Kelola JP
-                        </Button>
-                        <Button variant="secondary" size="sm" href="/akademik/mapel" leftIcon={BookOpen}>
-                            Master Mapel
-                        </Button>
-                        <Button variant="primary" size="sm" leftIcon={Plus} onClick={() => openCreateModal()}>
-                            Alokasikan Jadwal
-                        </Button>
+                        {canJadwalSettings && (
+                            <Button
+                                variant="secondary"
+                                size="sm"
+                                leftIcon={Settings2}
+                                onClick={openJpModal}
+                            >
+                                Kelola JP
+                            </Button>
+                        )}
+                        {can('akademik.mapel.view') && (
+                            <Button variant="secondary" size="sm" href="/akademik/mapel" leftIcon={BookOpen}>
+                                Master Mapel
+                            </Button>
+                        )}
+                        {canCreateJadwal && (
+                            <Button variant="primary" size="sm" leftIcon={Plus} onClick={() => openCreateModal()}>
+                                Alokasikan Jadwal
+                            </Button>
+                        )}
                     </div>
                 </div>
 
@@ -867,28 +888,32 @@ export default function AkademikJadwal({
                                                                         <span className="truncate">{cellSlot.room_name}</span>
                                                                     </span>
                                                                     <div className="flex items-center gap-0.5 shrink-0">
-                                                                        <button
-                                                                            type="button"
-                                                                            disabled={isLocked}
-                                                                            onClick={() => openEditModal(cellSlot)}
-                                                                            title="Edit Jadwal"
-                                                                            className="p-1 rounded-sm text-slate-400 hover:text-emerald-700 hover:bg-emerald-50 cursor-pointer"
-                                                                        >
-                                                                            <Edit3 className="w-3 h-3" />
-                                                                        </button>
-                                                                        <button
-                                                                            type="button"
-                                                                            disabled={isLocked}
-                                                                            onClick={() => handleDeleteSlot(cellSlot)}
-                                                                            title="Hapus Slot"
-                                                                            className="p-1 rounded-sm text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
-                                                                        >
-                                                                            <Trash2 className="w-3 h-3" />
-                                                                        </button>
+                                                                        {canUpdateJadwal && (
+                                                                            <button
+                                                                                type="button"
+                                                                                disabled={isLocked}
+                                                                                onClick={() => openEditModal(cellSlot)}
+                                                                                title="Edit Jadwal"
+                                                                                className="p-1 rounded-sm text-slate-400 hover:text-emerald-700 hover:bg-emerald-50 cursor-pointer"
+                                                                            >
+                                                                                <Edit3 className="w-3 h-3" />
+                                                                            </button>
+                                                                        )}
+                                                                        {canDeleteJadwal && (
+                                                                            <button
+                                                                                type="button"
+                                                                                disabled={isLocked}
+                                                                                onClick={() => handleDeleteSlot(cellSlot)}
+                                                                                title="Hapus Slot"
+                                                                                className="p-1 rounded-sm text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                                                            >
+                                                                                <Trash2 className="w-3 h-3" />
+                                                                            </button>
+                                                                        )}
                                                                     </div>
                                                                 </div>
                                                             </div>
-                                                        ) : (
+                                                        ) : canCreateJadwal ? (
                                                             <button
                                                                 type="button"
                                                                 onClick={() => openCreateModal(day, row.key)}
@@ -897,6 +922,10 @@ export default function AkademikJadwal({
                                                                 <Plus className="w-3.5 h-3.5" />
                                                                 <span>Isi Slot</span>
                                                             </button>
+                                                        ) : (
+                                                            <div className="w-full min-h-[104px] rounded-sm border border-dashed border-slate-100 flex items-center justify-center text-[11px] text-slate-300">
+                                                                Kosong
+                                                            </div>
                                                         )}
                                                     </td>
                                                 );
@@ -944,10 +973,12 @@ export default function AkademikJadwal({
                                                 <p className="text-xs text-slate-600">{slot.teacher_name}</p>
                                                 <p className="text-[11px] text-slate-500">{slot.room_name}</p>
                                             </>
-                                        ) : (
+                                        ) : canCreateJadwal ? (
                                             <Button variant="outline" size="xs" leftIcon={Plus} onClick={() => openCreateModal(focusDay, row.key)}>
                                                 Tambah Jadwal {focusDay}
                                             </Button>
+                                        ) : (
+                                            <span className="text-[11px] text-slate-400">Tidak ada jadwal</span>
                                         )}
                                     </div>
                                 );

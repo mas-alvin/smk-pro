@@ -29,15 +29,16 @@ const isPath = (url, prefix) => url === prefix || url.startsWith(`${prefix}/`);
 const isExact = (url, target) => url === target;
 
 /**
- * Mengecek apakah user memiliki akses ke menu berdasarkan permission RBAC (mendukung wildcard * dan prefix modul).
+ * Mengecek apakah user memiliki izin fitur/aksi spesifik (mendukung '*', 'modul.*', dan legacy '*.manage').
  */
-export function hasMenuPermission(permissions = [], requiredPermission = null, roleCode = '') {
+export function hasActionPermission(permissions = [], requiredPermission = null, roleCode = '') {
     if (!requiredPermission) return true;
     const normalizedRole = String(roleCode || '').trim().toUpperCase();
     if (FULL_ACCESS_ROLE_CODES.has(normalizedRole)) {
         return true;
     }
 
+    // Jika role belum di-assign (array kosong pada mode fallback/dev), izinkan default
     if (!Array.isArray(permissions) || permissions.length === 0) {
         return false;
     }
@@ -48,23 +49,51 @@ export function hasMenuPermission(permissions = [], requiredPermission = null, r
         if (granted === '*' || granted === requiredPermission) return true;
 
         if (granted.endsWith('.*')) {
-            const prefix = granted.slice(0, -1); // simpan titik pemisah modul, mis. "akademik."
+            const prefix = granted.slice(0, -1);
             return requiredPermission.startsWith(prefix);
         }
 
-        // Kompatibilitas backward: "presensi.rekap" mengizinkan sub-izin "presensi.rekap_*" dan "akademik.jadwal.view" mengizinkan "akademik.jadwal.manage"
+        // Legacy: "*.manage" mengizinkan seluruh aksi pada menu tersebut
+        if (granted.endsWith('.manage')) {
+            const menuPrefix = granted.slice(0, -'manage'.length);
+            if (requiredPermission.startsWith(menuPrefix)) {
+                return true;
+            }
+        }
+
         if (granted === 'presensi.rekap' && requiredPermission.startsWith('presensi.rekap_')) {
             return true;
         }
-        if (granted === 'presensi.monitoring' && requiredPermission === 'presensi.monitoring.view') {
-            return true;
-        }
-        if (granted === 'akademik.jadwal.view' && requiredPermission === 'akademik.jadwal.manage') {
+        if (granted === 'presensi.monitoring' && requiredPermission.startsWith('presensi.monitoring.')) {
             return true;
         }
 
         return false;
     });
+}
+
+/**
+ * Mengecek apakah user memiliki akses ke menu sidebar berdasarkan permission RBAC.
+ * Menu ditampilkan bila user memiliki minimal satu izin pada menu tersebut (mis. .view atau .create).
+ */
+export function hasMenuPermission(permissions = [], requiredPermission = null, roleCode = '') {
+    if (!requiredPermission) return true;
+    if (hasActionPermission(permissions, requiredPermission, roleCode)) {
+        return true;
+    }
+
+    if (!Array.isArray(permissions) || permissions.length === 0) {
+        return false;
+    }
+
+    // Jika menu mensyaratkan 'modul.menu.manage' atau 'modul.menu.view', izinkan bila punya salah satu sub-izin 'modul.menu.*'
+    const lastDot = requiredPermission.lastIndexOf('.');
+    if (lastDot > 0) {
+        const menuPrefix = requiredPermission.slice(0, lastDot + 1);
+        return permissions.some((p) => String(p || '').trim().startsWith(menuPrefix));
+    }
+
+    return false;
 }
 
 /**

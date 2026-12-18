@@ -18,7 +18,9 @@ class AssignRbacUserRoleRequest extends FormRequest
     {
         return [
             'user_id' => ['required', 'integer', 'exists:users,id'],
-            'rbac_role_id' => ['required', 'integer', 'exists:rbac_roles,id'],
+            'rbac_role_id' => ['required_without:rbac_role_ids', 'nullable', 'integer', 'exists:rbac_roles,id'],
+            'rbac_role_ids' => ['required_without:rbac_role_id', 'nullable', 'array', 'min:1'],
+            'rbac_role_ids.*' => ['integer', 'exists:rbac_roles,id'],
             'unit_scope' => ['required', 'string', 'max:80'],
         ];
     }

@@ -28,6 +28,7 @@ import {
     setCalendarPageCache,
 } from '../../store/slices/academicSlice';
 import { sanitizeText, useActionLock } from '../../utils/security';
+import { usePermission } from '../../hooks/usePermission';
 
 const CATEGORY_TONES = {
     PKL: 'emerald',
@@ -127,6 +128,10 @@ function StatCardSkeleton() {
 
 export default function AkademikKalender({ serverToday = null }) {
     const dispatch = useDispatch();
+    const { can } = usePermission();
+    const canCreateAgenda = can('akademik.kalender.create');
+    const canEditAgenda = can('akademik.kalender.update');
+    const canDeleteAgenda = can('akademik.kalender.delete');
     const pagesCache = useSelector((state) => state.academic.calendarCache?.pages || {});
     const monthsCache = useSelector((state) => state.academic.calendarCache?.months || {});
     const detailsCache = useSelector((state) => state.academic.calendarCache?.details || {});
@@ -570,29 +575,36 @@ export default function AkademikKalender({ serverToday = null }) {
                 enableSorting: false,
                 cell: ({ row }) => (
                     <div className="inline-flex items-center gap-1">
-                        <button
-                            type="button"
-                            disabled={isLocked}
-                            onClick={() => openEditModal(row.original)}
-                            title="Edit Agenda"
-                            className="p-1.5 rounded-sm text-slate-400 hover:text-blue-700 hover:bg-blue-50 cursor-pointer disabled:opacity-50"
-                        >
-                            <Edit3 className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                            type="button"
-                            disabled={isLocked}
-                            onClick={() => setDeleteTarget(row.original)}
-                            title="Hapus Agenda"
-                            className="p-1.5 rounded-sm text-slate-400 hover:text-rose-700 hover:bg-rose-50 cursor-pointer disabled:opacity-50"
-                        >
-                            <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        {canEditAgenda && (
+                            <button
+                                type="button"
+                                disabled={isLocked}
+                                onClick={() => openEditModal(row.original)}
+                                title="Edit Agenda"
+                                className="p-1.5 rounded-sm text-slate-400 hover:text-blue-700 hover:bg-blue-50 cursor-pointer disabled:opacity-50"
+                            >
+                                <Edit3 className="w-3.5 h-3.5" />
+                            </button>
+                        )}
+                        {canDeleteAgenda && (
+                            <button
+                                type="button"
+                                disabled={isLocked}
+                                onClick={() => setDeleteTarget(row.original)}
+                                title="Hapus Agenda"
+                                className="p-1.5 rounded-sm text-slate-400 hover:text-rose-700 hover:bg-rose-50 cursor-pointer disabled:opacity-50"
+                            >
+                                <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                        )}
+                        {!canEditAgenda && !canDeleteAgenda && (
+                            <span className="text-[11px] text-slate-400">-</span>
+                        )}
                     </div>
                 ),
             },
         ],
-        [isLocked, detailsCache, majorOptions],
+        [isLocked, detailsCache, majorOptions, canEditAgenda, canDeleteAgenda],
     );
 
     const tableRows = currentTableEntry?.items || [];
@@ -745,9 +757,11 @@ export default function AkademikKalender({ serverToday = null }) {
                                         <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-blue-500" />Kegiatan</span>
                                         <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-rose-500" />Libur</span>
                                     </div>
-                                    <Button variant="primary" size="sm" leftIcon={Plus} onClick={() => openCreateModal(selectedDate)}>
-                                        Tambah Agenda
-                                    </Button>
+                                    {canCreateAgenda && (
+                                        <Button variant="primary" size="sm" leftIcon={Plus} onClick={() => openCreateModal(selectedDate)}>
+                                            Tambah Agenda
+                                        </Button>
+                                    )}
                                 </div>
                             </div>
 
@@ -839,9 +853,11 @@ export default function AkademikKalender({ serverToday = null }) {
                                     </p>
                                     <h3 className="font-bold text-slate-900 text-sm font-mono mt-0.5">{selectedDate}</h3>
                                 </div>
-                                <Button variant="soft-emerald" size="xs" leftIcon={Plus} onClick={() => openCreateModal(selectedDate)}>
-                                    Tambah
-                                </Button>
+                                {canCreateAgenda && (
+                                    <Button variant="soft-emerald" size="xs" leftIcon={Plus} onClick={() => openCreateModal(selectedDate)}>
+                                        Tambah
+                                    </Button>
+                                )}
                             </div>
 
                             {isMonthLoading ? (
@@ -862,24 +878,28 @@ export default function AkademikKalender({ serverToday = null }) {
                                             <div className="flex items-start justify-between gap-2">
                                                 <Badge tone={CATEGORY_TONES[ev.event_type] || 'slate'}>{ev.category_label}</Badge>
                                                 <div className="inline-flex items-center gap-1">
-                                                    <button
-                                                        type="button"
-                                                        disabled={isLocked}
-                                                        onClick={() => openEditModal(ev)}
-                                                        title="Edit Agenda"
-                                                        className="text-slate-400 hover:text-blue-600 cursor-pointer"
-                                                    >
-                                                        <Edit3 className="w-3.5 h-3.5" />
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        disabled={isLocked}
-                                                        onClick={() => setDeleteTarget(ev)}
-                                                        title="Hapus Agenda"
-                                                        className="text-slate-400 hover:text-rose-600 cursor-pointer"
-                                                    >
-                                                        <Trash2 className="w-3.5 h-3.5" />
-                                                    </button>
+                                                    {canEditAgenda && (
+                                                        <button
+                                                            type="button"
+                                                            disabled={isLocked}
+                                                            onClick={() => openEditModal(ev)}
+                                                            title="Edit Agenda"
+                                                            className="text-slate-400 hover:text-blue-600 cursor-pointer"
+                                                        >
+                                                            <Edit3 className="w-3.5 h-3.5" />
+                                                        </button>
+                                                    )}
+                                                    {canDeleteAgenda && (
+                                                        <button
+                                                            type="button"
+                                                            disabled={isLocked}
+                                                            onClick={() => setDeleteTarget(ev)}
+                                                            title="Hapus Agenda"
+                                                            className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                                                        >
+                                                            <Trash2 className="w-3.5 h-3.5" />
+                                                        </button>
+                                                    )}
                                                 </div>
                                             </div>
                                             <h4 className="font-bold text-slate-900 text-xs leading-snug">{ev.title}</h4>
@@ -963,11 +983,11 @@ export default function AkademikKalender({ serverToday = null }) {
                                 />
                             </>
                         )}
-                        actions={(
+                        actions={canCreateAgenda ? (
                             <Button variant="primary" size="sm" leftIcon={Plus} onClick={() => openCreateModal(selectedDate)}>
                                 Tambah Agenda
                             </Button>
-                        )}
+                        ) : null}
                         onResetFilters={() => {
                             setCategoryFilter('ALL');
                             setScopeFilter('ALL');

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
-import { Edit3, ShieldCheck, Users } from 'lucide-react';
+import { Edit3, RefreshCw, ShieldCheck, Users } from 'lucide-react';
 import AppLayout from '../../layouts/AppLayout';
 import PageHeader from '../../components/common/PageHeader';
 import StatCard from '../../components/common/StatCard';
@@ -12,11 +12,12 @@ import { invalidateRbacCache, setRbacCache, setRbacRoleDetailCache } from '../..
 
 export default function PengaturanRbac() {
     const dispatch = useDispatch();
-    const { loaded, roles, assignments, userOptions, permissionCatalog = [], summary, roleDetails } = useSelector(
+    const { loaded, roles, assignments, userAssignments = [], userOptions, permissionCatalog = [], summary, roleDetails } = useSelector(
         (state) => state.settings.rbacCache,
     );
 
     const [isLoading, setIsLoading] = useState(false);
+    const [isSyncingPersonnel, setIsSyncingPersonnel] = useState(false);
     const [assignModalOpen, setAssignModalOpen] = useState(false);
     const [roleModalOpen, setRoleModalOpen] = useState(false);
     const [editingRoleId, setEditingRoleId] = useState(null);
@@ -27,7 +28,7 @@ export default function PengaturanRbac() {
 
     const [assignForm, setAssignForm] = useState({
         user_id: '',
-        rbac_role_id: '',
+        rbac_role_ids: [],
         unit_scope: 'Semua Unit',
     });
 
@@ -60,7 +61,14 @@ export default function PengaturanRbac() {
     }, [fetchRbac]);
 
     const catalogKeys = useMemo(
-        () => new Set((permissionCatalog || []).flatMap((group) => group.permissions.map((p) => p.key))),
+        () =>
+            new Set(
+                (permissionCatalog || []).flatMap((group) =>
+                    Array.isArray(group.menus)
+                        ? group.menus.flatMap((m) => (m.features || []).map((f) => f.key))
+                        : (group.permissions || []).map((p) => p.key),
+                ),
+            ),
         [permissionCatalog],
     );
 
@@ -118,7 +126,9 @@ export default function PengaturanRbac() {
     };
 
     const toggleAllGroupPermissions = (group) => {
-        const keys = group.permissions.map((p) => p.key);
+        const keys = Array.isArray(group.menus)
+            ? group.menus.flatMap((m) => (m.features || []).map((f) => f.key))
+            : (group.permissions || []).map((p) => p.key);
         const allChecked = keys.every((k) => roleForm.permissions.includes(k));
         setRoleForm((prev) => ({
             ...prev,
@@ -128,8 +138,66 @@ export default function PengaturanRbac() {
         }));
     };
 
+    const toggleMenuPermissions = (menu, mode = 'all') => {
+        const features = menu.features || [];
+        const allKeys = features.map((f) => f.key);
+        if (mode === 'view') {
+            const viewKeys = features.filter((f) => f.action === 'view' || f.key.endsWith('.view')).map((f) => f.key);
+            setRoleForm((prev) => ({
+                ...prev,
+                permissions: Array.from(new Set([...prev.permissions.filter((p) => !allKeys.includes(p)), ...viewKeys])),
+            }));
+            return;
+        }
+        const allChecked = allKeys.every((k) => roleForm.permissions.includes(k));
+        setRoleForm((prev) => ({
+            ...prev,
+            permissions: allChecked
+                ? prev.permissions.filter((p) => !allKeys.includes(p))
+                : Array.from(new Set([...prev.permissions, ...allKeys])),
+        }));
+    };
+
+    const toggleAssignRole = (roleId) => {
+        const idNum = Number(roleId);
+        setAssignForm((prev) => ({
+            ...prev,
+            rbac_role_ids: prev.rbac_role_ids.includes(idNum)
+                ? prev.rbac_role_ids.filter((id) => id !== idNum)
+                : [...prev.rbac_role_ids, idNum],
+        }));
+    };
+
+    const handleSyncPersonnel = async () => {
+        setIsSyncingPersonnel(true);
+        try {
+            const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+            const res = await fetch('/pengaturan/rbac/sync-personnel', {
+                method: 'POST',
+                headers: {
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': csrf,
+                },
+            });
+            const json = await res.json();
+            if (!res.ok) {
+                toast.error(json.message || 'Gagal menyinkronkan akun guru & staf.');
+                return;
+            }
+            toast.success(json.message || 'Akun guru & staf disinkronkan.');
+            dispatch(invalidateRbacCache());
+            fetchRbac(true);
+        } finally {
+            setIsSyncingPersonnel(false);
+        }
+    };
+
     const handleAssign = async (e) => {
         e.preventDefault();
+        if (!assignForm.rbac_role_ids || assignForm.rbac_role_ids.length === 0) {
+            toast.error('Pilih minimal satu role untuk pengguna ini.');
+            return;
+        }
         const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
         const res = await fetch('/pengaturan/rbac/assign', {
             method: 'POST',
@@ -140,7 +208,7 @@ export default function PengaturanRbac() {
             },
             body: JSON.stringify({
                 user_id: Number(assignForm.user_id),
-                rbac_role_id: Number(assignForm.rbac_role_id),
+                rbac_role_ids: assignForm.rbac_role_ids,
                 unit_scope: assignForm.unit_scope,
             }),
         });
@@ -210,10 +278,10 @@ export default function PengaturanRbac() {
         fetchRbac(true);
     };
 
-    const handleRevoke = async (row) => {
-        if (!window.confirm(`Cabut role "${row.role_name}" dari "${row.user_name}"?`)) return;
+    const handleRevokeUser = async (row) => {
+        if (!window.confirm(`Cabut seluruh role dari "${row.user_name}"?`)) return;
         const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
-        const res = await fetch(`/pengaturan/rbac/assign/${row.id}`, {
+        const res = await fetch(`/pengaturan/rbac/users/${row.user_id}/roles`, {
             method: 'DELETE',
             headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf },
         });
@@ -222,7 +290,7 @@ export default function PengaturanRbac() {
             toast.error(json.message || 'Gagal mencabut role.');
             return;
         }
-        toast.success(json.message || 'Role dicabut.');
+        toast.success(json.message || 'Role pengguna dicabut.');
         dispatch(invalidateRbacCache());
         fetchRbac(true);
     };
@@ -263,25 +331,52 @@ export default function PengaturanRbac() {
                 ),
             },
             {
-                id: 'role_name',
-                accessorKey: 'role_name',
-                header: 'Role',
-                cell: ({ row }) => <span className="rounded-sm bg-indigo-100 px-2 py-0.5 text-xs font-semibold text-indigo-700 border border-indigo-100">{row.original.role_name}</span>,
+                id: 'roles',
+                accessorFn: (row) => (row.roles || []).map((r) => r.role_name).join(', '),
+                header: 'Role Aktif (Multi-Role)',
+                cell: ({ row }) => (
+                    <div className="flex flex-wrap gap-1">
+                        {(row.original.roles || []).map((r) => (
+                            <span
+                                key={r.rbac_role_id}
+                                className="rounded-sm bg-indigo-100 dark:bg-indigo-950/60 px-2 py-0.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/80"
+                            >
+                                {r.role_name}
+                            </span>
+                        ))}
+                    </div>
+                ),
             },
             {
                 id: 'unit_scope',
                 accessorKey: 'unit_scope',
                 header: 'Cakupan Unit',
-                cell: ({ row }) => <span className="text-xs text-slate-600">{row.original.unit_scope}</span>,
+                cell: ({ row }) => <span className="text-xs text-slate-600 dark:text-slate-300">{row.original.unit_scope}</span>,
             },
             {
                 id: 'actions',
                 header: 'Aksi',
                 enableSorting: false,
                 cell: ({ row }) => (
-                    <button type="button" onClick={() => handleRevoke(row.original)} className="rounded-sm border border-rose-600 px-2.5 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50 cursor-pointer">
-                        Cabut
-                    </button>
+                    <div className="inline-flex items-center gap-1.5">
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setAssignForm({
+                                    user_id: String(row.original.user_id),
+                                    rbac_role_ids: (row.original.rbac_role_ids || []).map(Number),
+                                    unit_scope: row.original.unit_scope || 'Semua Unit',
+                                });
+                                setAssignModalOpen(true);
+                            }}
+                            className="rounded-sm border border-emerald-600 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 cursor-pointer"
+                        >
+                            Edit Role
+                        </button>
+                        <button type="button" onClick={() => handleRevokeUser(row.original)} className="rounded-sm border border-rose-600 px-2.5 py-1 text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer">
+                            Cabut
+                        </button>
+                    </div>
                 ),
             },
         ],
@@ -296,16 +391,27 @@ export default function PengaturanRbac() {
                 description="Pengaturan peran pengguna dan matriks izin modul sistem terpadu."
                 actions={
                     <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            leftIcon={RefreshCw}
+                            loading={isSyncingPersonnel}
+                            onClick={handleSyncPersonnel}
+                        >
+                            Sinkronkan Akun Guru &amp; Staf
+                        </Button>
                         <Button type="button" variant="outline" onClick={openCreateRoleModal}>
                             + Buat Role Baru
                         </Button>
                         <Button
                             type="button"
                             onClick={() => {
+                                const firstUid = userOptions[0]?.id ? String(userOptions[0].id) : '';
+                                const existing = userAssignments.find((u) => String(u.user_id) === firstUid);
                                 setAssignForm({
-                                    user_id: userOptions[0]?.id ? String(userOptions[0].id) : '',
-                                    rbac_role_id: roles[0]?.id ? String(roles[0].id) : '',
-                                    unit_scope: 'Semua Unit',
+                                    user_id: firstUid,
+                                    rbac_role_ids: existing ? existing.rbac_role_ids.map(Number) : (roles[0]?.id ? [Number(roles[0].id)] : []),
+                                    unit_scope: existing?.unit_scope || 'Semua Unit',
                                 });
                                 setAssignModalOpen(true);
                             }}
@@ -374,46 +480,65 @@ export default function PengaturanRbac() {
             </div>
 
             <DataTable
-                title="Daftar Penugasan Role Pengguna"
-                subtitle="Pengguna aktif yang memiliki otorisasi modul."
+                title="Daftar Penugasan Multi-Role Pengguna"
+                subtitle="Satu akun dapat memiliki satu atau lebih role sekaligus (gabungan hak akses)."
                 columns={assignmentColumns}
-                data={assignments}
+                data={userAssignments.length > 0 ? userAssignments : assignments}
                 loading={isLoading && !loaded}
                 preferenceKey="pengaturan_rbac_columns"
                 persistColumns
             />
 
-            <Modal open={assignModalOpen} onClose={() => setAssignModalOpen(false)} title="Tetapkan Role Pengguna">
-                <form onSubmit={handleAssign} className="space-y-3">
+            <Modal open={assignModalOpen} onClose={() => setAssignModalOpen(false)} title="Kelola Multi-Role Pengguna">
+                <form onSubmit={handleAssign} className="space-y-4">
                     <Select
                         label="Pengguna"
                         required
                         value={assignForm.user_id}
-                        onChange={(e) => setAssignForm((f) => ({ ...f, user_id: e.target.value }))}
+                        onChange={(e) => {
+                            const uid = e.target.value;
+                            const existing = userAssignments.find((u) => String(u.user_id) === uid);
+                            setAssignForm((f) => ({
+                                ...f,
+                                user_id: uid,
+                                rbac_role_ids: existing ? existing.rbac_role_ids.map(Number) : [],
+                                unit_scope: existing?.unit_scope || f.unit_scope || 'Semua Unit',
+                            }));
+                        }}
                         options={userOptions.map((u) => ({
                             value: String(u.id),
                             label: `${u.name} (${u.email})`,
                         }))}
                     />
-                    <Select
-                        label="Role"
-                        required
-                        value={assignForm.rbac_role_id}
-                        onChange={(e) => setAssignForm((f) => ({ ...f, rbac_role_id: e.target.value }))}
-                        options={roles.map((r) => ({
-                            value: String(r.id),
-                            label: r.role_name,
-                        }))}
-                    />
+
+                    <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                            <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                                Pilih Role ({assignForm.rbac_role_ids.length} dipilih)
+                            </span>
+                            <span className="text-[11px] text-slate-500">Bisa centang lebih dari 1 role</span>
+                        </div>
+                        <div className="rounded-sm border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-950/30 p-3 space-y-2 max-h-56 overflow-y-auto">
+                            {roles.map((r) => (
+                                <Checkbox
+                                    key={r.id}
+                                    label={`${r.role_name} (${r.role_code})`}
+                                    checked={assignForm.rbac_role_ids.includes(Number(r.id))}
+                                    onChange={() => toggleAssignRole(r.id)}
+                                />
+                            ))}
+                        </div>
+                    </div>
+
                     <Input
                         label="Cakupan Unit"
                         required
                         value={assignForm.unit_scope}
                         onChange={(e) => setAssignForm((f) => ({ ...f, unit_scope: e.target.value }))}
                     />
-                    <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                    <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
                         <Button type="button" variant="outline" onClick={() => setAssignModalOpen(false)}>Batal</Button>
-                        <Button type="submit">Simpan</Button>
+                        <Button type="submit">Simpan Role Pengguna</Button>
                     </div>
                 </form>
             </Modal>
@@ -473,31 +598,91 @@ export default function PengaturanRbac() {
                             </div>
                         </div>
 
-                        <div className="max-h-64 overflow-y-auto rounded-sm border border-slate-200 p-3 grid grid-cols-1 md:grid-cols-2 gap-3 bg-slate-50/40">
+                        <div className="max-h-[420px] overflow-y-auto rounded-sm border border-slate-200 dark:border-slate-700 p-3 space-y-4 bg-slate-50/40 dark:bg-slate-950/40">
                             {permissionCatalog.map((group) => {
-                                const groupKeys = group.permissions.map((p) => p.key);
-                                const allSelected = groupKeys.every((k) => roleForm.permissions.includes(k));
+                                const groupKeys = Array.isArray(group.menus)
+                                    ? group.menus.flatMap((m) => (m.features || []).map((f) => f.key))
+                                    : (group.permissions || []).map((p) => p.key);
+                                const allSelected = groupKeys.length > 0 && groupKeys.every((k) => roleForm.permissions.includes(k));
+                                const selectedGroupCount = groupKeys.filter((k) => roleForm.permissions.includes(k)).length;
+                                const menus = Array.isArray(group.menus)
+                                    ? group.menus
+                                    : [{
+                                          menu_key: group.group,
+                                          menu: group.group,
+                                          submenu: 'Menu',
+                                          features: (group.permissions || []).map((p) => ({ key: p.key, label: p.label, action: 'manage' })),
+                                      }];
+
                                 return (
-                                    <div key={group.group} className="rounded-sm border border-slate-200 bg-white p-3 space-y-2">
-                                        <div className="flex items-center justify-between border-b border-slate-100 pb-1.5">
-                                            <span className="text-xs font-bold text-slate-800">{group.group}</span>
+                                    <div key={group.group} className="rounded-sm border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3 space-y-3">
+                                        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
+                                            <div className="flex items-center gap-2">
+                                                <span className="text-xs font-bold text-slate-900 dark:text-slate-100">{group.group}</span>
+                                                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                                                    {selectedGroupCount}/{groupKeys.length} fitur
+                                                </span>
+                                            </div>
                                             <button
                                                 type="button"
                                                 onClick={() => toggleAllGroupPermissions(group)}
-                                                className="text-[10px] font-semibold text-emerald-700 hover:underline cursor-pointer"
+                                                className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
                                             >
-                                                {allSelected ? 'Batal Semua' : 'Pilih Modul'}
+                                                {allSelected ? 'Batal Semua Modul' : 'Pilih Semua Modul'}
                                             </button>
                                         </div>
-                                        <div className="space-y-1.5">
-                                            {group.permissions.map((perm) => (
-                                                <Checkbox
-                                                    key={perm.key}
-                                                    label={perm.submenu ? `${perm.label} — ${perm.submenu}` : `${perm.label} (${perm.key})`}
-                                                    checked={roleForm.permissions.includes(perm.key)}
-                                                    onChange={() => togglePermission(perm.key)}
-                                                />
-                                            ))}
+
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                                            {menus.map((menu) => {
+                                                const features = menu.features || [];
+                                                const menuKeys = features.map((f) => f.key);
+                                                const menuSelected = menuKeys.filter((k) => roleForm.permissions.includes(k)).length;
+                                                const menuAll = menuKeys.length > 0 && menuSelected === menuKeys.length;
+                                                const hasViewOption = features.some((f) => f.action === 'view' || f.key.endsWith('.view'));
+
+                                                return (
+                                                    <div key={menu.menu_key || menu.menu} className="rounded-sm border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/30 p-2.5 space-y-2">
+                                                        <div className="flex items-center justify-between gap-2 border-b border-slate-200/60 dark:border-slate-800 pb-1.5">
+                                                            <div className="min-w-0">
+                                                                <p className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">{menu.menu}</p>
+                                                                <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                                                                    {menu.submenu} &bull; {menuSelected}/{menuKeys.length} aktif
+                                                                </p>
+                                                            </div>
+                                                            <div className="flex items-center gap-1.5 shrink-0">
+                                                                {hasViewOption && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => toggleMenuPermissions(menu, 'view')}
+                                                                        className="text-[10px] font-semibold text-sky-700 dark:text-sky-400 hover:underline cursor-pointer"
+                                                                        title="Hanya izinkan melihat halaman ini"
+                                                                    >
+                                                                        Lihat Saja
+                                                                    </button>
+                                                                )}
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => toggleMenuPermissions(menu, 'all')}
+                                                                    className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                                                                >
+                                                                    {menuAll ? 'Kosongkan' : 'Semua'}
+                                                                </button>
+                                                            </div>
+                                                        </div>
+
+                                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                                                            {features.map((feat) => (
+                                                                <Checkbox
+                                                                    key={feat.key}
+                                                                    label={feat.label}
+                                                                    checked={roleForm.permissions.includes(feat.key)}
+                                                                    onChange={() => togglePermission(feat.key)}
+                                                                />
+                                                            ))}
+                                                        </div>
+                                                    </div>
+                                                );
+                                            })}
                                         </div>
                                     </div>
                                 );
