@@ -8,9 +8,12 @@ use App\Models\Attendance;
 use App\Models\ClassStudent;
 use App\Models\Major;
 use App\Models\Person;
+use App\Models\RbacRole;
+use App\Models\RbacUserRole;
 use App\Models\SchoolClass;
 use App\Models\Semester;
 use App\Models\Subject;
+use App\Models\TeacherProfile;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
@@ -379,5 +382,170 @@ class LessonJournalAndBkFollowUpCrudTest extends TestCase
             ->assertJsonCount(16, 'scheduled_meetings')
             ->assertJsonPath('scheduled_meetings.0.isoDate', $today->toDateString())
             ->assertJsonPath('scheduled_meetings.1.isoDate', $expectedMeetingTwoDate);
+    }
+
+    public function test_schedule_list_scopes_teacher_to_own_today_schedules_and_allows_admin_all(): void
+    {
+        $adminUser = User::factory()->create(['name' => 'Admin Kurikulum', 'email' => 'admin.scope@smk.test']);
+        $teacherUser = User::factory()->create(['name' => 'Ustadz Ahmad Scope', 'email' => 'ahmad.scope@smk.test']);
+
+        $adminRole = RbacRole::query()->firstOrCreate(
+            ['role_code' => 'SUPER_ADMIN'],
+            ['role_name' => 'Super Admin', 'scope_label' => 'Semua Unit', 'permissions_json' => ['*']],
+        );
+        $teacherRole = RbacRole::query()->firstOrCreate(
+            ['role_code' => 'GURU_PENGAMPU'],
+            ['role_name' => 'Guru Pengampu', 'scope_label' => 'Terbatas', 'permissions_json' => ['presensi.mapel']],
+        );
+
+        RbacUserRole::query()->create([
+            'user_id' => $adminUser->id,
+            'rbac_role_id' => $adminRole->id,
+            'unit_scope' => 'Semua Unit',
+            'status' => 'ACTIVE',
+        ]);
+        RbacUserRole::query()->create([
+            'user_id' => $teacherUser->id,
+            'rbac_role_id' => $teacherRole->id,
+            'unit_scope' => 'Putra',
+            'status' => 'ACTIVE',
+        ]);
+
+        $teacherPerson = Person::factory()->create([
+            'person_type' => 'TEACHER',
+            'full_name' => 'Ustadz Ahmad Scope, S.Pd.',
+            'status' => 'ACTIVE',
+        ]);
+        TeacherProfile::query()->create([
+            'person_id' => $teacherPerson->id,
+            'teacher_category' => 'Guru Produktif',
+            'main_subject' => 'Pemrograman Web',
+            'role_title' => 'Guru Pengampu',
+            'sso_account' => 'ahmad.scope@smk.test',
+        ]);
+
+        $year = AcademicYear::query()->firstOrCreate(
+            ['is_active' => true],
+            [
+                'uuid' => (string) Str::uuid(),
+                'name' => '2026/2027',
+                'start_date' => '2026-07-13',
+                'end_date' => '2027-06-19',
+                'is_active' => true,
+                'status' => 'ACTIVE',
+            ],
+        );
+        $major = Major::query()->firstOrCreate(
+            ['code' => 'PPLG-SCP'],
+            ['uuid' => (string) Str::uuid(), 'name' => 'PPLG Scope', 'campus_scope' => 'Putra', 'head_name' => 'Kaprog', 'status' => 'ACTIVE'],
+        );
+        $class = SchoolClass::query()->firstOrCreate(
+            ['class_code' => 'X-PPLG-SCP'],
+            ['class_uuid' => (string) Str::uuid(), 'class_name' => 'X PPLG SCP', 'academic_year_id' => $year->id, 'major_id' => $major->id, 'grade_level' => '10', 'campus_unit' => 'Putra', 'homeroom_teacher_name' => 'Wali'],
+        );
+
+        $subToday = Subject::query()->firstOrCreate(
+            ['subject_code' => 'SCP-TODAY'],
+            ['subject_name' => 'Pemrograman Hari Ini', 'major_id' => $major->id, 'subject_type' => 'KEJURUAN', 'weekly_hours' => 4, 'lead_teacher_name' => 'Ustadz Ahmad Scope, S.Pd.'],
+        );
+        $subOtherDay = Subject::query()->firstOrCreate(
+            ['subject_code' => 'SCP-OTHERDAY'],
+            ['subject_name' => 'Pemrograman Hari Lain', 'major_id' => $major->id, 'subject_type' => 'KEJURUAN', 'weekly_hours' => 2, 'lead_teacher_name' => 'Ustadz Ahmad Scope, S.Pd.'],
+        );
+        $subOtherTeacher = Subject::query()->firstOrCreate(
+            ['subject_code' => 'SCP-OTHERTEACHER'],
+            ['subject_name' => 'Mapel Guru Lain', 'major_id' => $major->id, 'subject_type' => 'KEJURUAN', 'weekly_hours' => 2, 'lead_teacher_name' => 'Guru Lain'],
+        );
+
+        $nowJakarta = now('Asia/Jakarta');
+        $todayDayName = match ($nowJakarta->dayOfWeek) {
+            0 => 'Ahad',
+            1 => 'Senin',
+            2 => 'Selasa',
+            3 => 'Rabu',
+            4 => 'Kamis',
+            5 => 'Jumat',
+            6 => 'Sabtu',
+        };
+        $otherDayName = $todayDayName === 'Senin' ? 'Selasa' : 'Senin';
+
+        $todaySchedule = AcademicSchedule::query()->create([
+            'schedule_uuid' => (string) Str::uuid(),
+            'academic_year_id' => $year->id,
+            'class_id' => $class->id,
+            'subject_id' => $subToday->id,
+            'teacher_name' => 'Ustadz Ahmad Scope, S.Pd.',
+            'campus_unit' => 'Putra',
+            'day_name' => $todayDayName,
+            'jp_slot' => '1-2',
+            'time_range' => '07:30 - 09:00',
+            'jp_count' => 2,
+            'category' => 'KEJURUAN',
+            'room_name' => 'Lab 1',
+        ]);
+
+        $otherDaySchedule = AcademicSchedule::query()->create([
+            'schedule_uuid' => (string) Str::uuid(),
+            'academic_year_id' => $year->id,
+            'class_id' => $class->id,
+            'subject_id' => $subOtherDay->id,
+            'teacher_name' => 'Ustadz Ahmad Scope, S.Pd.',
+            'campus_unit' => 'Putra',
+            'day_name' => $otherDayName,
+            'jp_slot' => '3-4',
+            'time_range' => '09:30 - 11:00',
+            'jp_count' => 2,
+            'category' => 'KEJURUAN',
+            'room_name' => 'Lab 2',
+        ]);
+
+        $otherTeacherSchedule = AcademicSchedule::query()->create([
+            'schedule_uuid' => (string) Str::uuid(),
+            'academic_year_id' => $year->id,
+            'class_id' => $class->id,
+            'subject_id' => $subOtherTeacher->id,
+            'teacher_name' => 'Guru Lain',
+            'campus_unit' => 'Putra',
+            'day_name' => $todayDayName,
+            'jp_slot' => '5-6',
+            'time_range' => '11:00 - 12:30',
+            'jp_count' => 2,
+            'category' => 'KEJURUAN',
+            'room_name' => 'Lab 3',
+        ]);
+
+        // Guru melihat semua jadwal miliknya pada semua hari (hari ini + hari lain), tidak melihat guru lain
+        $teacherRes = $this->actingAs($teacherUser)
+            ->getJson('/presensi/mapel/records?per_page=50')
+            ->assertOk()
+            ->assertJsonPath('scope.mode', 'TEACHER_OWN')
+            ->assertJsonPath('summary.total_schedules', 2);
+
+        $teacherIds = collect($teacherRes->json('data'))->pluck('id')->all();
+        $this->assertContains($todaySchedule->id, $teacherIds);
+        $this->assertContains($otherDaySchedule->id, $teacherIds);
+        $this->assertNotContains($otherTeacherSchedule->id, $teacherIds);
+
+        // Guru bisa mengakses matrix jadwal miliknya di hari lain, tetapi tidak bisa mengakses jadwal guru lain
+        $this->actingAs($teacherUser)
+            ->getJson("/presensi/mapel/SCP-OTHERDAY/matrix?schedule_id={$otherDaySchedule->id}")
+            ->assertOk()
+            ->assertJsonPath('subject_info.scheduleId', $otherDaySchedule->id);
+
+        $this->actingAs($teacherUser)
+            ->getJson("/presensi/mapel/SCP-OTHERTEACHER/matrix?schedule_id={$otherTeacherSchedule->id}")
+            ->assertOk()
+            ->assertJsonPath('subject_info.scheduleId', null);
+
+        // Admin tetap melihat semua jadwal
+        $adminRes = $this->actingAs($adminUser)
+            ->getJson('/presensi/mapel/records?per_page=50')
+            ->assertOk()
+            ->assertJsonPath('scope.mode', 'ALL');
+
+        $adminIds = collect($adminRes->json('data'))->pluck('id')->all();
+        $this->assertContains($todaySchedule->id, $adminIds);
+        $this->assertContains($otherDaySchedule->id, $adminIds);
+        $this->assertContains($otherTeacherSchedule->id, $adminIds);
     }
 }

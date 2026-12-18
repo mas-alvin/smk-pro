@@ -46,7 +46,11 @@ class LessonJournalController extends Controller
 
     public function schedules(Request $request): JsonResponse
     {
-        $result = $this->service->getSchedules($request->only(['per_page', 'search', 'campus', 'major']));
+        $result = $this->service->getSchedules(
+            $request->only(['per_page', 'search', 'campus', 'major']),
+            $request->user(),
+            session('sso_roles', []),
+        );
         $paginator = $result['paginator'];
 
         $items = collect($paginator->items())->map(fn (AcademicSchedule $s): array => [
@@ -74,12 +78,18 @@ class LessonJournalController extends Controller
                 'total' => $paginator->total(),
             ],
             'summary' => $result['summary'],
+            'scope' => $result['scope'] ?? null,
         ]);
     }
 
     public function subjectMeetings(Request $request, string $code): JsonResponse
     {
-        $result = $this->service->getSubjectMeetings($code, $request->only(['per_page']));
+        $result = $this->service->getSubjectMeetings(
+            $code,
+            $request->only(['per_page']),
+            $request->user(),
+            session('sso_roles', []),
+        );
         $paginator = $result['paginator'];
 
         $items = collect($paginator->items())->map(fn (LessonMeeting $m): array => [
@@ -145,7 +155,13 @@ class LessonJournalController extends Controller
     {
         $scheduleId = $request->filled('schedule_id') ? (int) $request->integer('schedule_id') : null;
 
-        return response()->json($this->service->getSubjectMatrix($code, $scheduleId, $request->user()?->id));
+        return response()->json($this->service->getSubjectMatrix(
+            $code,
+            $scheduleId,
+            $request->user()?->id,
+            $request->user(),
+            session('sso_roles', []),
+        ));
     }
 
     public function saveMeetingAttendance(StoreJournalAttendanceRequest $request, LessonMeeting $meeting): JsonResponse

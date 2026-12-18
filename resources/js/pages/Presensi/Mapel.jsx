@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { useDispatch, useSelector } from 'react-redux';
-import { ArrowRight, BarChart3, BookOpen, CheckCircle2, Clock, Radio, Users } from 'lucide-react';
+import { ArrowRight, BarChart3, BookOpen, Calendar, CheckCircle2, Clock, Radio, Users } from 'lucide-react';
 import { toast } from 'react-toastify';
 import AppLayout from '../../layouts/AppLayout';
 import PageHeader from '../../components/common/PageHeader';
@@ -12,8 +12,10 @@ import { setLessonSchedulePageCache } from '../../store/slices/attendanceSlice';
 
 export default function PresensiMapel() {
     const dispatch = useDispatch();
+    const { auth } = usePage().props;
     const cachedPages = useSelector((state) => state.attendance?.lessonScheduleCache?.pages || {});
     const summary = useSelector((state) => state.attendance?.lessonScheduleCache?.summary || {});
+    const scope = useSelector((state) => state.attendance?.lessonScheduleCache?.scope || null);
 
     const [campusFilter, setCampusFilter] = useState('all');
     const [majorFilter, setMajorFilter] = useState('all');
@@ -25,7 +27,10 @@ export default function PresensiMapel() {
     const abortRef = useRef(null);
     const seqRef = useRef(0);
 
-    const cacheKey = useMemo(() => `MAPEL|${campusFilter}|${majorFilter}|${page}|${perPage}|${searchQuery}`, [campusFilter, majorFilter, page, perPage, searchQuery]);
+    const cacheKey = useMemo(
+        () => `MAPEL|${auth?.user?.id || 'guest'}|${campusFilter}|${majorFilter}|${page}|${perPage}|${searchQuery}`,
+        [auth?.user?.id, campusFilter, majorFilter, page, perPage, searchQuery],
+    );
     const activePageData = cachedPages[cacheKey];
     const items = activePageData?.items || [];
     const meta = activePageData?.meta || { current_page: 1, last_page: 1, per_page: perPage, total: 0 };
@@ -59,6 +64,7 @@ export default function PresensiMapel() {
                     items: json.data || [],
                     meta: json.meta || { current_page: page, last_page: 1, per_page: perPage, total: 0 },
                     summary: json.summary || {},
+                    scope: json.scope ?? null,
                 }),
             );
         } catch (err) {
@@ -233,9 +239,37 @@ export default function PresensiMapel() {
                 <StatCard title="JURNAL DIFINALISASI" value={summary.finalized_meetings ?? 0} unit="Sesi" subtitle="Terverifikasi pengampu" color="orange" icon={CheckCircle2} />
             </div>
 
+            {scope?.mode === 'TEACHER_OWN' && (
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-sm border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200">
+                    <div className="flex items-center gap-2.5">
+                        <Calendar className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
+                        <div>
+                            <span className="font-bold">Mode Jadwal Guru Pengampu</span>
+                            <span className="mx-1.5 text-emerald-500">•</span>
+                            <span>
+                                Menampilkan seluruh mata pelajaran &amp; jadwal mengajar yang diampu oleh{' '}
+                                <strong>{scope.teacher_name || auth?.user?.name}</strong> (semua hari).
+                            </span>
+                        </div>
+                    </div>
+                    <Badge variant="success" size="sm">
+                        Jadwal Saya
+                    </Badge>
+                </div>
+            )}
+
             <DataTable
                 title="Daftar Mata Pelajaran & Realisasi Pertemuan"
-                subtitle="Klik Matriks P1–P16 atau langsung masuk ke Jurnal Pertemuan terakhir."
+                subtitle={
+                    scope?.mode === 'TEACHER_OWN'
+                        ? 'Menampilkan seluruh jadwal mata pelajaran yang Anda ampu pada semua hari. Klik Matriks P1–P16 atau langsung masuk ke Jurnal Pertemuan.'
+                        : 'Klik Matriks P1–P16 atau langsung masuk ke Jurnal Pertemuan terakhir.'
+                }
+                emptyText={
+                    scope?.mode === 'TEACHER_OWN'
+                        ? 'Belum ada jadwal mengajar yang ditugaskan untuk Anda.'
+                        : 'Tidak ada jadwal mata pelajaran ditemukan.'
+                }
                 countLabel="Jadwal"
                 searchPlaceholder="Cari kode, mapel, guru, kelas..."
                 data={filteredData}

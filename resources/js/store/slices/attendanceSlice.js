@@ -9,7 +9,7 @@ const initialState = {
     lessonScheduleCache: { pages: {}, summary: {} },
     lessonMeetingCache: { bySubject: {}, meetingDetail: {} },
     bkFollowUpCache: { pages: {}, details: {}, summary: {}, studentOptions: [] },
-    dashboardLiveCache: { loaded: false, metrics: null, recentActivities: null, recentStudents: null },
+    dashboardLiveCache: { byPeriod: {} },
     dashboardMetrics: {
         total_students: 108,
         boarders_count: 86,
@@ -754,9 +754,10 @@ const attendanceSlice = createSlice({
             if (action.payload?.summary) state.notificationCache.summary = action.payload.summary;
         },
         setLessonSchedulePageCache(state, action) {
-            const { cacheKey, items, meta, summary } = action.payload;
+            const { cacheKey, items, meta, summary, scope } = action.payload;
             state.lessonScheduleCache.pages[cacheKey] = { items, meta };
             if (summary) state.lessonScheduleCache.summary = summary;
+            if (scope !== undefined) state.lessonScheduleCache.scope = scope;
         },
         setLessonMeetingListCache(state, action) {
             const { subjectCode, items, meta, schedules, summary } = action.payload;
@@ -793,11 +794,10 @@ const attendanceSlice = createSlice({
             if (action.payload?.summary) state.bkFollowUpCache.summary = action.payload.summary;
         },
         setDashboardLiveCache(state, action) {
-            state.dashboardLiveCache = {
+            const period = action.payload?.period || '1m';
+            state.dashboardLiveCache.byPeriod[period] = {
                 loaded: true,
-                metrics: action.payload.metrics || null,
-                recentActivities: action.payload.recentActivities || [],
-                recentStudents: action.payload.recentStudents || [],
+                ...action.payload,
             };
         },
     },

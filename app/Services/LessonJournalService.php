@@ -10,6 +10,8 @@ use App\Models\JournalAttendanceLabel;
 use App\Models\JournalLabel;
 use App\Models\LessonMeeting;
 use App\Models\Person;
+use App\Models\RbacUserRole;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -23,14 +25,182 @@ class LessonJournalService
     public function __construct(private readonly AttendanceCalendarGuardService $calendarGuard) {}
 
     /**
+     * @param  array<int, mixed>  $ssoRoles
      * @return array<string, mixed>
      */
-    public function getSchedules(array $filters): array
+    public function resolveScheduleScope(?User $user, array $ssoRoles = []): array
+    {
+        if (! $user) {
+            return [
+                'mode' => 'ALL',
+                'is_admin' => true,
+                'teacher_name' => null,
+                'teacher_names' => [],
+                'base_names' => [],
+                'day_aliases' => [],
+                'today_label' => null,
+                'today_date' => null,
+            ];
+        }
+
+        $activeRoles = RbacUserRole::query()
+            ->with('role:id,role_code,role_name')
+            ->where('user_id', $user->id)
+            ->where('status', 'ACTIVE')
+            ->get();
+
+        if ($activeRoles->isEmpty() && empty($ssoRoles)) {
+            return [
+                'mode' => 'ALL',
+                'is_admin' => true,
+                'teacher_name' => null,
+                'teacher_names' => [],
+                'base_names' => [],
+                'day_aliases' => [],
+                'today_label' => null,
+                'today_date' => null,
+            ];
+        }
+
+        $adminCodes = ['SUPER_ADMIN', 'SYS_ADMIN', 'ADMIN_PUSAT', 'WAKA_KESISWAAN'];
+        $adminKeywords = ['admin', 'operator', 'sys_admin', 'waka', 'kepala', 'kurikulum', 'kesiswaan'];
+
+        $isAdmin = $activeRoles->contains(function (RbacUserRole $assignment) use ($adminCodes, $adminKeywords): bool {
+            $code = strtoupper(trim((string) ($assignment->role?->role_code ?? '')));
+            if (in_array($code, $adminCodes, true)) {
+                return true;
+            }
+
+            $name = strtolower(trim((string) ($assignment->role?->role_name ?? '')));
+
+            return collect($adminKeywords)->contains(fn (string $kw) => str_contains($name, $kw));
+        });
+
+        if (! $isAdmin && ! empty($ssoRoles)) {
+            $isAdmin = collect($ssoRoles)->contains(function (mixed $role) use ($adminKeywords): bool {
+                $raw = is_array($role)
+                    ? strtolower(trim((string) ($role['name'] ?? $role['code'] ?? '')))
+                    : strtolower(trim((string) $role));
+
+                return $raw !== '' && collect($adminKeywords)->contains(fn (string $kw) => str_contains($raw, $kw));
+            });
+        }
+
+        if ($isAdmin) {
+            return [
+                'mode' => 'ALL',
+                'is_admin' => true,
+                'teacher_name' => null,
+                'teacher_names' => [],
+                'base_names' => [],
+                'day_aliases' => [],
+                'today_label' => null,
+                'today_date' => null,
+            ];
+        }
+
+        $email = strtolower(trim((string) $user->email));
+        $userName = trim((string) $user->name);
+
+        $teacherPerson = Person::query()
+            ->select(['id', 'full_name'])
+            ->where('person_type', 'TEACHER')
+            ->where('status', 'ACTIVE')
+            ->when(
+                $email !== '',
+                fn (Builder $q) => $q->whereHas('teacherProfile', fn (Builder $tp) => $tp->whereRaw('LOWER(sso_account) = ?', [$email])),
+                fn (Builder $q) => $q->whereRaw('1 = 0'),
+            )
+            ->first();
+
+        if (! $teacherPerson && $userName !== '') {
+            $teacherPerson = Person::query()
+                ->select(['id', 'full_name'])
+                ->where('person_type', 'TEACHER')
+                ->where('status', 'ACTIVE')
+                ->whereRaw('LOWER(TRIM(full_name)) = ?', [strtolower($userName)])
+                ->first();
+        }
+
+        $exactNames = [];
+        $baseNames = [];
+
+        foreach ([$userName, trim((string) ($teacherPerson?->full_name ?? ''))] as $candidate) {
+            $lower = strtolower($candidate);
+            if ($lower === '') {
+                continue;
+            }
+            $exactNames[] = $lower;
+            $base = trim(explode(',', $lower)[0]);
+            if (mb_strlen($base) >= 3) {
+                $baseNames[] = $base;
+            }
+        }
+
+        $now = Carbon::now('Asia/Jakarta');
+        [$todayLabel, $dayAliases] = match ($now->dayOfWeek) {
+            0 => ['Ahad / Minggu', ['ahad', 'minggu']],
+            1 => ['Senin', ['senin']],
+            2 => ['Selasa', ['selasa']],
+            3 => ['Rabu', ['rabu']],
+            4 => ['Kamis', ['kamis']],
+            5 => ['Jumat', ['jumat', "jum'at"]],
+            6 => ['Sabtu', ['sabtu']],
+        };
+
+        return [
+            'mode' => 'TEACHER_OWN',
+            'is_admin' => false,
+            'teacher_name' => $teacherPerson?->full_name ?? $user->name,
+            'teacher_names' => array_values(array_unique($exactNames)),
+            'base_names' => array_values(array_unique($baseNames)),
+            'day_aliases' => $dayAliases,
+            'today_label' => $todayLabel,
+            'today_date' => $now->toDateString(),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $scope
+     */
+    private function applyScheduleScope(Builder $query, array $scope): Builder
+    {
+        if (($scope['mode'] ?? 'ALL') !== 'TEACHER_OWN') {
+            return $query;
+        }
+
+        $teacherNames = $scope['teacher_names'] ?? [];
+        $baseNames = $scope['base_names'] ?? [];
+
+        if (empty($teacherNames) && empty($baseNames)) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query
+            ->where(function (Builder $tq) use ($teacherNames, $baseNames): void {
+                if (! empty($teacherNames)) {
+                    $tq->whereIn(DB::raw('LOWER(TRIM(teacher_name))'), $teacherNames);
+                }
+
+                foreach ($baseNames as $baseName) {
+                    $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $baseName);
+                    $tq->orWhereRaw('LOWER(TRIM(teacher_name)) = ?', [$baseName])
+                        ->orWhereRaw('LOWER(TRIM(teacher_name)) LIKE ?', [$escaped.',%']);
+                }
+            });
+    }
+
+    /**
+     * @param  array<int, mixed>  $ssoRoles
+     * @return array<string, mixed>
+     */
+    public function getSchedules(array $filters, ?User $user = null, array $ssoRoles = []): array
     {
         $perPage = min(200, max(10, (int) ($filters['per_page'] ?? 10)));
         $search = trim((string) ($filters['search'] ?? ''));
         $campus = (string) ($filters['campus'] ?? 'all');
         $major = trim((string) ($filters['major'] ?? 'all'));
+        $scope = $this->resolveScheduleScope($user, $ssoRoles);
 
         $query = AcademicSchedule::query()
             ->select([
@@ -49,7 +219,11 @@ class LessonJournalService
                 'schoolClass.major:id,code,name',
                 'subject:id,subject_code,subject_name,subject_type,weekly_hours',
             ])
-            ->withCount('lessonMeetings')
+            ->withCount('lessonMeetings');
+
+        $this->applyScheduleScope($query, $scope);
+
+        $query
             ->when($campus !== 'all', fn ($q) => $q->where('campus_unit', $campus))
             ->when($major !== '' && $major !== 'all', fn ($q) => $q->whereHas('schoolClass.major', fn ($mq) => $mq->where('code', $major)))
             ->when($search !== '', fn ($q) => $q->where(function ($sub) use ($search): void {
@@ -60,28 +234,55 @@ class LessonJournalService
 
         $paginator = $query->paginate($perPage);
 
-        return [
-            'paginator' => $paginator,
-            'summary' => [
+        if ($scope['mode'] === 'TEACHER_OWN') {
+            $scopedScheduleIds = $this->applyScheduleScope(AcademicSchedule::query(), $scope)->pluck('id');
+            $summary = [
+                'total_schedules' => $scopedScheduleIds->count(),
+                'total_meetings' => $scopedScheduleIds->isEmpty()
+                    ? 0
+                    : LessonMeeting::query()->whereIn('schedule_id', $scopedScheduleIds)->count(),
+                'finalized_meetings' => $scopedScheduleIds->isEmpty()
+                    ? 0
+                    : LessonMeeting::query()->whereIn('schedule_id', $scopedScheduleIds)->where('status', 'FINALIZED')->count(),
+            ];
+        } else {
+            $summary = [
                 'total_schedules' => AcademicSchedule::query()->count(),
                 'total_meetings' => LessonMeeting::query()->count(),
                 'finalized_meetings' => LessonMeeting::query()->where('status', 'FINALIZED')->count(),
+            ];
+        }
+
+        return [
+            'paginator' => $paginator,
+            'summary' => $summary,
+            'scope' => [
+                'mode' => $scope['mode'],
+                'is_admin' => $scope['is_admin'],
+                'teacher_name' => $scope['teacher_name'],
+                'today_label' => $scope['today_label'],
+                'today_date' => $scope['today_date'],
             ],
         ];
     }
 
     /**
+     * @param  array<int, mixed>  $ssoRoles
      * @return array<string, mixed>
      */
-    public function getSubjectMeetings(string $subjectCode, array $filters): array
+    public function getSubjectMeetings(string $subjectCode, array $filters, ?User $user = null, array $ssoRoles = []): array
     {
         $perPage = min(200, max(10, (int) ($filters['per_page'] ?? 10)));
+        $scope = $this->resolveScheduleScope($user, $ssoRoles);
 
-        $schedules = AcademicSchedule::query()
+        $schedulesQuery = AcademicSchedule::query()
             ->select(['id', 'class_id', 'subject_id', 'teacher_name', 'campus_unit', 'day_name', 'time_range', 'room_name'])
             ->with(['schoolClass:id,class_name', 'subject:id,subject_code,subject_name'])
-            ->whereHas('subject', fn ($q) => $q->where('subject_code', $subjectCode))
-            ->get();
+            ->whereHas('subject', fn ($q) => $q->where('subject_code', $subjectCode));
+
+        $this->applyScheduleScope($schedulesQuery, $scope);
+
+        $schedules = $schedulesQuery->get();
 
         $scheduleIds = $schedules->pluck('id')->all();
 
@@ -114,11 +315,14 @@ class LessonJournalService
     }
 
     /**
+     * @param  array<int, mixed>  $ssoRoles
      * @return array<string, mixed>
      */
-    public function getSubjectMatrix(string $subjectCode, ?int $scheduleId = null, ?int $userId = null): array
+    public function getSubjectMatrix(string $subjectCode, ?int $scheduleId = null, ?int $userId = null, ?User $user = null, array $ssoRoles = []): array
     {
-        $schedule = AcademicSchedule::query()
+        $scope = $this->resolveScheduleScope($user, $ssoRoles);
+
+        $scheduleQuery = AcademicSchedule::query()
             ->select(['id', 'academic_year_id', 'class_id', 'subject_id', 'teacher_name', 'campus_unit', 'day_name', 'time_range', 'jp_count', 'room_name'])
             ->with([
                 'academicYear:id,name',
@@ -130,8 +334,11 @@ class LessonJournalService
                 $scheduleId !== null,
                 fn ($q) => $q->where('id', $scheduleId),
                 fn ($q) => $q->whereHas('subject', fn ($sq) => $sq->where('subject_code', $subjectCode)),
-            )
-            ->first();
+            );
+
+        $this->applyScheduleScope($scheduleQuery, $scope);
+
+        $schedule = $scheduleQuery->first();
 
         if (! $schedule) {
             return [
