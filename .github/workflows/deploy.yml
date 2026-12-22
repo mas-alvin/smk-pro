@@ -53,9 +53,10 @@ jobs:
             git pull origin main
 
             cd /var/www/smart-smk/docker
-            docker compose exec -T -u root smk-pro chown -R www-data:www-data public/build
-            docker compose exec -T smk-pro composer install --no-dev --optimize-autoloader --no-interaction
-            docker compose exec -T smk-pro php artisan migrate --force
-            docker compose exec -T smk-pro php artisan optimize:clear
-            docker compose exec -T smk-pro php artisan optimize
-            docker compose restart smk-pro-scheduler
+            COMPOSE="docker compose --env-file .env.docker -f docker-compose.yml -f docker-compose.prod.yml"
+            $COMPOSE exec -T -u root smk-pro chown -R www-data:www-data public/build
+            $COMPOSE exec -T smk-pro composer install --no-dev --optimize-autoloader --no-interaction
+            $COMPOSE exec -T smk-pro php artisan migrate --force
+            $COMPOSE exec -T smk-pro php artisan optimize:clear
+            $COMPOSE exec -T smk-pro php artisan optimize
+            $COMPOSE restart smk-pro-scheduler
