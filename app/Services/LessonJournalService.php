@@ -202,35 +202,61 @@ class LessonJournalService
         $major = trim((string) ($filters['major'] ?? 'all'));
         $scope = $this->resolveScheduleScope($user, $ssoRoles);
 
-        $query = AcademicSchedule::query()
-            ->select([
-                'id',
-                'class_id',
-                'subject_id',
-                'teacher_name',
-                'campus_unit',
-                'day_name',
-                'time_range',
-                'jp_count',
-                'room_name',
-            ])
-            ->with([
-                'schoolClass:id,class_name,students_count,major_id',
-                'schoolClass.major:id,code,name',
-                'subject:id,subject_code,subject_name,subject_type,weekly_hours',
-            ])
-            ->withCount('lessonMeetings');
+        $meetingCountSubquery = DB::table('lesson_meetings')
+            ->selectRaw('schedule_id, COUNT(*) as meetings_count')
+            ->groupBy('schedule_id');
 
-        $this->applyScheduleScope($query, $scope);
+        $query = DB::table('academic_schedules as s')
+            ->join('subjects as sub', 'sub.id', '=', 's.subject_id')
+            ->join('school_classes as sc', 'sc.id', '=', 's.class_id')
+            ->leftJoin('majors as m', 'm.id', '=', 'sc.major_id')
+            ->leftJoinSub($meetingCountSubquery, 'lmc', fn ($join) => $join->on('lmc.schedule_id', '=', 's.id'))
+            ->select([
+                's.id',
+                'sub.subject_code',
+                'sub.subject_name',
+                'sub.subject_type',
+                'sub.weekly_hours',
+                'm.code as major_code',
+                'sc.class_name',
+                'sc.students_count',
+                's.teacher_name',
+                's.campus_unit',
+                's.day_name',
+                's.time_range',
+                's.jp_count',
+                's.room_name',
+                DB::raw('COALESCE(lmc.meetings_count, 0) as lesson_meetings_count'),
+            ]);
+
+        if (($scope['mode'] ?? 'ALL') === 'TEACHER_OWN') {
+            $teacherNames = $scope['teacher_names'] ?? [];
+            $baseNames = $scope['base_names'] ?? [];
+            if (empty($teacherNames) && empty($baseNames)) {
+                $query->whereRaw('1 = 0');
+            } else {
+                $query->where(function ($tq) use ($teacherNames, $baseNames): void {
+                    if (! empty($teacherNames)) {
+                        $tq->whereIn(DB::raw('LOWER(TRIM(s.teacher_name))'), $teacherNames);
+                    }
+                    foreach ($baseNames as $baseName) {
+                        $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $baseName);
+                        $tq->orWhereRaw('LOWER(TRIM(s.teacher_name)) = ?', [$baseName])
+                            ->orWhereRaw('LOWER(TRIM(s.teacher_name)) LIKE ?', [$escaped.',%']);
+                    }
+                });
+            }
+        }
 
         $query
-            ->when($campus !== 'all', fn ($q) => $q->where('campus_unit', $campus))
-            ->when($major !== '' && $major !== 'all', fn ($q) => $q->whereHas('schoolClass.major', fn ($mq) => $mq->where('code', $major)))
+            ->when($campus !== 'all', fn ($q) => $q->where('s.campus_unit', $campus))
+            ->when($major !== '' && $major !== 'all', fn ($q) => $q->where('m.code', $major))
             ->when($search !== '', fn ($q) => $q->where(function ($sub) use ($search): void {
-                $sub->whereHas('subject', fn ($sq) => $sq->where('subject_name', 'like', "%{$search}%")->orWhere('subject_code', 'like', "%{$search}%"))
-                    ->orWhere('teacher_name', 'like', "%{$search}%");
+                $sub->where('sub.subject_name', 'like', "%{$search}%")
+                    ->orWhere('sub.subject_code', 'like', "%{$search}%")
+                    ->orWhere('s.teacher_name', 'like', "%{$search}%");
             }))
-            ->orderBy('id');
+            ->orderBy('s.id');
 
         $paginator = $query->paginate($perPage);
 
@@ -323,7 +349,21 @@ class LessonJournalService
         $scope = $this->resolveScheduleScope($user, $ssoRoles);
 
         $scheduleQuery = AcademicSchedule::query()
-            ->select(['id', 'academic_year_id', 'class_id', 'subject_id', 'teacher_name', 'campus_unit', 'day_name', 'time_range', 'jp_count', 'room_name'])
+            ->select([
+                'id',
+                'academic_year_id',
+                'class_id',
+                'subject_id',
+                'teacher_name',
+                'campus_unit',
+                'day_name',
+                'time_range',
+                'jp_count',
+                'total_meetings',
+                'uts_meeting_number',
+                'uas_meeting_number',
+                'room_name',
+            ])
             ->with([
                 'academicYear:id,name',
                 'schoolClass:id,class_name,major_id',
@@ -354,6 +394,9 @@ class LessonJournalService
                     'dayTime' => '-',
                     'dayName' => '-',
                     'jp' => 2,
+                    'totalMeetings' => 16,
+                    'utsMeetingNumber' => 8,
+                    'uasMeetingNumber' => 16,
                     'scheduleId' => null,
                 ],
                 'meetings' => [],
@@ -367,8 +410,12 @@ class LessonJournalService
             ];
         }
 
+        $totalMeetings = max(1, min(40, (int) ($schedule->total_meetings ?? 16)));
+        $utsMeetingNumber = $schedule->uts_meeting_number ? (int) $schedule->uts_meeting_number : null;
+        $uasMeetingNumber = $schedule->uas_meeting_number ? (int) $schedule->uas_meeting_number : null;
+
         $meetings = LessonMeeting::query()
-            ->select(['id', 'meeting_number', 'meeting_date', 'journal_topic', 'status'])
+            ->select(['id', 'meeting_number', 'meeting_date', 'journal_topic', 'status', 'teacher_status', 'substitute_teacher_name', 'teacher_notes'])
             ->where('schedule_id', $schedule->id)
             ->orderBy('meeting_number')
             ->get();
@@ -404,10 +451,10 @@ class LessonJournalService
             $students,
         );
 
-        $roster = $students->map(function (ClassStudent $cs) use ($meetingMap, $entryLookup, $labelByStudentMeeting): array {
+        $roster = $students->map(function (ClassStudent $cs) use ($meetingMap, $entryLookup, $labelByStudentMeeting, $totalMeetings): array {
             $marks = [];
             $meetingLabels = [];
-            for ($num = 1; $num <= 16; $num++) {
+            for ($num = 1; $num <= $totalMeetings; $num++) {
                 $m = $meetingMap->get($num);
                 $marks[] = $m ? ($entryLookup[$cs->person_id][$m->id] ?? '-') : '-';
                 $meetingLabels[] = $labelByStudentMeeting[$cs->person_id][$num] ?? [];
@@ -429,11 +476,14 @@ class LessonJournalService
             'fullDate' => $m->meeting_date?->translatedFormat('d M Y') ?? '-',
             'topic' => $m->journal_topic,
             'status' => $m->status,
+            'teacher_status' => $m->teacher_status ?? 'HADIR',
+            'substitute_teacher_name' => $m->substitute_teacher_name,
+            'teacher_notes' => $m->teacher_notes,
         ])->values()->all();
 
         $todayStr = now()->toDateString();
         $scheduledMeetings = [];
-        for ($num = 1; $num <= 16; $num++) {
+        for ($num = 1; $num <= $totalMeetings; $num++) {
             $saved = $meetingMap->get($num);
             $dateCarbon = $saved?->meeting_date
                 ? Carbon::parse($saved->meeting_date)->startOfDay()
@@ -463,6 +513,9 @@ class LessonJournalService
                 'dayTime' => "{$schedule->day_name} / {$schedule->time_range} WIB",
                 'dayName' => $schedule->day_name,
                 'jp' => $schedule->subject?->weekly_hours ?? $schedule->jp_count ?? 2,
+                'totalMeetings' => $totalMeetings,
+                'utsMeetingNumber' => $utsMeetingNumber,
+                'uasMeetingNumber' => $uasMeetingNumber,
                 'scheduleId' => $schedule->id,
             ],
             'meetings' => $meetingList,
@@ -480,10 +533,42 @@ class LessonJournalService
     {
         $meeting = DB::transaction(function () use ($data): LessonMeeting {
             $schedule = AcademicSchedule::query()->findOrFail((int) $data['schedule_id']);
+            $maxMeetings = max(1, min(40, (int) ($schedule->total_meetings ?? 16)));
+            $meetingNumber = (int) $data['meeting_number'];
+
+            if ($meetingNumber > $maxMeetings) {
+                throw ValidationException::withMessages([
+                    'meeting_number' => ["Pertemuan ke-{$meetingNumber} melebihi batas {$maxMeetings} pertemuan yang diatur Admin untuk jadwal ini."],
+                ]);
+            }
+
+            $teacherStatus = strtoupper((string) ($data['teacher_status'] ?? 'HADIR'));
+            if (! in_array($teacherStatus, ['HADIR', 'DIGANTIKAN', 'TIDAK_HADIR'], true)) {
+                $teacherStatus = 'HADIR';
+            }
+
+            $substituteName = $teacherStatus === 'DIGANTIKAN'
+                ? trim((string) ($data['substitute_teacher_name'] ?? ''))
+                : null;
+            if ($teacherStatus === 'DIGANTIKAN' && $substituteName === '') {
+                throw ValidationException::withMessages([
+                    'substitute_teacher_name' => ['Nama guru pengganti wajib diisi jika status guru adalah Digantikan.'],
+                ]);
+            }
+
             $teacher = Person::query()
                 ->where('person_type', 'TEACHER')
                 ->where('status', 'ACTIVE')
                 ->firstOrFail();
+
+            $topic = trim((string) ($data['journal_topic'] ?? ''));
+            if ($topic === '' && $teacherStatus === 'TIDAK_HADIR') {
+                $topic = 'Guru berhalangan hadir (jam kosong / tidak terlaksana)';
+            } elseif ($topic === '') {
+                throw ValidationException::withMessages([
+                    'journal_topic' => ['Topik / materi pertemuan wajib diisi.'],
+                ]);
+            }
 
             $created = LessonMeeting::query()->create([
                 'meeting_uuid' => (string) Str::uuid(),
@@ -491,12 +576,19 @@ class LessonJournalService
                 'class_id' => $schedule->class_id,
                 'subject_id' => $schedule->subject_id,
                 'teacher_person_id' => $teacher->id,
-                'meeting_number' => (int) $data['meeting_number'],
+                'meeting_number' => $meetingNumber,
                 'meeting_date' => $data['meeting_date'],
-                'journal_topic' => $data['journal_topic'],
+                'journal_topic' => $topic,
                 'learning_objective' => $data['learning_objective'] ?? null,
-                'status' => 'DRAFT',
+                'status' => $teacherStatus === 'TIDAK_HADIR' ? 'TIDAK_TERLAKSANA' : 'DRAFT',
+                'teacher_status' => $teacherStatus,
+                'substitute_teacher_name' => $substituteName,
+                'teacher_notes' => $data['teacher_notes'] ?? null,
             ]);
+
+            if ($teacherStatus === 'TIDAK_HADIR') {
+                return $created->load(['schoolClass:id,class_name', 'subject:id,subject_code,subject_name']);
+            }
 
             $students = ClassStudent::query()
                 ->where('class_id', $schedule->class_id)

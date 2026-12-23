@@ -23,6 +23,9 @@ class LessonMeeting extends Model
         'journal_topic',
         'learning_objective',
         'status',
+        'teacher_status',
+        'substitute_teacher_name',
+        'teacher_notes',
     ];
 
     protected function casts(): array

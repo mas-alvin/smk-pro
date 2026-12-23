@@ -298,7 +298,7 @@ export default function CivitasSiswaShow({ studentId = '1' }) {
                     <aside className="lg:col-span-4 bg-white rounded-sm border border-slate-200/90 shadow-2xs overflow-hidden">
                         <div className="p-5 text-center border-b border-slate-100 bg-slate-50/60">
                             <div className="relative inline-block">
-                                <div className="w-24 h-24 rounded-full bg-slate-100 flex items-center justify-center overflow-hidden mx-auto border-4 border-white shadow-sm">
+                                <div className="w-28 h-28 rounded-xl bg-slate-100 flex items-center justify-center overflow-hidden mx-auto border-4 border-white shadow-sm">
                                     <img
                                         src={photoPreview || '/images/default-avatar.svg'}
                                         alt={studentData.full_name}

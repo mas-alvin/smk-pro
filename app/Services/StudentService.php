@@ -36,34 +36,52 @@ class StudentService
         $trimmedStatus = trim($status);
         $trimmedSearch = trim($search);
 
-        $query = Person::query()
-            ->select(Person::STUDENT_LIST_COLUMNS)
-            ->where('person_type', 'STUDENT')
-            ->with([
-                'activeClassEnrollment:id,person_id,class_id,enrollment_status',
-                'activeClassEnrollment.schoolClass:id,class_name,major_id,homeroom_teacher_name',
-                'activeClassEnrollment.schoolClass.major:id,code,name',
-                'activeRfidCredential:id,person_id,credential_value,is_active',
+        $query = DB::table('people as p')
+            ->leftJoin('class_students as cs', function ($join): void {
+                $join->on('cs.person_id', '=', 'p.id')
+                    ->where('cs.enrollment_status', '=', 'ACTIVE');
+            })
+            ->leftJoin('school_classes as sc', 'sc.id', '=', 'cs.class_id')
+            ->leftJoin('majors as m', 'm.id', '=', 'sc.major_id')
+            ->leftJoin('person_credentials as pc', function ($join): void {
+                $join->on('pc.person_id', '=', 'p.id')
+                    ->where('pc.credential_type', '=', 'RFID')
+                    ->where('pc.is_active', '=', true);
+            })
+            ->select([
+                'p.id',
+                'p.full_name',
+                'p.identity_number',
+                'p.gender',
+                'p.unit_placement',
+                'p.status',
+                'sc.id as class_id',
+                'sc.class_name',
+                'm.code as major_code',
+                'm.name as major_name',
+                'sc.homeroom_teacher_name',
+                'pc.credential_value as rfid_uid',
             ])
-            ->orderByRaw("CASE WHEN status = 'ACTIVE' THEN 0 ELSE 1 END")
-            ->orderBy('full_name');
+            ->where('p.person_type', 'STUDENT')
+            ->orderByRaw("CASE WHEN p.status = 'ACTIVE' THEN 0 ELSE 1 END")
+            ->orderBy('p.full_name');
 
         if (in_array($trimmedCampus, ['Putra', 'Putri'], true)) {
-            $query->where('unit_placement', $trimmedCampus);
+            $query->where('p.unit_placement', $trimmedCampus);
         }
 
         if ($trimmedStatus === 'GRADUATED') {
-            $query->whereIn('status', ['GRADUATED', 'ALUMNI']);
+            $query->whereIn('p.status', ['GRADUATED', 'ALUMNI']);
         } elseif (in_array($trimmedStatus, ['ACTIVE', 'INACTIVE', 'MUTATED', 'ALUMNI'], true)) {
-            $query->where('status', $trimmedStatus);
+            $query->where('p.status', $trimmedStatus);
         }
 
         if ($trimmedSearch !== '') {
             $query->where(function ($sub) use ($trimmedSearch): void {
-                $sub->where('full_name', 'like', '%'.$trimmedSearch.'%')
-                    ->orWhere('identity_number', 'like', '%'.$trimmedSearch.'%')
-                    ->orWhereHas('activeClassEnrollment.schoolClass', fn ($q) => $q->where('class_name', 'like', '%'.$trimmedSearch.'%'))
-                    ->orWhereHas('activeRfidCredential', fn ($q) => $q->where('credential_value', 'like', '%'.$trimmedSearch.'%'));
+                $sub->where('p.full_name', 'like', '%'.$trimmedSearch.'%')
+                    ->orWhere('p.identity_number', 'like', '%'.$trimmedSearch.'%')
+                    ->orWhere('sc.class_name', 'like', '%'.$trimmedSearch.'%')
+                    ->orWhere('pc.credential_value', 'like', '%'.$trimmedSearch.'%');
             });
         }
 

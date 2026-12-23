@@ -100,7 +100,7 @@ function SidebarNavItem({ href, active, title, icon: Icon, badge = null, onClick
     }
 
     return (
-        <Link href={href} title={title} onClick={onClick} className={cls}>
+        <Link href={href} prefetch cacheFor="5m" title={title} onClick={onClick} className={cls}>
             {inner}
         </Link>
     );
@@ -195,7 +195,7 @@ function SidebarSubItem({ href, active, children, onClick, external = false }) {
     }
 
     return (
-        <Link href={href} onClick={onClick} className={className}>
+        <Link href={href} prefetch cacheFor="5m" onClick={onClick} className={className}>
             {indicator}
             <span className="truncate">{children}</span>
         </Link>

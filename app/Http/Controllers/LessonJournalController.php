@@ -39,7 +39,7 @@ class LessonJournalController extends Controller
 
         return Inertia::render('Presensi/MapelMeeting', [
             'code' => $code,
-            'meetingNumber' => max(1, min(16, $meeting)),
+            'meetingNumber' => max(1, min(40, $meeting)),
             'scheduleId' => $scheduleId,
         ]);
     }
@@ -53,14 +53,14 @@ class LessonJournalController extends Controller
         );
         $paginator = $result['paginator'];
 
-        $items = collect($paginator->items())->map(fn (AcademicSchedule $s): array => [
+        $items = collect($paginator->items())->map(fn (object $s): array => [
             'id' => $s->id,
-            'subject_code' => $s->subject?->subject_code,
-            'subject_name' => $s->subject?->subject_name,
-            'major_code' => $s->schoolClass?->major?->code ?? 'Umum',
-            'category' => ($s->subject?->subject_type ?? 'MAPEL').' • '.($s->subject?->weekly_hours ?? $s->jp_count ?? 2).' JP',
-            'class_name' => $s->schoolClass?->class_name,
-            'students_count' => (int) ($s->schoolClass?->students_count ?? 0),
+            'subject_code' => $s->subject_code,
+            'subject_name' => $s->subject_name,
+            'major_code' => $s->major_code ?? 'Umum',
+            'category' => ($s->subject_type ?? 'MAPEL').' • '.($s->weekly_hours ?? $s->jp_count ?? 2).' JP',
+            'class_name' => $s->class_name,
+            'students_count' => (int) ($s->students_count ?? 0),
             'teacher_name' => $s->teacher_name,
             'campus_unit' => $s->campus_unit,
             'day_name' => $s->day_name,
@@ -129,18 +129,93 @@ class LessonJournalController extends Controller
         $m = $result['record'];
 
         return response()->json([
-            'message' => "Pertemuan ke-{$m->meeting_number} berhasil dibuat.",
+            'message' => "Pertemuan ke-{$m->meeting_number} berhasil dibuka.",
             'data' => [
                 'id' => $m->id,
                 'meeting_number' => $m->meeting_number,
                 'meeting_date' => $m->meeting_date?->toDateString(),
                 'journal_topic' => $m->journal_topic,
                 'status' => $m->status,
+                'teacher_status' => $m->teacher_status,
+                'substitute_teacher_name' => $m->substitute_teacher_name,
                 'class_name' => $m->schoolClass?->class_name,
                 'subject_name' => $m->subject?->subject_name,
                 'subject_code' => $m->subject?->subject_code,
             ],
         ], 201);
+    }
+
+    public function updateMeetingConfig(Request $request, AcademicSchedule $schedule): JsonResponse
+    {
+        $validated = $request->validate([
+            'total_meetings' => ['required', 'integer', 'min:1', 'max:40'],
+            'uts_meeting_number' => ['nullable', 'integer', 'min:1', 'max:40'],
+            'uas_meeting_number' => ['nullable', 'integer', 'min:1', 'max:40'],
+        ]);
+
+        $total = (int) $validated['total_meetings'];
+        $uts = isset($validated['uts_meeting_number']) ? (int) $validated['uts_meeting_number'] : null;
+        $uas = isset($validated['uas_meeting_number']) ? (int) $validated['uas_meeting_number'] : null;
+
+        if ($uts !== null && $uts > $total) {
+            return response()->json([
+                'message' => "Nomor pertemuan UTS ({$uts}) tidak boleh melebihi total pertemuan ({$total}).",
+            ], 422);
+        }
+        if ($uas !== null && $uas > $total) {
+            return response()->json([
+                'message' => "Nomor pertemuan UAS ({$uas}) tidak boleh melebihi total pertemuan ({$total}).",
+            ], 422);
+        }
+
+        $schedule->update([
+            'total_meetings' => $total,
+            'uts_meeting_number' => $uts,
+            'uas_meeting_number' => $uas,
+        ]);
+
+        return response()->json([
+            'message' => 'Pengaturan jumlah pertemuan & jadwal UTS/UAS berhasil disimpan.',
+            'data' => [
+                'totalMeetings' => $total,
+                'utsMeetingNumber' => $uts,
+                'uasMeetingNumber' => $uas,
+            ],
+        ]);
+    }
+
+    public function updateTeacherStatus(Request $request, LessonMeeting $meeting): JsonResponse
+    {
+        $validated = $request->validate([
+            'teacher_status' => ['required', 'in:HADIR,DIGANTIKAN,TIDAK_HADIR'],
+            'substitute_teacher_name' => ['nullable', 'string', 'max:160'],
+            'teacher_notes' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $status = $validated['teacher_status'];
+        $substitute = $status === 'DIGANTIKAN' ? trim((string) ($validated['substitute_teacher_name'] ?? '')) : null;
+        if ($status === 'DIGANTIKAN' && $substitute === '') {
+            return response()->json([
+                'message' => 'Nama guru pengganti wajib diisi jika status guru adalah Digantikan.',
+            ], 422);
+        }
+
+        $meeting->update([
+            'teacher_status' => $status,
+            'substitute_teacher_name' => $substitute,
+            'teacher_notes' => $validated['teacher_notes'] ?? null,
+            'status' => $status === 'TIDAK_HADIR' ? 'TIDAK_TERLAKSANA' : ($meeting->status === 'TIDAK_TERLAKSANA' ? 'DRAFT' : $meeting->status),
+        ]);
+
+        return response()->json([
+            'message' => 'Status kehadiran guru pada pertemuan berhasil diperbarui.',
+            'data' => [
+                'id' => $meeting->id,
+                'teacher_status' => $meeting->teacher_status,
+                'substitute_teacher_name' => $meeting->substitute_teacher_name,
+                'status' => $meeting->status,
+            ],
+        ]);
     }
 
     public function meetingDetail(Request $request, string $code, int $meeting): JsonResponse

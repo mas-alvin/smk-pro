@@ -239,7 +239,9 @@ Route::middleware('sso')->group(function () {
         Route::get('/mapel/records', [LessonJournalController::class, 'schedules'])->middleware('permission:presensi.mapel.view')->name('mapel.records');
         Route::post('/mapel/labels', [LessonJournalController::class, 'storeLabel'])->middleware('permission:presensi.mapel.manage_labels')->name('mapel.labels.store');
         Route::delete('/mapel/labels/{label}', [LessonJournalController::class, 'destroyLabel'])->whereNumber('label')->middleware('permission:presensi.mapel.manage_labels')->name('mapel.labels.destroy');
-        Route::post('/mapel/pertemuan', [LessonJournalController::class, 'storeMeeting'])->middleware('permission:presensi.mapel.fill_journal')->name('mapel.meeting.store');
+        Route::post('/mapel/pertemuan', [LessonJournalController::class, 'storeMeeting'])->middleware('permission:presensi.mapel.manage_meetings')->name('mapel.meeting.store');
+        Route::post('/mapel/jadwal/{schedule}/konfigurasi-pertemuan', [LessonJournalController::class, 'updateMeetingConfig'])->whereNumber('schedule')->middleware('permission:presensi.mapel.manage_meetings')->name('mapel.meeting.config');
+        Route::patch('/mapel/pertemuan/{meeting}/status-guru', [LessonJournalController::class, 'updateTeacherStatus'])->whereNumber('meeting')->middleware('permission:presensi.mapel.manage_meetings')->name('mapel.meeting.teacher-status');
         Route::post('/mapel/pertemuan/{meeting}/absensi', [LessonJournalController::class, 'saveMeetingAttendance'])->whereNumber('meeting')->middleware('permission:presensi.mapel.fill_journal')->name('mapel.meeting.attendance');
         Route::post('/mapel/{code}/pertemuan/{meeting}/labels', [LessonJournalController::class, 'syncStudentLabels'])->whereNumber('meeting')->middleware('permission:presensi.mapel.manage_labels')->name('mapel.meeting.labels.sync');
         Route::post('/mapel/{code}/pertemuan/{meeting}/simpan', [LessonJournalController::class, 'saveOrCreateByCode'])->whereNumber('meeting')->middleware('permission:presensi.mapel.fill_journal')->name('mapel.meeting.save');

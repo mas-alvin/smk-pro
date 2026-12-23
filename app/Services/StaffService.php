@@ -27,24 +27,38 @@ class StaffService
         $clampedPerPage = max(10, min(200, $perPage));
         $trimmedSearch = trim($search);
 
-        $query = Person::query()
-            ->select(Person::STAFF_LIST_COLUMNS)
-            ->where('person_type', 'STAFF')
-            ->with([
-                'staffProfile:'.implode(',', StaffProfile::LIST_COLUMNS),
-                'activeRfidCredential:id,person_id,credential_value',
+        $query = DB::table('people as p')
+            ->leftJoin('staff_profiles as sp', 'sp.person_id', '=', 'p.id')
+            ->leftJoin('person_credentials as pc', function ($join): void {
+                $join->on('pc.person_id', '=', 'p.id')
+                    ->where('pc.credential_type', '=', 'RFID')
+                    ->where('pc.is_active', '=', true);
+            })
+            ->select([
+                'p.id',
+                'p.full_name',
+                'p.identity_number',
+                'p.unit_placement',
+                'p.status',
+                'sp.position_title',
+                'sp.work_unit',
+                'sp.sso_role',
+                'sp.campus_location',
+                'sp.duty_status',
+                'pc.credential_value as rfid_uid',
             ])
-            ->orderByRaw("CASE WHEN status = 'ACTIVE' THEN 0 ELSE 1 END")
-            ->orderBy('full_name');
+            ->where('p.person_type', 'STAFF')
+            ->orderByRaw("CASE WHEN p.status = 'ACTIVE' THEN 0 ELSE 1 END")
+            ->orderBy('p.full_name');
 
         if ($trimmedSearch !== '') {
             $query->where(function ($sub) use ($trimmedSearch): void {
-                $sub->where('full_name', 'like', '%'.$trimmedSearch.'%')
-                    ->orWhereHas('staffProfile', fn ($q) => $q->where('position_title', 'like', '%'.$trimmedSearch.'%')
-                        ->orWhere('work_unit', 'like', '%'.$trimmedSearch.'%')
-                        ->orWhere('sso_role', 'like', '%'.$trimmedSearch.'%')
-                        ->orWhere('campus_location', 'like', '%'.$trimmedSearch.'%'))
-                    ->orWhereHas('activeRfidCredential', fn ($q) => $q->where('credential_value', 'like', '%'.$trimmedSearch.'%'));
+                $sub->where('p.full_name', 'like', '%'.$trimmedSearch.'%')
+                    ->orWhere('sp.position_title', 'like', '%'.$trimmedSearch.'%')
+                    ->orWhere('sp.work_unit', 'like', '%'.$trimmedSearch.'%')
+                    ->orWhere('sp.sso_role', 'like', '%'.$trimmedSearch.'%')
+                    ->orWhere('sp.campus_location', 'like', '%'.$trimmedSearch.'%')
+                    ->orWhere('pc.credential_value', 'like', '%'.$trimmedSearch.'%');
             });
         }
 

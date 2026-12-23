@@ -23,13 +23,8 @@ import Modal from '../../components/common/Modal';
 import { Badge, Button, Input, Select, Textarea } from '../../components/ui';
 import { exportGenericTableToExcel, exportGenericTableToPdf } from '../../utils/tableExport';
 import { sanitizeCsvCell, useActionLock } from '../../utils/security';
+import { usePermission } from '../../hooks/usePermission';
 import { getLabelTemplate, LABEL_TEMPLATE_OPTIONS } from '../../utils/journalLabelTemplates';
-
-const MEETING_SLOTS = Array.from({ length: 16 }, (_, idx) => ({
-    num: idx + 1,
-    label: `ke-${idx + 1}`,
-    tag: idx + 1 === 8 ? 'PTS' : idx + 1 === 16 ? 'PAS' : null,
-}));
 
 const MARK_CYCLE = ['✓', 'I', 'S', 'A', '-'];
 
@@ -53,6 +48,8 @@ export default function PresensiMapelShow({ code = 'PPLG-WEB', scheduleId = null
     const resolvedScheduleId = scheduleId ?? (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('schedule_id') : null);
     const scheduleQuery = resolvedScheduleId ? `?schedule_id=${encodeURIComponent(resolvedScheduleId)}` : '';
     const { runLocked } = useActionLock();
+    const { can } = usePermission();
+    const canManageMeetings = can('presensi.mapel.manage_meetings');
     const [subjectInfo, setSubjectInfo] = useState({
         code,
         name: code,
@@ -64,6 +61,9 @@ export default function PresensiMapelShow({ code = 'PPLG-WEB', scheduleId = null
         teacher: '-',
         dayTime: '-',
         jp: 2,
+        totalMeetings: 16,
+        utsMeetingNumber: 8,
+        uasMeetingNumber: 16,
         scheduleId: null,
     });
     const [realizedMeetings, setRealizedMeetings] = useState([]);
@@ -76,11 +76,19 @@ export default function PresensiMapelShow({ code = 'PPLG-WEB', scheduleId = null
     const [isLoading, setIsLoading] = useState(true);
     const [showResetModal, setShowResetModal] = useState(false);
     const [showCreateModal, setShowCreateModal] = useState(false);
+    const [showConfigModal, setShowConfigModal] = useState(false);
+    const [configForm, setConfigForm] = useState({
+        total_meetings: 16,
+        uts_meeting_number: 8,
+        uas_meeting_number: 16,
+    });
     const [createForm, setCreateForm] = useState({
         meeting_number: 1,
         meeting_date: new Date().toISOString().slice(0, 10),
         journal_topic: '',
         learning_objective: '',
+        teacher_status: 'HADIR',
+        substitute_teacher_name: '',
     });
 
     const fetchMatrix = useCallback(async () => {
@@ -121,8 +129,24 @@ export default function PresensiMapelShow({ code = 'PPLG-WEB', scheduleId = null
         fetchMatrix();
     }, [fetchMatrix]);
 
+    const totalMeetingsCount = Math.max(1, Math.min(40, Number(subjectInfo.totalMeetings || 16)));
+    const meetingSlots = useMemo(
+        () =>
+            Array.from({ length: totalMeetingsCount }, (_, idx) => {
+                const num = idx + 1;
+                const tag =
+                    num === Number(subjectInfo.utsMeetingNumber)
+                        ? 'UTS'
+                        : num === Number(subjectInfo.uasMeetingNumber)
+                          ? 'UAS'
+                          : null;
+                return { num, label: `ke-${num}`, tag };
+            }),
+        [totalMeetingsCount, subjectInfo.utsMeetingNumber, subjectInfo.uasMeetingNumber],
+    );
+
     const realizedCount = realizedMeetings.length;
-    const realizedPct = Math.round((realizedCount / 16) * 100);
+    const realizedPct = Math.round((realizedCount / totalMeetingsCount) * 100);
     const realizedMap = useMemo(() => {
         const m = {};
         realizedMeetings.forEach((item) => {
@@ -183,6 +207,8 @@ export default function PresensiMapelShow({ code = 'PPLG-WEB', scheduleId = null
                     meeting_date: createForm.meeting_date,
                     journal_topic: createForm.journal_topic,
                     learning_objective: createForm.learning_objective,
+                    teacher_status: createForm.teacher_status,
+                    substitute_teacher_name: createForm.teacher_status === 'DIGANTIKAN' ? createForm.substitute_teacher_name : null,
                 }),
             });
             const json = await res.json();
@@ -192,6 +218,38 @@ export default function PresensiMapelShow({ code = 'PPLG-WEB', scheduleId = null
             }
             toast.success(json.message || 'Pertemuan dibuka & data tap gerbang disinkronkan.');
             setShowCreateModal(false);
+            fetchMatrix();
+        });
+    };
+
+    const handleSaveMeetingConfig = (e) => {
+        e.preventDefault();
+        if (!subjectInfo.scheduleId) {
+            toast.error('Jadwal mata pelajaran tidak ditemukan.');
+            return;
+        }
+        runLocked(async () => {
+            const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+            const res = await fetch(`/presensi/mapel/jadwal/${subjectInfo.scheduleId}/konfigurasi-pertemuan`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': csrf,
+                },
+                body: JSON.stringify({
+                    total_meetings: Number(configForm.total_meetings),
+                    uts_meeting_number: configForm.uts_meeting_number ? Number(configForm.uts_meeting_number) : null,
+                    uas_meeting_number: configForm.uas_meeting_number ? Number(configForm.uas_meeting_number) : null,
+                }),
+            });
+            const json = await res.json();
+            if (!res.ok) {
+                toast.error(json.message || 'Gagal menyimpan konfigurasi pertemuan.');
+                return;
+            }
+            toast.success(json.message || 'Konfigurasi pertemuan & UTS/UAS berhasil disimpan.');
+            setShowConfigModal(false);
             fetchMatrix();
         });
     };
@@ -209,7 +267,7 @@ export default function PresensiMapelShow({ code = 'PPLG-WEB', scheduleId = null
             'No',
             'NISN',
             'Nama Siswa',
-            ...MEETING_SLOTS.map((m) => `P${m.num}`),
+            ...meetingSlots.map((m) => `P${m.num}`),
             'Hadir',
             'Izin',
             'Sakit',
@@ -428,23 +486,44 @@ export default function PresensiMapelShow({ code = 'PPLG-WEB', scheduleId = null
                     <Button variant="danger" size="sm" leftIcon={RotateCcw} onClick={() => setShowResetModal(true)}>
                         Reset Absensi
                     </Button>
-                    <Button
-                        variant="soft-emerald"
-                        size="sm"
-                        leftIcon={Plus}
-                        onClick={() => {
-                            const nextNum = Math.min(16, realizedCount + 1);
-                            setCreateForm({
-                                meeting_number: nextNum,
-                                meeting_date: scheduledMap[nextNum]?.isoDate || new Date().toISOString().slice(0, 10),
-                                journal_topic: '',
-                                learning_objective: '',
-                            });
-                            setShowCreateModal(true);
-                        }}
-                    >
-                        Tarik Tap Gerbang (Pertemuan Baru)
-                    </Button>
+                    {canManageMeetings && (
+                        <>
+                            <Button
+                                variant="secondary"
+                                size="sm"
+                                leftIcon={Settings}
+                                onClick={() => {
+                                    setConfigForm({
+                                        total_meetings: totalMeetingsCount,
+                                        uts_meeting_number: subjectInfo.utsMeetingNumber || '',
+                                        uas_meeting_number: subjectInfo.uasMeetingNumber || '',
+                                    });
+                                    setShowConfigModal(true);
+                                }}
+                            >
+                                Atur Pertemuan &amp; UTS/UAS
+                            </Button>
+                            <Button
+                                variant="soft-emerald"
+                                size="sm"
+                                leftIcon={Plus}
+                                onClick={() => {
+                                    const nextNum = Math.min(totalMeetingsCount, realizedCount + 1);
+                                    setCreateForm({
+                                        meeting_number: nextNum,
+                                        meeting_date: scheduledMap[nextNum]?.isoDate || new Date().toISOString().slice(0, 10),
+                                        journal_topic: '',
+                                        learning_objective: '',
+                                        teacher_status: 'HADIR',
+                                        substitute_teacher_name: '',
+                                    });
+                                    setShowCreateModal(true);
+                                }}
+                            >
+                                + Buka Pertemuan
+                            </Button>
+                        </>
+                    )}
                 </div>
             </div>
 
@@ -463,8 +542,8 @@ export default function PresensiMapelShow({ code = 'PPLG-WEB', scheduleId = null
                                 <th rowSpan={2} className="px-2.5 py-2 border border-white/20 w-10">No.</th>
                                 <th rowSpan={2} className="px-3 py-2 border border-white/20 text-left min-w-[105px]">NISN</th>
                                 <th rowSpan={2} className="px-3 py-2 border border-white/20 text-left min-w-[210px]">Nama Siswa</th>
-                                <th colSpan={16} className="px-2 py-1.5 border border-white/20 tracking-wide">
-                                    16 Rencana Tatap Muka (RTM) — Klik Pertemuan untuk Isi Jurnal
+                                <th colSpan={totalMeetingsCount} className="px-2 py-1.5 border border-white/20 tracking-wide">
+                                    {totalMeetingsCount} Rencana Tatap Muka (RTM) — Klik Pertemuan untuk Isi Jurnal
                                 </th>
                                 <th colSpan={4} className="px-2 py-1.5 border border-white/20">Kehadiran</th>
                                 <th rowSpan={2} className="px-2.5 py-2 border border-white/20 w-14">Total (%)</th>
@@ -473,13 +552,24 @@ export default function PresensiMapelShow({ code = 'PPLG-WEB', scheduleId = null
                                 </th>
                             </tr>
                             <tr className="text-[10px] font-bold text-white text-center">
-                                {MEETING_SLOTS.map((m) => {
+                                {meetingSlots.map((m) => {
                                     const saved = realizedMap[m.num];
                                     const scheduled = scheduledMap[m.num];
-                                    const bgCls = saved ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-[#2a6f97] hover:bg-[#1b4965]';
-                                    const subDate = saved ? saved.shortDate : (scheduled?.shortDate || m.tag || '-');
+                                    const isAbsentTeacher = saved?.teacher_status === 'TIDAK_HADIR';
+                                    const isSubTeacher = saved?.teacher_status === 'DIGANTIKAN';
+                                    const bgCls = isAbsentTeacher
+                                        ? 'bg-slate-600 hover:bg-slate-700'
+                                        : saved
+                                          ? 'bg-emerald-600 hover:bg-emerald-700'
+                                          : 'bg-[#2a6f97] hover:bg-[#1b4965]';
+                                    const subDate = m.tag || (saved ? saved.shortDate : (scheduled?.shortDate || '-'));
+                                    const teacherNote = isAbsentTeacher
+                                        ? ' • Guru Tidak Hadir (Tidak Perlu Absen)'
+                                        : isSubTeacher
+                                          ? ` • Pengganti: ${saved.substitute_teacher_name || '-'}`
+                                          : '';
                                     const titleText = saved
-                                        ? `Buka jurnal & absensi pertemuan ke-${m.num} (${saved.fullDate})`
+                                        ? `Buka jurnal & absensi pertemuan ke-${m.num} (${saved.fullDate})${teacherNote}`
                                         : scheduled
                                           ? `Pertemuan ke-${m.num} — Terjadwal ${scheduled.dayName || ''}, ${scheduled.fullDate}${scheduled.isFuture ? ' (Mendatang)' : ''}`
                                           : `Buka jurnal & absensi pertemuan ke-${m.num}`;
@@ -762,14 +852,50 @@ export default function PresensiMapelShow({ code = 'PPLG-WEB', scheduleId = null
                 </div>
             </Modal>
 
-            <Modal open={showCreateModal} onClose={() => setShowCreateModal(false)} title="Buka Pertemuan Baru & Tarik Tap Gerbang" maxWidth="max-w-md">
+            <Modal open={showConfigModal} onClose={() => setShowConfigModal(false)} title="Atur Jumlah Pertemuan & Jadwal UTS/UAS" maxWidth="max-w-md">
+                <form onSubmit={handleSaveMeetingConfig} className="space-y-3 text-xs">
+                    <Input
+                        label="Total Pertemuan dalam Semester"
+                        type="number"
+                        min="1"
+                        max="40"
+                        required
+                        value={configForm.total_meetings}
+                        onChange={(e) => setConfigForm((f) => ({ ...f, total_meetings: e.target.value }))}
+                    />
+                    <div className="grid grid-cols-2 gap-3">
+                        <Input
+                            label="UTS / PTS di Pertemuan Ke-"
+                            type="number"
+                            min="1"
+                            max={configForm.total_meetings || 40}
+                            value={configForm.uts_meeting_number}
+                            onChange={(e) => setConfigForm((f) => ({ ...f, uts_meeting_number: e.target.value }))}
+                        />
+                        <Input
+                            label="UAS / PAS di Pertemuan Ke-"
+                            type="number"
+                            min="1"
+                            max={configForm.total_meetings || 40}
+                            value={configForm.uas_meeting_number}
+                            onChange={(e) => setConfigForm((f) => ({ ...f, uas_meeting_number: e.target.value }))}
+                        />
+                    </div>
+                    <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                        <Button type="button" variant="outline" size="sm" onClick={() => setShowConfigModal(false)}>Batal</Button>
+                        <Button type="submit" variant="primary" size="sm">Simpan Pengaturan</Button>
+                    </div>
+                </form>
+            </Modal>
+
+            <Modal open={showCreateModal} onClose={() => setShowCreateModal(false)} title="Buka Pertemuan Baru &amp; Status Guru" maxWidth="max-w-md">
                 <form onSubmit={handleCreateMeetingAndSync} className="space-y-3 text-xs">
                     <div className="grid grid-cols-2 gap-3">
                         <Input
                             label="Pertemuan Ke-"
                             type="number"
                             min="1"
-                            max="16"
+                            max={totalMeetingsCount}
                             required
                             value={createForm.meeting_number}
                             onChange={(e) => {
@@ -783,10 +909,36 @@ export default function PresensiMapelShow({ code = 'PPLG-WEB', scheduleId = null
                         />
                         <Input label="Tanggal" type="date" required value={createForm.meeting_date} onChange={(e) => setCreateForm((f) => ({ ...f, meeting_date: e.target.value }))} />
                     </div>
-                    <Textarea label="Pokok Bahasan / Materi" rows={3} required value={createForm.journal_topic} onChange={(e) => setCreateForm((f) => ({ ...f, journal_topic: e.target.value }))} />
+                    <Select
+                        label="Status Kehadiran Guru"
+                        value={createForm.teacher_status}
+                        onChange={(e) => setCreateForm((f) => ({ ...f, teacher_status: e.target.value }))}
+                        options={[
+                            { value: 'HADIR', label: 'Guru Pengampu Hadir' },
+                            { value: 'DIGANTIKAN', label: 'Digantikan Guru Lain' },
+                            { value: 'TIDAK_HADIR', label: 'Tidak Hadir / Jam Kosong (Tanpa Absen Siswa)' },
+                        ]}
+                    />
+                    {createForm.teacher_status === 'DIGANTIKAN' && (
+                        <Input
+                            label="Nama Guru Pengganti"
+                            required
+                            placeholder="Masukkan nama guru pengganti..."
+                            value={createForm.substitute_teacher_name}
+                            onChange={(e) => setCreateForm((f) => ({ ...f, substitute_teacher_name: e.target.value }))}
+                        />
+                    )}
+                    <Textarea
+                        label="Pokok Bahasan / Materi"
+                        rows={3}
+                        required={createForm.teacher_status !== 'TIDAK_HADIR'}
+                        placeholder={createForm.teacher_status === 'TIDAK_HADIR' ? 'Opsional (otomatis dicatat sebagai jam kosong)...' : 'Tulis materi atau topik pertemuan...'}
+                        value={createForm.journal_topic}
+                        onChange={(e) => setCreateForm((f) => ({ ...f, journal_topic: e.target.value }))}
+                    />
                     <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
                         <Button type="button" variant="outline" size="sm" onClick={() => setShowCreateModal(false)}>Batal</Button>
-                        <Button type="submit" variant="primary" size="sm" leftIcon={RefreshCw}>Buka &amp; Sinkronkan</Button>
+                        <Button type="submit" variant="primary" size="sm" leftIcon={RefreshCw}>Buka Pertemuan</Button>
                     </div>
                 </form>
             </Modal>

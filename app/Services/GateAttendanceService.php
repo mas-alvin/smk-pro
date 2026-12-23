@@ -42,31 +42,40 @@ class GateAttendanceService
         $dateFrom = ! empty($filters['date_from']) ? (string) $filters['date_from'] : $date;
         $dateTo = ! empty($filters['date_to']) ? (string) $filters['date_to'] : $dateFrom;
 
-        $query = Attendance::query()
+        $query = DB::table('attendances as a')
+            ->join('people as p', 'p.id', '=', 'a.person_id')
+            ->leftJoin('class_students as cs', function ($join): void {
+                $join->on('cs.person_id', '=', 'p.id')
+                    ->where('cs.enrollment_status', '=', 'ACTIVE');
+            })
+            ->leftJoin('school_classes as sc', 'sc.id', '=', 'cs.class_id')
             ->select([
-                'id',
-                'attendance_uuid',
-                'person_id',
-                'attendance_date',
-                'first_check_in_at',
-                'last_check_out_at',
-                'attendance_status',
-                'verification_status',
-                'notes',
+                'a.id',
+                'a.attendance_uuid',
+                'a.person_id',
+                'p.full_name',
+                'p.person_type',
+                'p.identity_number',
+                'p.unit_placement',
+                'sc.class_name',
+                'a.attendance_date',
+                'a.first_check_in_at',
+                'a.last_check_out_at',
+                'a.attendance_status',
+                'a.verification_status',
+                'a.notes',
             ])
-            ->with([
-                'person:id,full_name,person_type,unit_placement,identity_number',
-                'person.activeClassEnrollment:id,person_id,class_id',
-                'person.activeClassEnrollment.schoolClass:id,class_name',
-            ])
-            ->whereDate('attendance_date', '>=', $dateFrom)
-            ->whereDate('attendance_date', '<=', $dateTo)
-            ->when($status !== 'all', fn ($q) => $q->where('attendance_status', $status))
-            ->when($personType !== 'all', fn ($q) => $q->whereHas('person', fn ($pq) => $pq->where('person_type', $personType)))
-            ->when($campus !== 'all', fn ($q) => $q->whereHas('person', fn ($pq) => $pq->where('unit_placement', $campus)))
-            ->when($search !== '', fn ($q) => $q->whereHas('person', fn ($pq) => $pq->where('full_name', 'like', "%{$search}%")->orWhere('identity_number', 'like', "%{$search}%")))
-            ->orderByDesc('attendance_date')
-            ->orderByDesc('id');
+            ->whereDate('a.attendance_date', '>=', $dateFrom)
+            ->whereDate('a.attendance_date', '<=', $dateTo)
+            ->when($status !== 'all', fn ($q) => $q->where('a.attendance_status', $status))
+            ->when($personType !== 'all', fn ($q) => $q->where('p.person_type', $personType))
+            ->when($campus !== 'all', fn ($q) => $q->where('p.unit_placement', $campus))
+            ->when($search !== '', fn ($q) => $q->where(function ($sub) use ($search): void {
+                $sub->where('p.full_name', 'like', "%{$search}%")
+                    ->orWhere('p.identity_number', 'like', "%{$search}%");
+            }))
+            ->orderByDesc('a.attendance_date')
+            ->orderByDesc('a.id');
 
         $paginator = $query->paginate($perPage);
 

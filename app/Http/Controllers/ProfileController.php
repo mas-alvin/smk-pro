@@ -188,13 +188,13 @@ class ProfileController extends Controller
 
         if (! $isSsoSession && empty($data['current_password'])) {
             throw ValidationException::withMessages([
-                'current_password' => ['Password saat ini wajib diisi untuk verifikasi keamanan.'],
+                'current_password' => ['Sesi SSO tidak terdeteksi. Masukkan password lokal saat ini untuk verifikasi, atau ubah password utama Anda melalui Portal Akun SSO Pusat.'],
             ]);
         }
 
         if (! empty($data['current_password']) && ! Hash::check($data['current_password'], $user->password)) {
             throw ValidationException::withMessages([
-                'current_password' => ['Password saat ini tidak sesuai.'],
+                'current_password' => ['Password lokal saat ini tidak sesuai. Jika Anda biasa login lewat SSO, silakan ubah password melalui Portal Akun SSO Pusat.'],
             ]);
         }
 

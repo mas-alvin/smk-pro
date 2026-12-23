@@ -63,18 +63,18 @@ class GateAttendanceController extends Controller
         ]));
 
         $paginator = $result['paginator'];
-        $items = collect($paginator->items())->map(fn (Attendance $att): array => [
+        $items = collect($paginator->items())->map(fn (object $att): array => [
             'id' => $att->id,
             'attendance_uuid' => $att->attendance_uuid,
             'person_id' => $att->person_id,
-            'full_name' => $att->person?->full_name,
-            'person_type' => $att->person?->person_type,
-            'identity_number' => $att->person?->identity_number,
-            'unit_placement' => $att->person?->unit_placement,
-            'class_name' => $att->person?->activeClassEnrollment?->schoolClass?->class_name,
-            'attendance_date' => $att->attendance_date?->toDateString(),
-            'first_check_in_at' => $att->first_check_in_at?->format('H:i:s'),
-            'last_check_out_at' => $att->last_check_out_at?->format('H:i:s'),
+            'full_name' => $att->full_name,
+            'person_type' => $att->person_type,
+            'identity_number' => $att->identity_number,
+            'unit_placement' => $att->unit_placement,
+            'class_name' => $att->class_name,
+            'attendance_date' => $att->attendance_date ? substr((string) $att->attendance_date, 0, 10) : null,
+            'first_check_in_at' => $att->first_check_in_at ? \Illuminate\Support\Carbon::parse($att->first_check_in_at)->format('H:i:s') : null,
+            'last_check_out_at' => $att->last_check_out_at ? \Illuminate\Support\Carbon::parse($att->last_check_out_at)->format('H:i:s') : null,
             'attendance_status' => $att->attendance_status,
             'verification_status' => $att->verification_status,
             'notes' => $att->notes,

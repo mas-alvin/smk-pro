@@ -307,6 +307,7 @@ class RbacService
                             ['key' => 'presensi.mapel.view', 'label' => 'Lihat Jadwal & Matriks', 'action' => 'view'],
                             ['key' => 'presensi.mapel.fill_journal', 'label' => 'Isi Jurnal & Simpan Absen', 'action' => 'fill_journal'],
                             ['key' => 'presensi.mapel.manage_labels', 'label' => 'Kelola Label Siswa', 'action' => 'manage_labels'],
+                            ['key' => 'presensi.mapel.manage_meetings', 'label' => 'Atur Pertemuan, UTS/UAS & Pengganti (Admin)', 'action' => 'manage_meetings'],
                             ['key' => 'presensi.mapel.finalize', 'label' => 'Finalisasi Pertemuan', 'action' => 'finalize'],
                         ],
                     ],
