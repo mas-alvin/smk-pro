@@ -78,7 +78,7 @@ export default function AkademikRombel() {
     const [searchInput, setSearchInput] = useState('');
     const [debouncedSearch, setDebouncedSearch] = useState('');
 
-    const [isLoading, setIsLoading] = useState(true);
+    const [isLoading, setIsLoading] = useState(false);
     const [isEditLoading, setIsEditLoading] = useState(false);
 
     const [showModal, setShowModal] = useState(false);
@@ -479,7 +479,7 @@ export default function AkademikRombel() {
                 columns={columns}
                 exportFilename="daftar-rombel-smk.csv"
                 preferenceKey="akademik_rombel"
-                loading={isLoading}
+                loading={isLoading && !currentEntry}
                 skeletonRows={perPage}
                 serverSide
                 serverMeta={{

@@ -49,7 +49,7 @@ export default function CivitasStafIndex() {
     const [perPage, setPerPage] = useState(10);
     const [searchInput, setSearchInput] = useState('');
     const [debouncedSearch, setDebouncedSearch] = useState('');
-    const [isTableLoading, setIsTableLoading] = useState(true);
+    const [isTableLoading, setIsTableLoading] = useState(false);
 
     const [showModal, setShowModal] = useState(false);
     const [detailItem, setDetailItem] = useState(null);
@@ -434,7 +434,7 @@ export default function CivitasStafIndex() {
             <DataTable
                 title="Daftar Staf & Tenaga Kependidikan"
                 subtitle="Kelola data kepegawaian, hak akses SSO operasional, dan kartu presensi gerbang staf."
-                loading={isTableLoading}
+                loading={isTableLoading && !currentPageEntry}
                 skeletonRows={perPage}
                 serverSide
                 serverMeta={meta}

@@ -37,6 +37,7 @@ Route::prefix('auth')->group(function () {
     Route::get('/login', [SsoController::class, 'redirectToProvider'])->name('sso.login')->withoutMiddleware('sso');
     Route::get('/callback', [SsoController::class, 'callback'])->name('auth.callback')->withoutMiddleware('sso');
     Route::get('/logout', [SsoController::class, 'logout'])->name('sso.logout')->withoutMiddleware('sso');
+    Route::get('/applications', [SsoController::class, 'applications'])->middleware('sso')->name('sso.applications');
 });
 
 Route::middleware('sso')->group(function () {

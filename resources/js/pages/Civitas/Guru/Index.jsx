@@ -69,7 +69,7 @@ export default function CivitasGuruIndex() {
     const [perPage, setPerPage] = useState(10);
     const [searchInput, setSearchInput] = useState('');
     const [debouncedSearch, setDebouncedSearch] = useState('');
-    const [isTableLoading, setIsTableLoading] = useState(true);
+    const [isTableLoading, setIsTableLoading] = useState(false);
 
     const [showModal, setShowModal] = useState(false);
     const [printTeacher, setPrintTeacher] = useState(null);
@@ -485,7 +485,7 @@ export default function CivitasGuruIndex() {
                 title="Daftar Pendidik & Asatidz Terverifikasi"
                 subtitle="Klik nama guru atau ikon mata untuk membuka profil kepegawaian dan jadwal mengajar."
                 countLabel="Guru"
-                loading={isTableLoading}
+                loading={isTableLoading && !currentPageEntry}
                 skeletonRows={perPage}
                 serverSide
                 serverMeta={meta}

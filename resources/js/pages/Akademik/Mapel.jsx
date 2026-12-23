@@ -69,7 +69,7 @@ export default function AkademikMapel() {
     const [searchInput, setSearchInput] = useState('');
     const [debouncedSearch, setDebouncedSearch] = useState('');
 
-    const [isLoading, setIsLoading] = useState(true);
+    const [isLoading, setIsLoading] = useState(false);
     const [isEditLoading, setIsEditLoading] = useState(false);
 
     const [showModal, setShowModal] = useState(false);
@@ -471,7 +471,7 @@ export default function AkademikMapel() {
                 columns={columns}
                 exportFilename="mata-pelajaran-smk.csv"
                 preferenceKey="akademik_mapel"
-                loading={isLoading}
+                loading={isLoading && !currentEntry}
                 skeletonRows={perPage}
                 serverSide
                 serverMeta={{

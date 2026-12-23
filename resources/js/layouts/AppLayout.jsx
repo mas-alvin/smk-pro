@@ -100,7 +100,7 @@ function SidebarNavItem({ href, active, title, icon: Icon, badge = null, onClick
     }
 
     return (
-        <Link href={href} prefetch cacheFor="5m" title={title} onClick={onClick} className={cls}>
+        <Link href={href} title={title} onClick={onClick} className={cls}>
             {inner}
         </Link>
     );
@@ -195,7 +195,7 @@ function SidebarSubItem({ href, active, children, onClick, external = false }) {
     }
 
     return (
-        <Link href={href} prefetch cacheFor="5m" onClick={onClick} className={className}>
+        <Link href={href} onClick={onClick} className={className}>
             {indicator}
             <span className="truncate">{children}</span>
         </Link>
@@ -517,7 +517,11 @@ export default function AppLayout({ title, breadcrumb = [], children }) {
     const primaryRoleLabel = roleSegments[0] || 'Admin';
     const extraRolesCount = Math.max(0, roleSegments.length - 1);
     const logoutUrl = props.auth?.logout_url || '/auth/logout';
-    const applications = props.auth?.applications || [];
+    const initialApplications = Array.isArray(props.auth?.applications) ? props.auth.applications : [];
+    const [appsList, setAppsList] = useState(initialApplications);
+    const [appsLoaded, setAppsLoaded] = useState(initialApplications.length > 0);
+    const [appsLoading, setAppsLoading] = useState(false);
+    const applications = appsList;
     const currentAppCode = props.auth?.current_app?.code || 'SMKS-API';
     const activeInstitutionLabel = user.institution_name || props.auth?.current_app?.institution?.name || "SMKS Al-Mujtama'";
     const maintenanceActive = Boolean(props.maintenance?.active);
@@ -593,9 +597,35 @@ export default function AppLayout({ title, breadcrumb = [], children }) {
                             <button
                                 type="button"
                                 onClick={() => {
-                                    setAppsOpen((v) => !v);
+                                    const nextOpen = !appsOpen;
+                                    setAppsOpen(nextOpen);
                                     setNotifOpen(false);
                                     setUserMenuOpen(false);
+                                    if (nextOpen && !appsLoaded && !appsLoading) {
+                                        setAppsLoading(true);
+                                        fetch('/auth/applications', {
+                                            headers: {
+                                                Accept: 'application/json',
+                                                'X-Requested-With': 'XMLHttpRequest',
+                                            },
+                                        })
+                                            .then(async (res) => {
+                                                if (!res.ok) throw new Error('Failed');
+                                                return res.json();
+                                            })
+                                            .then((json) => {
+                                                if (Array.isArray(json?.applications)) {
+                                                    setAppsList(json.applications);
+                                                }
+                                                setAppsLoaded(true);
+                                            })
+                                            .catch(() => {
+                                                setAppsLoaded(true);
+                                            })
+                                            .finally(() => {
+                                                setAppsLoading(false);
+                                            });
+                                    }
                                 }}
                                 aria-label="Pindah Aplikasi & Penugasan"
                                 title="Pindah Aplikasi & Lihat Penugasan"
@@ -613,12 +643,16 @@ export default function AppLayout({ title, breadcrumb = [], children }) {
                                             <p className="text-[11px] text-slate-500">Berpindah cepat tanpa login ulang</p>
                                         </div>
                                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                                            {applications.length} Akses
+                                            {appsLoading ? '...' : `${applications.length} Akses`}
                                         </span>
                                     </div>
 
                                     <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
-                                        {applications.length > 0 ? (
+                                        {appsLoading ? (
+                                            <div className="px-3.5 py-4 text-center text-slate-500">
+                                                Memuat daftar aplikasi...
+                                            </div>
+                                        ) : applications.length > 0 ? (
                                             applications.map((app) => {
                                                 const isCurrent = app.code === currentAppCode;
                                                 const roleLabels = Array.isArray(app.roles)

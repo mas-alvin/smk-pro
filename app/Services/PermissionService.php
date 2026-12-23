@@ -88,6 +88,9 @@ class PermissionService
             if ($granted === 'presensi.monitoring' && str_starts_with($required, 'presensi.monitoring.')) {
                 return true;
             }
+            if ($granted === 'presensi.mapel' && str_starts_with($required, 'presensi.mapel.')) {
+                return $required !== 'presensi.mapel.manage_meetings';
+            }
         }
 
         return false;

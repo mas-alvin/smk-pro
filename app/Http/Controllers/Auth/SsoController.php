@@ -4,10 +4,12 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Services\Auth\SsoService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -66,6 +68,59 @@ class SsoController extends Controller
                 'message' => 'Autentikasi SSO gagal atau sesi sudah tidak berlaku. Silakan coba login ulang.',
             ], 502);
         }
+    }
+
+    public function applications(Request $request): JsonResponse
+    {
+        $apps = session('sso_applications', []);
+        $user = $request->user();
+
+        if (empty($apps) && $user?->email) {
+            try {
+                $authBaseUrl = rtrim((string) config('sso.auth_url', 'http://localhost:5251'), '/');
+                $apps = DB::connection('datacenter')
+                    ->table('applications as a')
+                    ->join('user_application_accesses as uaa', 'uaa.application_id', '=', 'a.id')
+                    ->join('users as u', 'u.id', '=', 'uaa.user_id')
+                    ->leftJoin('institutions as i', 'i.id', '=', 'a.institution_id')
+                    ->whereRaw('LOWER(u.email) = ?', [strtolower(trim((string) $user->email))])
+                    ->where('a.code', '!=', 'AUTH')
+                    ->whereNull('a.deleted_at')
+                    ->select([
+                        'a.id',
+                        'a.code',
+                        'a.name',
+                        'a.description',
+                        'a.base_url',
+                        'i.name as institution_name',
+                    ])
+                    ->orderBy('a.name')
+                    ->get()
+                    ->map(fn ($app): array => [
+                        'id' => $app->id,
+                        'code' => $app->code,
+                        'name' => $app->name,
+                        'description' => $app->description,
+                        'base_url' => $app->base_url,
+                        'launch_url' => $authBaseUrl.'/application/launch/'.$app->id,
+                        'institution' => $app->institution_name ? ['name' => $app->institution_name] : null,
+                        'roles' => [],
+                    ])
+                    ->values()
+                    ->all();
+            } catch (\Throwable) {
+                $apps = [];
+            }
+        }
+
+        if (app()->environment('production')) {
+            $apps = array_values(array_filter(
+                is_array($apps) ? $apps : [],
+                fn (array $app): bool => ! str_contains((string) ($app['base_url'] ?? ''), 'localhost'),
+            ));
+        }
+
+        return response()->json(['data' => $apps]);
     }
 
     public function logout(Request $request): RedirectResponse

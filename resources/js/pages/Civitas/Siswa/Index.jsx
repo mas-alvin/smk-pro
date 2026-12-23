@@ -77,7 +77,7 @@ export default function CivitasSiswaIndex() {
     const [perPage, setPerPage] = useState(10);
     const [searchInput, setSearchInput] = useState('');
     const [debouncedSearch, setDebouncedSearch] = useState('');
-    const [isTableLoading, setIsTableLoading] = useState(true);
+    const [isTableLoading, setIsTableLoading] = useState(false);
 
     const [showModal, setShowModal] = useState(false);
     const [pairingStudent, setPairingStudent] = useState(null);
@@ -504,7 +504,7 @@ export default function CivitasSiswaIndex() {
                 title={`Buku Induk ${labelStudent} Terpadu`}
                 subtitle="Klik baris nama atau ikon mata untuk membuka halaman profil lengkap siswa."
                 countLabel={labelStudent}
-                loading={isTableLoading}
+                loading={isTableLoading && !currentPageEntry}
                 skeletonRows={perPage}
                 serverSide
                 serverMeta={meta}

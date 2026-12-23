@@ -6,7 +6,6 @@ use App\Models\RbacUserRole;
 use App\Models\User;
 use App\Services\SystemSettingService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -59,52 +58,7 @@ class HandleInertiaRequests extends Middleware
 
         $ssoRoles = session('sso_roles', []);
         $ssoApplication = session('sso_application');
-        $ssoApplications = session('sso_applications', []);
         $profileUrl = session('sso_profile_url') ?: (rtrim((string) config('sso.auth_url', 'http://localhost:5251'), '/').'/profile');
-
-        if (empty($ssoApplications) && $activeUser?->email) {
-            try {
-                $authBaseUrl = rtrim((string) config('sso.auth_url', 'http://localhost:5251'), '/');
-                $ssoApplications = DB::connection('datacenter')
-                    ->table('applications as a')
-                    ->join('user_application_accesses as uaa', 'uaa.application_id', '=', 'a.id')
-                    ->join('users as u', 'u.id', '=', 'uaa.user_id')
-                    ->leftJoin('institutions as i', 'i.id', '=', 'a.institution_id')
-                    ->whereRaw('LOWER(u.email) = ?', [strtolower(trim((string) $activeUser->email))])
-                    ->where('a.code', '!=', 'AUTH')
-                    ->whereNull('a.deleted_at')
-                    ->select([
-                        'a.id',
-                        'a.code',
-                        'a.name',
-                        'a.description',
-                        'a.base_url',
-                        'i.id as institution_id',
-                        'i.code as institution_code',
-                        'i.name as institution_name',
-                    ])
-                    ->orderBy('a.name')
-                    ->get()
-                    ->map(fn ($app): array => [
-                        'id' => $app->id,
-                        'code' => $app->code,
-                        'name' => $app->name,
-                        'description' => $app->description,
-                        'base_url' => $app->base_url,
-                        'launch_url' => $authBaseUrl.'/application/launch/'.$app->id,
-                        'institution' => $app->institution_id ? [
-                            'id' => $app->institution_id,
-                            'code' => $app->institution_code,
-                            'name' => $app->institution_name,
-                        ] : null,
-                        'roles' => [],
-                    ])
-                    ->values()
-                    ->all();
-            } catch (\Throwable) {
-                $ssoApplications = [];
-            }
-        }
 
         $ssoRoleNames = collect($ssoRoles)->pluck('name')->filter()->unique()->values();
         $localRoleNames = $roleAssignments->map(fn (RbacUserRole $a) => $a->role?->role_name)->filter()->unique()->values();
@@ -190,7 +144,6 @@ class HandleInertiaRequests extends Middleware
                     'name' => 'SMK Pro Akademik',
                     'institution' => ['name' => $resolvedInstitution],
                 ],
-                'applications' => $ssoApplications,
             ],
         ];
     }

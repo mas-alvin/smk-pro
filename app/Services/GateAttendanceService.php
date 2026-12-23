@@ -48,7 +48,7 @@ class GateAttendanceService
                 $join->on('cs.person_id', '=', 'p.id')
                     ->where('cs.enrollment_status', '=', 'ACTIVE');
             })
-            ->leftJoin('school_classes as sc', 'sc.id', '=', 'cs.class_id')
+            ->leftJoin('classes as sc', 'sc.id', '=', 'cs.class_id')
             ->select([
                 'a.id',
                 'a.attendance_uuid',

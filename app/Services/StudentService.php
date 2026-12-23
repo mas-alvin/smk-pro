@@ -41,7 +41,7 @@ class StudentService
                 $join->on('cs.person_id', '=', 'p.id')
                     ->where('cs.enrollment_status', '=', 'ACTIVE');
             })
-            ->leftJoin('school_classes as sc', 'sc.id', '=', 'cs.class_id')
+            ->leftJoin('classes as sc', 'sc.id', '=', 'cs.class_id')
             ->leftJoin('majors as m', 'm.id', '=', 'sc.major_id')
             ->leftJoin('person_credentials as pc', function ($join): void {
                 $join->on('pc.person_id', '=', 'p.id')

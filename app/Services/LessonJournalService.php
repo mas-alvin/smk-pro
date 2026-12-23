@@ -208,7 +208,7 @@ class LessonJournalService
 
         $query = DB::table('academic_schedules as s')
             ->join('subjects as sub', 'sub.id', '=', 's.subject_id')
-            ->join('school_classes as sc', 'sc.id', '=', 's.class_id')
+            ->join('classes as sc', 'sc.id', '=', 's.class_id')
             ->leftJoin('majors as m', 'm.id', '=', 'sc.major_id')
             ->leftJoinSub($meetingCountSubquery, 'lmc', fn ($join) => $join->on('lmc.schedule_id', '=', 's.id'))
             ->select([
