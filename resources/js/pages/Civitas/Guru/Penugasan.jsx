@@ -32,7 +32,7 @@ export default function CivitasGuruPenugasan() {
 
     const [page, setPage] = useState(1);
     const [perPage] = useState(10);
-    const [isTableLoading, setIsTableLoading] = useState(true);
+    const [isTableLoading, setIsTableLoading] = useState(false);
     const [showModal, setShowModal] = useState(false);
     const [matchedCount, setMatchedCount] = useState(0);
     const [isPrefillLoading, setIsPrefillLoading] = useState(false);
@@ -262,7 +262,7 @@ export default function CivitasGuruPenugasan() {
                 </div>
             )}
 
-            {isTableLoading ? (
+            {isTableLoading && !currentPageEntry ? (
                 <div className="space-y-4 animate-pulse">
                     {[1, 2].map((idx) => (
                         <div key={idx} className="bg-white rounded-sm border border-slate-200 h-36" />

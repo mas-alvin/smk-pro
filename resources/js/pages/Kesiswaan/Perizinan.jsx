@@ -50,7 +50,7 @@ export default function KesiswaanPerizinan() {
     const [perPage, setPerPage] = useState(10);
     const [searchInput, setSearchInput] = useState('');
     const [debouncedSearch, setDebouncedSearch] = useState('');
-    const [isTableLoading, setIsTableLoading] = useState(true);
+    const [isTableLoading, setIsTableLoading] = useState(false);
 
     const [selectedItem, setSelectedItem] = useState(null);
     const [selectedDetail, setSelectedDetail] = useState(null);
@@ -433,7 +433,7 @@ export default function KesiswaanPerizinan() {
                 title="Daftar Pengajuan Izin & Tugas Luar"
                 subtitle="Tambahkan pengajuan izin baru atau verifikasi izin yang masuk agar tersinkron ke gerbang RFID."
                 countLabel="Pengajuan"
-                loading={isTableLoading}
+                loading={isTableLoading && !currentPageEntry}
                 skeletonRows={perPage}
                 serverSide
                 serverMeta={meta}

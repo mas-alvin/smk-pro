@@ -78,7 +78,7 @@ export default function CivitasSiswaMutasi() {
     const [perPage, setPerPage] = useState(10);
     const [searchInput, setSearchInput] = useState('');
     const [debouncedSearch, setDebouncedSearch] = useState('');
-    const [isTableLoading, setIsTableLoading] = useState(true);
+    const [isTableLoading, setIsTableLoading] = useState(false);
 
     const [showModal, setShowModal] = useState(false);
     const [form, setForm] = useState(INITIAL_FORM);
@@ -394,7 +394,7 @@ export default function CivitasSiswaMutasi() {
             <DataTable
                 title="Riwayat Mutasi Siswa"
                 subtitle="Verifikasi administrasi mutasi masuk, mutasi keluar, dan perpindahan rombel."
-                loading={isTableLoading}
+                loading={isTableLoading && !currentPageEntry}
                 skeletonRows={perPage}
                 serverSide
                 serverMeta={meta}

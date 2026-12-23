@@ -154,7 +154,7 @@ export default function AkademikKalender({ serverToday = null }) {
     const [searchInput, setSearchInput] = useState('');
     const [debouncedSearch, setDebouncedSearch] = useState('');
 
-    const [isMonthLoading, setIsMonthLoading] = useState(true);
+    const [isMonthLoading, setIsMonthLoading] = useState(false);
     const [isTableLoading, setIsTableLoading] = useState(false);
     const [isEditLoading, setIsEditLoading] = useState(false);
 
@@ -773,7 +773,7 @@ export default function AkademikKalender({ serverToday = null }) {
                                 ))}
                             </div>
 
-                            {isMonthLoading ? (
+                            {isMonthLoading && !currentMonthEntry ? (
                                 <div className="grid grid-cols-7 divide-x divide-y divide-slate-100 dark:divide-slate-800 animate-pulse">
                                     {Array.from({ length: 35 }).map((_, idx) => (
                                         <div key={`cal-sk-${idx}`} className="min-h-[92px] p-2 space-y-2 bg-white dark:bg-slate-900">
@@ -860,7 +860,7 @@ export default function AkademikKalender({ serverToday = null }) {
                                 )}
                             </div>
 
-                            {isMonthLoading ? (
+                            {isMonthLoading && !currentMonthEntry ? (
                                 <div className="space-y-3 animate-pulse">
                                     <div className="h-24 rounded-sm bg-slate-100" />
                                     <div className="h-24 rounded-sm bg-slate-100" />
@@ -930,7 +930,7 @@ export default function AkademikKalender({ serverToday = null }) {
                         columns={columns}
                         exportFilename="kalender-akademik-smk.csv"
                         preferenceKey="akademik_kalender"
-                        loading={isTableLoading}
+                        loading={isTableLoading && !currentTableEntry}
                         skeletonRows={perPage}
                         serverSide
                         serverMeta={{

@@ -39,7 +39,7 @@ export default function KesiswaanPerizinanJenis() {
     const [perPage, setPerPage] = useState(10);
     const [searchInput, setSearchInput] = useState('');
     const [debouncedSearch, setDebouncedSearch] = useState('');
-    const [isTableLoading, setIsTableLoading] = useState(true);
+    const [isTableLoading, setIsTableLoading] = useState(false);
 
     const [showModal, setShowModal] = useState(false);
     const [detailRecord, setDetailRecord] = useState(null);
@@ -373,7 +373,7 @@ export default function KesiswaanPerizinanJenis() {
             <DataTable
                 title="Daftar Jenis & Aturan Perizinan"
                 subtitle="Jenis izin aktif langsung tampil di formulir pengajuan halaman Perizinan."
-                loading={isTableLoading}
+                loading={isTableLoading && !currentPageEntry}
                 skeletonRows={perPage}
                 serverSide
                 serverMeta={meta}

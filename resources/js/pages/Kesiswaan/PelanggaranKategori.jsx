@@ -38,7 +38,7 @@ export default function KesiswaanPelanggaranKategori() {
     const [perPage, setPerPage] = useState(10);
     const [searchInput, setSearchInput] = useState('');
     const [debouncedSearch, setDebouncedSearch] = useState('');
-    const [isTableLoading, setIsTableLoading] = useState(true);
+    const [isTableLoading, setIsTableLoading] = useState(false);
 
     const [showCategoryModal, setShowCategoryModal] = useState(false);
     const [detailRecord, setDetailRecord] = useState(null);
@@ -301,7 +301,7 @@ export default function KesiswaanPelanggaranKategori() {
                 title="Master Kategori & Bobot Pelanggaran"
                 subtitle="Standar bobot poin pengurang otomatis saat pencatatan kasus pelanggaran siswa."
                 countLabel="Kategori"
-                loading={isTableLoading}
+                loading={isTableLoading && !currentPageEntry}
                 skeletonRows={perPage}
                 serverSide
                 serverMeta={meta}

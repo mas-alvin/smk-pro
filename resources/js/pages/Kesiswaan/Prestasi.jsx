@@ -32,7 +32,7 @@ export default function KesiswaanPrestasi() {
     const [perPage, setPerPage] = useState(10);
     const [searchInput, setSearchInput] = useState('');
     const [debouncedSearch, setDebouncedSearch] = useState('');
-    const [isTableLoading, setIsTableLoading] = useState(true);
+    const [isTableLoading, setIsTableLoading] = useState(false);
 
     const [showRecordModal, setShowRecordModal] = useState(false);
     const [form, setForm] = useState({
@@ -306,7 +306,7 @@ export default function KesiswaanPrestasi() {
                 title="Riwayat Prestasi & Poin Apresiasi Siswa"
                 subtitle="Klik Catat Prestasi Siswa untuk menambahkan penghargaan dan poin kredit secara langsung."
                 countLabel="Prestasi"
-                loading={isTableLoading}
+                loading={isTableLoading && !currentPageEntry}
                 skeletonRows={perPage}
                 serverSide
                 serverMeta={meta}

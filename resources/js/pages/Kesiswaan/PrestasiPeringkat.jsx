@@ -20,7 +20,7 @@ export default function KesiswaanPrestasiPeringkat() {
     const [perPage, setPerPage] = useState(10);
     const [searchInput, setSearchInput] = useState('');
     const [debouncedSearch, setDebouncedSearch] = useState('');
-    const [isTableLoading, setIsTableLoading] = useState(true);
+    const [isTableLoading, setIsTableLoading] = useState(false);
 
     const listSeqRef = useRef(0);
 
@@ -159,7 +159,7 @@ export default function KesiswaanPrestasiPeringkat() {
                 title="Klasemen Poin Prestasi Siswa"
                 subtitle="Diurutkan otomatis berdasarkan akumulasi poin apresiasi tertinggi."
                 countLabel="Siswa"
-                loading={isTableLoading}
+                loading={isTableLoading && !currentPageEntry}
                 skeletonRows={perPage}
                 serverSide
                 serverMeta={meta}

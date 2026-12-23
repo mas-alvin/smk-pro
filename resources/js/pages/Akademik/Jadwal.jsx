@@ -173,7 +173,7 @@ export default function AkademikJadwal({
     const [searchInput, setSearchInput] = useState('');
     const [debouncedSearch, setDebouncedSearch] = useState('');
 
-    const [isMatrixLoading, setIsMatrixLoading] = useState(true);
+    const [isMatrixLoading, setIsMatrixLoading] = useState(false);
     const [isTableLoading, setIsTableLoading] = useState(false);
     const [isEditLoading, setIsEditLoading] = useState(false);
 
@@ -847,7 +847,7 @@ export default function AkademikJadwal({
                                                 <p className="text-[10px] font-mono text-slate-500 mt-0.5">{row.time}</p>
                                             </td>
                                             {activeDays.map((day) => {
-                                                if (isMatrixLoading) {
+                                                if (isMatrixLoading && !currentMatrixEntry) {
                                                     return (
                                                         <td key={`${day}-${row.key}`} className="p-2 border-r border-slate-100 last:border-r-0 w-[15%] bg-white">
                                                             <div className="min-h-[104px] rounded-sm border border-slate-100 bg-slate-50/60 p-2.5 space-y-2 animate-pulse">
@@ -962,7 +962,7 @@ export default function AkademikJadwal({
                                             <span className="font-bold text-slate-900">{row.label}</span>
                                             <span className="font-mono text-[11px] text-slate-500">{row.time}</span>
                                         </div>
-                                        {isMatrixLoading ? (
+                                        {isMatrixLoading && !currentMatrixEntry ? (
                                             <div className="space-y-2 animate-pulse">
                                                 <div className="h-4 w-3/4 bg-slate-200/80 rounded-sm" />
                                                 <div className="h-3 w-1/2 bg-slate-100 rounded-sm" />
@@ -997,7 +997,7 @@ export default function AkademikJadwal({
                         columns={tableColumns}
                         exportFilename={`jadwal-${activeClassInfo.class_name.toLowerCase().replace(/\s+/g, '-')}.csv`}
                         preferenceKey="akademik_jadwal"
-                        loading={isTableLoading}
+                        loading={isTableLoading && !currentTableEntry}
                         skeletonRows={perPage}
                         serverSide
                         serverMeta={{

@@ -40,7 +40,7 @@ export default function CivitasGuruWaliBk() {
     const [perPage, setPerPage] = useState(10);
     const [searchInput, setSearchInput] = useState('');
     const [debouncedSearch, setDebouncedSearch] = useState('');
-    const [isTableLoading, setIsTableLoading] = useState(true);
+    const [isTableLoading, setIsTableLoading] = useState(false);
 
     const [showModal, setShowModal] = useState(false);
     const [isEditLoading, setIsEditLoading] = useState(false);
@@ -363,7 +363,7 @@ export default function CivitasGuruWaliBk() {
             <DataTable
                 title="Pemetaan Plotting Wali Kelas & Guru BK"
                 subtitle="Wali Kelas mengelola presensi & izin tingkat awal kelasnya; Konselor BK menerima eskalasi jika poin pelanggaran/alpa melewati ambang batas."
-                loading={isTableLoading}
+                loading={isTableLoading && !currentPageEntry}
                 skeletonRows={perPage}
                 serverSide
                 serverMeta={meta}
