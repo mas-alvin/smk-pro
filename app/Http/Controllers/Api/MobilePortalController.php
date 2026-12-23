@@ -268,6 +268,22 @@ class MobilePortalController extends Controller
         ]);
     }
 
+    private function resolvePhotoUrl(?string $photo): ?string
+    {
+        $raw = trim((string) $photo);
+        if ($raw === '') {
+            return null;
+        }
+        if (str_starts_with($raw, 'data:image/') || str_starts_with($raw, 'http://') || str_starts_with($raw, 'https://')) {
+            return $raw;
+        }
+        if (str_starts_with($raw, '/storage/')) {
+            return url($raw);
+        }
+
+        return asset('storage/'.ltrim($raw, '/'));
+    }
+
     private function resolveStudentByCredentials(string $identifier, string $password): ?Person
     {
         $exact = Person::query()
@@ -522,7 +538,7 @@ class MobilePortalController extends Controller
             'berlaku_sd' => '06/2027',
             'institution_name' => $instName,
             'institution_address' => 'Pamekasan, Jawa Timur',
-            'photo_url' => $profile?->photo ? asset('storage/'.$profile->photo) : null,
+            'photo_url' => $this->resolvePhotoUrl($profile?->photo),
         ];
 
         // 1. Gate logs + Kalender presensi
