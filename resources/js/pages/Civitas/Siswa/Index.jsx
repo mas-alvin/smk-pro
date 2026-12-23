@@ -8,6 +8,7 @@ import PageHeader from '../../../components/common/PageHeader';
 import StatCard from '../../../components/common/StatCard';
 import DataTable from '../../../components/tables/DataTable';
 import Modal from '../../../components/common/Modal';
+import DeleteConfirmModal from '../../../components/common/DeleteConfirmModal';
 import { Badge, Button, Combobox, Input, Select, Tabs } from '../../../components/ui';
 import {
     patchStudentAfterMutation,
@@ -80,6 +81,7 @@ export default function CivitasSiswaIndex() {
     const [isTableLoading, setIsTableLoading] = useState(false);
 
     const [showModal, setShowModal] = useState(false);
+    const [deleteTarget, setDeleteTarget] = useState(null);
     const [pairingStudent, setPairingStudent] = useState(null);
     const [pairingUid, setPairingUid] = useState('');
     const pairingInputRef = useRef(null);
@@ -236,6 +238,12 @@ export default function CivitasSiswaIndex() {
     };
 
     const handleDeleteStudent = (student) => {
+        setDeleteTarget(student);
+    };
+
+    const confirmDeleteStudent = () => {
+        if (!deleteTarget) return;
+        const student = deleteTarget;
         runLocked(async () => {
             try {
                 const res = await fetch(`/civitas/siswa/${student.id}`, {
@@ -253,6 +261,7 @@ export default function CivitasSiswaIndex() {
 
                 dispatch(patchStudentAfterMutation({ summary: json.summary, deletedId: student.id }));
                 toast.warning(json.message);
+                setDeleteTarget(null);
             } catch (err) {
                 toast.error(err.message || 'Gagal menghapus data siswa.');
             }
@@ -879,6 +888,15 @@ export default function CivitasSiswaIndex() {
                     </div>
                 </form>
             </Modal>
+
+            <DeleteConfirmModal
+                open={Boolean(deleteTarget)}
+                onClose={() => setDeleteTarget(null)}
+                onConfirm={confirmDeleteStudent}
+                title="Hapus Data Siswa"
+                itemLabel={deleteTarget ? `${deleteTarget.full_name} (NISN ${deleteTarget.identity_number || '-'})` : 'data siswa'}
+                loading={isLocked}
+            />
         </AppLayout>
     );
 }

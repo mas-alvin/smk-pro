@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from '@inertiajs/react';
 import { useDispatch, useSelector } from 'react-redux';
-import { BookOpen, CheckCheck, CheckCircle2, ChevronDown, Clock, FileCheck, Plus, RefreshCw, Save, ShieldAlert, Tag, Trash2, X } from 'lucide-react';
+import { BookOpen, CheckCheck, CheckCircle2, ChevronDown, Clock, FileCheck, Plus, RefreshCw, RotateCcw, Save, ShieldAlert, Tag, Trash2, X } from 'lucide-react';
 import { toast } from 'react-toastify';
 import AppLayout from '../../layouts/AppLayout';
 import PageHeader from '../../components/common/PageHeader';
 import StatCard from '../../components/common/StatCard';
 import DataTable from '../../components/tables/DataTable';
+import Modal from '../../components/common/Modal';
 import { Badge, Button, Input, Select, Textarea } from '../../components/ui';
 import { setLessonMeetingDetailCache } from '../../store/slices/attendanceSlice';
 import { getLabelTemplate, LABEL_TEMPLATE_OPTIONS } from '../../utils/journalLabelTemplates';
@@ -35,6 +36,9 @@ export default function PresensiMapelMeeting({ code = 'PPLG-WEB', meetingNumber 
     const [reflection, setReflection] = useState('');
     const [isLoading, setIsLoading] = useState(false);
     const [saving, setSaving] = useState(false);
+    const [showResetModal, setShowResetModal] = useState(false);
+    const [resetting, setResetting] = useState(false);
+    const [meetingDate, setMeetingDate] = useState(cached?.meeting?.meeting_date || new Date().toISOString().slice(0, 10));
     const [labelPopover, setLabelPopover] = useState(null);
     const [newLabelName, setNewLabelName] = useState('');
     const [newLabelSeverity, setNewLabelSeverity] = useState('warning');
@@ -62,6 +66,7 @@ export default function PresensiMapelMeeting({ code = 'PPLG-WEB', meetingNumber 
             setAvailableLabels(cached.available_labels || []);
             setMateri(cached.meeting?.journal_topic || '');
             setReflection(cached.meeting?.learning_objective || '');
+            if (cached.meeting?.meeting_date) setMeetingDate(cached.meeting.meeting_date);
             return;
         }
         setIsLoading(true);
@@ -78,6 +83,7 @@ export default function PresensiMapelMeeting({ code = 'PPLG-WEB', meetingNumber 
             setAvailableLabels(nextLabels);
             setMateri(json.meeting?.journal_topic || '');
             setReflection(json.meeting?.learning_objective || '');
+            if (json.meeting?.meeting_date) setMeetingDate(json.meeting.meeting_date);
             updateCache(json.meeting, nextEntries, nextLabels);
         } catch (err) {
             toast.error(err.message || 'Gagal memuat detail pertemuan.');
@@ -136,6 +142,41 @@ export default function PresensiMapelMeeting({ code = 'PPLG-WEB', meetingNumber 
         }
     };
 
+    const handleResetMeetingAttendance = async () => {
+        if (resetting) return;
+        setResetting(true);
+        try {
+            const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+            const res = await fetch(`/presensi/mapel/${encodeURIComponent(code)}/pertemuan/${meetingNumber}/reset`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': csrf,
+                },
+                body: JSON.stringify({
+                    schedule_id: meeting?.schedule_id || resolvedScheduleId || null,
+                }),
+            });
+            const json = await res.json();
+            if (!res.ok) {
+                toast.error(json.message || 'Gagal mereset absensi pertemuan.');
+                return;
+            }
+            const cleared = students.map((stu) => ({ ...stu, final_status: null, is_overridden: false }));
+            const nextMeeting = meeting ? { ...meeting, status: 'DRAFT' } : meeting;
+            setStudents(cleared);
+            setMeeting(nextMeeting);
+            updateCache(nextMeeting, cleared, availableLabels);
+            setShowResetModal(false);
+            toast.warning(json.message || `Absensi pertemuan ke-${meetingNumber} telah di-reset.`);
+        } catch {
+            toast.error('Gagal mereset absensi pertemuan.');
+        } finally {
+            setResetting(false);
+        }
+    };
+
     const handleMarkAllPresent = () => {
         setStudents((prev) => prev.map((stu) => ({ ...stu, final_status: 'HADIR' })));
         toast.info('Seluruh daftar siswa ditandai Hadir. Jangan lupa simpan jurnal.');
@@ -160,7 +201,7 @@ export default function PresensiMapelMeeting({ code = 'PPLG-WEB', meetingNumber 
                 },
                 body: JSON.stringify({
                     schedule_id: meeting.schedule_id || null,
-                    meeting_date: meeting.meeting_date || new Date().toISOString().slice(0, 10),
+                    meeting_date: meetingDate || meeting.meeting_date || new Date().toISOString().slice(0, 10),
                     journal_topic: materi || `Pertemuan ke-${meetingNumber}`,
                     learning_objective: reflection || null,
                     entries: students.map((s) => ({
@@ -564,28 +605,38 @@ export default function PresensiMapelMeeting({ code = 'PPLG-WEB', meetingNumber 
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
+                        <Input
+                            type="date"
+                            size="sm"
+                            value={meetingDate}
+                            onChange={(e) => setMeetingDate(e.target.value)}
+                            className="h-8 text-xs w-40"
+                            title="Tanggal Pertemuan"
+                        />
                         <Button variant="secondary" size="sm" leftIcon={CheckCheck} onClick={handleMarkAllPresent} disabled={!meeting}>
                             Tandai Semua Hadir
+                        </Button>
+                        <Button
+                            variant="danger"
+                            size="sm"
+                            leftIcon={RotateCcw}
+                            onClick={() => setShowResetModal(true)}
+                            disabled={!meeting}
+                        >
+                            Reset Absensi
                         </Button>
                         <Button
                             variant="primary"
                             size="sm"
                             leftIcon={RefreshCw}
                             onClick={handleSyncFromGate}
-                            disabled={!meeting || Boolean(meeting?.is_future)}
-                            title={meeting?.is_future ? `Data tap gerbang baru tersedia pada ${meeting?.meeting_date}` : 'Tarik data absensi gerbang sesuai tanggal pertemuan'}
+                            disabled={!meeting}
+                            title="Tarik data absensi gerbang sesuai tanggal pertemuan"
                         >
-                            {meeting?.meeting_date ? `Ambil Data Tap Gerbang (${meeting.meeting_date})` : 'Ambil Data Tap Gerbang'}
+                            {meetingDate ? `Ambil Data Tap Gerbang (${meetingDate})` : 'Ambil Data Tap Gerbang'}
                         </Button>
                     </div>
                 </div>
-
-                {meeting?.is_future && (
-                    <div className="rounded-sm border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
-                        <strong>Belum Memasuki Jadwal Pertemuan:</strong> Pertemuan ke-{meetingNumber} dijadwalkan pada hari{' '}
-                        <strong>{meeting.schedule_day || '-'}</strong> tanggal <strong>{meeting.meeting_date}</strong>. Status siswa tidak menyalin presensi pertemuan sebelumnya dan data tap gerbang akan muncul pada tanggal tersebut.
-                    </div>
-                )}
 
                 <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-slate-500">
                     <p>
@@ -741,6 +792,25 @@ export default function PresensiMapelMeeting({ code = 'PPLG-WEB', meetingNumber 
                     </Button>
                 </div>
             </div>
+
+            <Modal
+                open={showResetModal}
+                onClose={() => setShowResetModal(false)}
+                title={`Reset Absensi Pertemuan ke-${meetingNumber}?`}
+                maxWidth="max-w-md"
+            >
+                <div className="space-y-3 text-xs">
+                    <p className="text-slate-600">
+                        Seluruh status kehadiran siswa pada <strong>{code} — Pertemuan ke-{meetingNumber}</strong> akan dikosongkan. Setelah itu Anda dapat memilih ulang status H/I/S/A atau menekan tombol <strong>Ambil Data Tap Gerbang</strong>.
+                    </p>
+                    <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                        <Button variant="secondary" size="sm" onClick={() => setShowResetModal(false)}>Batal</Button>
+                        <Button variant="danger" size="sm" loading={resetting} onClick={handleResetMeetingAttendance}>
+                            Ya, Reset Absensi
+                        </Button>
+                    </div>
+                </div>
+            </Modal>
 
             {/* Dropdown / Popover Multi-Label & Buat Label Baru */}
             {labelPopover && activePopoverStudent && (

@@ -659,8 +659,8 @@ class LessonJournalService
                 ];
             }
 
-            $scheduledDate = $this->resolveScheduledMeetingDate($schedule, $meetingNumber)->toDateString();
-            $isFuture = $scheduledDate > now()->toDateString();
+            $scheduledDate = now()->toDateString();
+            $isFuture = false;
 
             $students = ClassStudent::query()
                 ->select(['id', 'class_id', 'person_id'])
@@ -669,33 +669,16 @@ class LessonJournalService
                 ->orderBy('id')
                 ->get();
 
-            $dailyByPerson = ! $isFuture
-                ? Attendance::query()
-                    ->whereDate('attendance_date', $scheduledDate)
-                    ->whereIn('person_id', $students->pluck('person_id')->all())
-                    ->get()
-                    ->keyBy('person_id')
-                : collect();
+            $dailyByPerson = Attendance::query()
+                ->whereDate('attendance_date', $scheduledDate)
+                ->whereIn('person_id', $students->pluck('person_id')->all())
+                ->get()
+                ->keyBy('person_id');
 
             $availableLabels = $this->getAvailableLabels($schedule->id, $userId);
             $historyByStudent = $this->getStudentLabelHistory($schedule->id, $userId, $meetingNumber);
 
-            $entries = $students->map(function (ClassStudent $cs) use ($dailyByPerson, $historyByStudent, $isFuture): array {
-                if ($isFuture) {
-                    return [
-                        'id' => null,
-                        'person_id' => $cs->person_id,
-                        'student_name' => $cs->person?->full_name,
-                        'identity_number' => $cs->person?->identity_number,
-                        'recommended_status' => 'BELUM',
-                        'final_status' => null,
-                        'is_overridden' => false,
-                        'label_ids' => [],
-                        'labels' => [],
-                        'history_labels' => $historyByStudent[$cs->person_id] ?? [],
-                    ];
-                }
-
+            $entries = $students->map(function (ClassStudent $cs) use ($dailyByPerson, $historyByStudent): array {
                 $daily = $dailyByPerson->get($cs->person_id);
                 $recommended = $daily?->attendance_status ?? 'ABSENT';
                 $final = match ($recommended) {
@@ -788,8 +771,8 @@ class LessonJournalService
             ->values()
             ->all();
 
-        $meetingDateStr = $meeting->meeting_date?->toDateString();
-        $isFuture = $meetingDateStr !== null && $meetingDateStr > now()->toDateString();
+        $meetingDateStr = $meeting->meeting_date?->toDateString() ?? now()->toDateString();
+        $isFuture = false;
 
         if ($entries === [] && $meeting->class_id) {
             $targetDate = $meetingDateStr ?? now()->toDateString();
@@ -978,6 +961,7 @@ class LessonJournalService
             );
 
             $meeting->update([
+                'meeting_date' => $data['meeting_date'] ?? $meeting->meeting_date,
                 'journal_topic' => $data['journal_topic'] ?: $meeting->journal_topic,
                 'learning_objective' => $data['learning_objective'] ?? $meeting->learning_objective,
                 'status' => ! empty($data['finalize']) ? 'FINALIZED' : $meeting->status,
@@ -1396,6 +1380,303 @@ class LessonJournalService
                 'summary_by_label' => $summaryByLabel,
                 'students' => $studentsList,
             ],
+        ];
+    }
+
+    /**
+     * Perbarui konfigurasi jumlah pertemuan dan nomor pertemuan UTS/UAS per jadwal.
+     *
+     * @return array<string, mixed>
+     */
+    public function updateMeetingConfig(AcademicSchedule $schedule, array $data): array
+    {
+        $totalMeetings = max(1, min(40, (int) ($data['total_meetings'] ?? 16)));
+        $utsNumber = isset($data['uts_meeting_number']) && $data['uts_meeting_number'] !== '' && $data['uts_meeting_number'] !== null
+            ? (int) $data['uts_meeting_number']
+            : null;
+        $uasNumber = isset($data['uas_meeting_number']) && $data['uas_meeting_number'] !== '' && $data['uas_meeting_number'] !== null
+            ? (int) $data['uas_meeting_number']
+            : null;
+
+        if ($utsNumber !== null && ($utsNumber < 1 || $utsNumber > $totalMeetings)) {
+            throw ValidationException::withMessages([
+                'uts_meeting_number' => ["Nomor pertemuan UTS harus berada di antara 1 sampai {$totalMeetings}."],
+            ]);
+        }
+
+        if ($uasNumber !== null && ($uasNumber < 1 || $uasNumber > $totalMeetings)) {
+            throw ValidationException::withMessages([
+                'uas_meeting_number' => ["Nomor pertemuan UAS harus berada di antara 1 sampai {$totalMeetings}."],
+            ]);
+        }
+
+        $schedule->update([
+            'total_meetings' => $totalMeetings,
+            'uts_meeting_number' => $utsNumber,
+            'uas_meeting_number' => $uasNumber,
+        ]);
+
+        return [
+            'id' => $schedule->id,
+            'total_meetings' => $totalMeetings,
+            'uts_meeting_number' => $utsNumber,
+            'uas_meeting_number' => $uasNumber,
+        ];
+    }
+
+    /**
+     * Perbarui status kehadiran guru pada satu pertemuan (HADIR / DIGANTIKAN / TIDAK_HADIR).
+     *
+     * @return array<string, mixed>
+     */
+    public function updateTeacherStatus(LessonMeeting $meeting, array $data): array
+    {
+        $teacherStatus = strtoupper((string) ($data['teacher_status'] ?? 'HADIR'));
+        if (! in_array($teacherStatus, ['HADIR', 'DIGANTIKAN', 'TIDAK_HADIR'], true)) {
+            $teacherStatus = 'HADIR';
+        }
+
+        $substituteName = $teacherStatus === 'DIGANTIKAN'
+            ? trim((string) ($data['substitute_teacher_name'] ?? ''))
+            : null;
+
+        if ($teacherStatus === 'DIGANTIKAN' && $substituteName === '') {
+            throw ValidationException::withMessages([
+                'substitute_teacher_name' => ['Nama guru pengganti wajib diisi jika status guru adalah Digantikan.'],
+            ]);
+        }
+
+        $updates = [
+            'teacher_status' => $teacherStatus,
+            'substitute_teacher_name' => $substituteName,
+            'teacher_notes' => $data['teacher_notes'] ?? $meeting->teacher_notes,
+        ];
+
+        if ($teacherStatus === 'TIDAK_HADIR') {
+            $updates['status'] = 'TIDAK_TERLAKSANA';
+        } elseif ($meeting->status === 'TIDAK_TERLAKSANA') {
+            $updates['status'] = 'DRAFT';
+        }
+
+        $meeting->update($updates);
+
+        return [
+            'id' => $meeting->id,
+            'status' => $meeting->status,
+            'teacher_status' => $meeting->teacher_status,
+            'substitute_teacher_name' => $meeting->substitute_teacher_name,
+            'teacher_notes' => $meeting->teacher_notes,
+        ];
+    }
+
+    /**
+     * Reset seluruh absensi siswa pada satu pertemuan menjadi kosong agar guru bisa isi ulang / tarik tap gerbang.
+     *
+     * @return array<string, mixed>
+     */
+    public function resetMeetingAttendance(string $subjectCode, int $meetingNumber, ?int $scheduleId = null): array
+    {
+        return DB::transaction(function () use ($subjectCode, $meetingNumber, $scheduleId): array {
+            $meeting = LessonMeeting::query()
+                ->when(
+                    $scheduleId !== null,
+                    fn ($q) => $q->where('schedule_id', $scheduleId),
+                    fn ($q) => $q->whereHas('subject', fn ($sq) => $sq->where('subject_code', $subjectCode)),
+                )
+                ->where('meeting_number', $meetingNumber)
+                ->first();
+
+            if (! $meeting) {
+                return [
+                    'meeting_id' => null,
+                    'status' => 'DRAFT',
+                    'reset_count' => 0,
+                ];
+            }
+
+            $deleted = JournalAttendance::query()
+                ->where('lesson_meeting_id', $meeting->id)
+                ->delete();
+
+            $meeting->update([
+                'status' => 'DRAFT',
+            ]);
+
+            return [
+                'meeting_id' => $meeting->id,
+                'status' => 'DRAFT',
+                'reset_count' => $deleted,
+            ];
+        });
+    }
+
+    /**
+     * Rekap seluruh label siswa lintas jadwal/mapel sesuai hak akses (guru = miliknya, admin = semua).
+     *
+     * @param  array<int, mixed>  $ssoRoles
+     * @return array<string, mixed>
+     */
+    public function getLabelRecap(?User $user, array $ssoRoles = [], array $filters = []): array
+    {
+        if (! Schema::hasTable('journal_labels') || ! Schema::hasTable('journal_attendance_labels')) {
+            return [
+                'data' => [],
+                'summary' => [
+                    'total_tags' => 0,
+                    'labeled_students' => 0,
+                    'urgent_tags' => 0,
+                    'active_labels' => 0,
+                ],
+                'label_options' => [],
+                'class_options' => [],
+                'schedule_options' => [],
+            ];
+        }
+
+        $scope = $this->resolveScheduleScope($user, $ssoRoles);
+        $isTeacherOnly = ($scope['mode'] ?? 'ALL') === 'TEACHER_OWN';
+
+        $search = trim((string) ($filters['search'] ?? ''));
+        $severity = trim((string) ($filters['severity'] ?? 'all'));
+        $classId = ! empty($filters['class_id']) && $filters['class_id'] !== 'all' ? (int) $filters['class_id'] : null;
+        $scheduleId = ! empty($filters['schedule_id']) && $filters['schedule_id'] !== 'all' ? (int) $filters['schedule_id'] : null;
+        $labelId = ! empty($filters['label_id']) && $filters['label_id'] !== 'all' ? (int) $filters['label_id'] : null;
+
+        $query = DB::table('journal_attendance_labels as jal')
+            ->join('journal_labels as jl', 'jl.id', '=', 'jal.journal_label_id')
+            ->join('lesson_meetings as lm', 'lm.id', '=', 'jal.lesson_meeting_id')
+            ->join('academic_schedules as s', 's.id', '=', 'jal.schedule_id')
+            ->join('subjects as sub', 'sub.id', '=', 's.subject_id')
+            ->join('classes as sc', 'sc.id', '=', 's.class_id')
+            ->join('people as p', 'p.id', '=', 'jal.person_id')
+            ->select([
+                'jal.id',
+                'jal.person_id',
+                'p.full_name as student_name',
+                'p.identity_number as nisn',
+                'sc.id as class_id',
+                'sc.class_name',
+                's.id as schedule_id',
+                'sub.subject_code',
+                'sub.subject_name',
+                's.teacher_name',
+                'lm.meeting_number',
+                'lm.meeting_date',
+                'jl.id as label_id',
+                'jl.name as label_name',
+                'jl.severity',
+            ]);
+
+        if ($isTeacherOnly && $user?->id) {
+            $query->where('jal.user_id', $user->id);
+        }
+
+        $query
+            ->when($severity !== '' && $severity !== 'all', fn ($q) => $q->where('jl.severity', $severity))
+            ->when($classId !== null, fn ($q) => $q->where('sc.id', $classId))
+            ->when($scheduleId !== null, fn ($q) => $q->where('s.id', $scheduleId))
+            ->when($labelId !== null, fn ($q) => $q->where('jl.id', $labelId))
+            ->when($search !== '', fn ($q) => $q->where(function ($sub) use ($search): void {
+                $sub->where('p.full_name', 'like', "%{$search}%")
+                    ->orWhere('p.identity_number', 'like', "%{$search}%")
+                    ->orWhere('jl.name', 'like', "%{$search}%")
+                    ->orWhere('sub.subject_name', 'like', "%{$search}%");
+            }))
+            ->orderByDesc('lm.meeting_date')
+            ->orderByDesc('jal.id');
+
+        $rows = $query->limit(500)->get();
+
+        $groupedByStudent = [];
+        $urgentTags = 0;
+        $uniqueLabelIds = [];
+
+        foreach ($rows as $row) {
+            $pid = (int) $row->person_id;
+            $uniqueLabelIds[$row->label_id] = true;
+            if (in_array($row->severity, ['warning', 'danger'], true)) {
+                $urgentTags++;
+            }
+
+            if (! isset($groupedByStudent[$pid])) {
+                $groupedByStudent[$pid] = [
+                    'person_id' => $pid,
+                    'student_name' => $row->student_name,
+                    'nisn' => $row->nisn ?? '-',
+                    'class_name' => $row->class_name ?? '-',
+                    'total_tags' => 0,
+                    'labels_map' => [],
+                    'entries' => [],
+                ];
+            }
+
+            $groupedByStudent[$pid]['total_tags']++;
+            $lblKey = (int) $row->label_id;
+            if (! isset($groupedByStudent[$pid]['labels_map'][$lblKey])) {
+                $groupedByStudent[$pid]['labels_map'][$lblKey] = [
+                    'id' => $lblKey,
+                    'name' => $row->label_name,
+                    'severity' => $row->severity,
+                    'count' => 0,
+                ];
+            }
+            $groupedByStudent[$pid]['labels_map'][$lblKey]['count']++;
+
+            $groupedByStudent[$pid]['entries'][] = [
+                'id' => $row->id,
+                'schedule_id' => $row->schedule_id,
+                'subject_code' => $row->subject_code,
+                'subject_name' => $row->subject_name,
+                'teacher_name' => $row->teacher_name,
+                'meeting_number' => (int) $row->meeting_number,
+                'meeting_date' => $row->meeting_date ? Carbon::parse($row->meeting_date)->toDateString() : '-',
+                'label_id' => $lblKey,
+                'label_name' => $row->label_name,
+                'severity' => $row->severity,
+            ];
+        }
+
+        $data = collect($groupedByStudent)->map(function (array $st): array {
+            return [
+                'person_id' => $st['person_id'],
+                'student_name' => $st['student_name'],
+                'nisn' => $st['nisn'],
+                'class_name' => $st['class_name'],
+                'total_tags' => $st['total_tags'],
+                'labels_summary' => array_values($st['labels_map']),
+                'entries' => $st['entries'],
+            ];
+        })->sortByDesc('total_tags')->values()->all();
+
+        $labelOptions = DB::table('journal_labels')
+            ->when($isTeacherOnly && $user?->id, fn ($q) => $q->where('user_id', $user->id))
+            ->orderBy('name')
+            ->get(['id', 'name', 'severity'])
+            ->all();
+
+        $classOptions = DB::table('classes')
+            ->orderBy('class_name')
+            ->get(['id', 'class_name'])
+            ->all();
+
+        $scheduleOptions = DB::table('academic_schedules as s')
+            ->join('subjects as sub', 'sub.id', '=', 's.subject_id')
+            ->join('classes as sc', 'sc.id', '=', 's.class_id')
+            ->orderBy('sub.subject_name')
+            ->get(['s.id', 'sub.subject_code', 'sub.subject_name', 'sc.class_name'])
+            ->all();
+
+        return [
+            'data' => $data,
+            'summary' => [
+                'total_tags' => $rows->count(),
+                'labeled_students' => count($data),
+                'urgent_tags' => $urgentTags,
+                'active_labels' => count($uniqueLabelIds),
+            ],
+            'label_options' => $labelOptions,
+            'class_options' => $classOptions,
+            'schedule_options' => $scheduleOptions,
         ];
     }
 

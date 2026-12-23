@@ -187,7 +187,7 @@ export default function ProfilIndex({ profile: initialProfile }) {
                 <aside className="lg:col-span-4 bg-white dark:bg-slate-900 rounded-sm border border-slate-200/90 dark:border-slate-800 shadow-2xs overflow-hidden">
                     <div className="p-6 text-center border-b border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40">
                         <div className="relative inline-block">
-                            <div className="w-28 h-28 rounded-xl bg-slate-100 dark:bg-slate-800 overflow-hidden mx-auto border-4 border-white dark:border-slate-800 shadow-sm">
+                            <div className="w-[108px] h-[144px] rounded-xl bg-slate-100 dark:bg-slate-800 overflow-hidden mx-auto border-4 border-white dark:border-slate-800 shadow-sm">
                                 <img
                                     src={avatarPreview || '/images/default-avatar.svg'}
                                     alt={profile.name}

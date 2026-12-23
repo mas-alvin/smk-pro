@@ -237,6 +237,8 @@ Route::middleware('sso')->group(function () {
         Route::post('/harian', [GateAttendanceController::class, 'storeManual'])->middleware('permission:presensi.siswa.update,presensi.guru.update')->name('harian.store');
 
         Route::get('/mapel', [LessonJournalController::class, 'index'])->middleware('permission:presensi.mapel.view')->name('mapel');
+        Route::get('/label', [LessonJournalController::class, 'labelRecap'])->middleware('permission:presensi.mapel.view')->name('label');
+        Route::get('/label/records', [LessonJournalController::class, 'labelRecapRecords'])->middleware('permission:presensi.mapel.view')->name('label.records');
         Route::get('/mapel/records', [LessonJournalController::class, 'schedules'])->middleware('permission:presensi.mapel.view')->name('mapel.records');
         Route::post('/mapel/labels', [LessonJournalController::class, 'storeLabel'])->middleware('permission:presensi.mapel.manage_labels')->name('mapel.labels.store');
         Route::delete('/mapel/labels/{label}', [LessonJournalController::class, 'destroyLabel'])->whereNumber('label')->middleware('permission:presensi.mapel.manage_labels')->name('mapel.labels.destroy');
@@ -246,6 +248,7 @@ Route::middleware('sso')->group(function () {
         Route::post('/mapel/pertemuan/{meeting}/absensi', [LessonJournalController::class, 'saveMeetingAttendance'])->whereNumber('meeting')->middleware('permission:presensi.mapel.fill_journal')->name('mapel.meeting.attendance');
         Route::post('/mapel/{code}/pertemuan/{meeting}/labels', [LessonJournalController::class, 'syncStudentLabels'])->whereNumber('meeting')->middleware('permission:presensi.mapel.manage_labels')->name('mapel.meeting.labels.sync');
         Route::post('/mapel/{code}/pertemuan/{meeting}/simpan', [LessonJournalController::class, 'saveOrCreateByCode'])->whereNumber('meeting')->middleware('permission:presensi.mapel.fill_journal')->name('mapel.meeting.save');
+        Route::post('/mapel/{code}/pertemuan/{meeting}/reset', [LessonJournalController::class, 'resetMeetingAttendance'])->whereNumber('meeting')->middleware('permission:presensi.mapel.fill_journal')->name('mapel.meeting.reset');
         Route::get('/mapel/{code}/records', [LessonJournalController::class, 'subjectMeetings'])->middleware('permission:presensi.mapel.view')->name('mapel.subject.records');
         Route::get('/mapel/{code}/matrix', [LessonJournalController::class, 'subjectMatrix'])->middleware('permission:presensi.mapel.view')->name('mapel.subject.matrix');
         Route::get('/mapel/{code}/pertemuan/{meeting}/detail', [LessonJournalController::class, 'meetingDetail'])->whereNumber('meeting')->middleware('permission:presensi.mapel.view')->name('mapel.meeting.detail');

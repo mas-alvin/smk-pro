@@ -13,22 +13,29 @@ use App\Models\AttendanceRule;
 use App\Models\BkFollowUp;
 use App\Models\HomeroomAssignment;
 use App\Models\JournalAttendance;
+use App\Models\JournalLabel;
 use App\Models\NotificationLog;
 use App\Models\PermissionType;
 use App\Models\Person;
 use App\Models\Semester;
 use App\Models\StudentPoint;
 use App\Models\SystemSetting;
+use App\Models\User;
 use App\Services\AttendancePermissionService;
+use App\Services\LessonJournalService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 
 class MobilePortalController extends Controller
 {
     public function __construct(
         private readonly AttendancePermissionService $permissionService,
+        private readonly LessonJournalService $journalService,
     ) {}
 
     public function login(Request $request): JsonResponse

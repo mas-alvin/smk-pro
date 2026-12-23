@@ -8,6 +8,7 @@ import PageHeader from '../../../components/common/PageHeader';
 import StatCard from '../../../components/common/StatCard';
 import DataTable from '../../../components/tables/DataTable';
 import Modal from '../../../components/common/Modal';
+import DeleteConfirmModal from '../../../components/common/DeleteConfirmModal';
 import Button from '../../../components/ui/Button';
 import Input from '../../../components/ui/Input';
 import Select from '../../../components/ui/Select';
@@ -52,6 +53,7 @@ export default function CivitasStafIndex() {
     const [isTableLoading, setIsTableLoading] = useState(false);
 
     const [showModal, setShowModal] = useState(false);
+    const [deleteTarget, setDeleteTarget] = useState(null);
     const [detailItem, setDetailItem] = useState(null);
     const [detailExtra, setDetailExtra] = useState(null);
     const [isDetailLoading, setIsDetailLoading] = useState(false);
@@ -289,6 +291,12 @@ export default function CivitasStafIndex() {
     };
 
     const handleDelete = (staff) => {
+        setDeleteTarget(staff);
+    };
+
+    const confirmDelete = () => {
+        if (!deleteTarget) return;
+        const staff = deleteTarget;
         runLocked(async () => {
             try {
                 const res = await fetch(`/civitas/staf/${staff.id}`, {
@@ -303,6 +311,7 @@ export default function CivitasStafIndex() {
 
                 dispatch(patchStaffAfterMutation({ summary: json.summary, deletedId: staff.id }));
                 toast.warning(json.message);
+                setDeleteTarget(null);
             } catch (err) {
                 toast.error(err.message || 'Gagal menghapus data staf.');
             }
@@ -598,6 +607,15 @@ export default function CivitasStafIndex() {
                     </div>
                 ) : null}
             </Modal>
+
+            <DeleteConfirmModal
+                open={Boolean(deleteTarget)}
+                onClose={() => setDeleteTarget(null)}
+                onConfirm={confirmDelete}
+                title="Hapus Data Staf"
+                itemLabel={deleteTarget?.full_name || 'data staf'}
+                loading={isLocked}
+            />
         </AppLayout>
     );
 }

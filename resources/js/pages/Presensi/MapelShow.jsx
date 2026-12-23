@@ -74,7 +74,6 @@ export default function PresensiMapelShow({ code = 'PPLG-WEB', scheduleId = null
     const [labelSearch, setLabelSearch] = useState('');
     const [selectedLabelFilter, setSelectedLabelFilter] = useState('all');
     const [isLoading, setIsLoading] = useState(true);
-    const [showResetModal, setShowResetModal] = useState(false);
     const [showCreateModal, setShowCreateModal] = useState(false);
     const [showConfigModal, setShowConfigModal] = useState(false);
     const [configForm, setConfigForm] = useState({
@@ -254,14 +253,6 @@ export default function PresensiMapelShow({ code = 'PPLG-WEB', scheduleId = null
         });
     };
 
-    const handleResetAll = () => {
-        runLocked(() => {
-            setRoster((prev) => prev.map((stu) => ({ ...stu, marks: Array(16).fill('-') })));
-            setShowResetModal(false);
-            toast.warning(`Matriks tampilan ${subjectInfo.code} telah di-reset.`);
-        });
-    };
-
     const buildMatrixExportPayload = () => {
         const columns = [
             'No',
@@ -401,7 +392,7 @@ export default function PresensiMapelShow({ code = 'PPLG-WEB', scheduleId = null
                             </div>
                             <div className="grid grid-cols-12 gap-2 items-center">
                                 <span className="col-span-4 text-slate-500 font-medium">RTM</span>
-                                <span className="col-span-8 font-semibold text-slate-800">: 16 Pertemuan</span>
+                                <span className="col-span-8 font-semibold text-slate-800">: {totalMeetingsCount} Pertemuan</span>
                             </div>
                             <div className="grid grid-cols-12 gap-2 items-center">
                                 <span className="col-span-4 text-slate-500 font-medium">Realisasi</span>
@@ -482,9 +473,6 @@ export default function PresensiMapelShow({ code = 'PPLG-WEB', scheduleId = null
                         href={`/presensi/mapel/${subjectInfo.code}/pertemuan/${Math.max(realizedCount, 1)}${scheduleQuery}`}
                     >
                         Edit Pertemuan (Ke-{Math.max(realizedCount, 1)})
-                    </Button>
-                    <Button variant="danger" size="sm" leftIcon={RotateCcw} onClick={() => setShowResetModal(true)}>
-                        Reset Absensi
                     </Button>
                     {canManageMeetings && (
                         <>
@@ -839,18 +827,6 @@ export default function PresensiMapelShow({ code = 'PPLG-WEB', scheduleId = null
                     </div>
                 )}
             </div>
-
-            <Modal open={showResetModal} onClose={() => setShowResetModal(false)} title="Reset Seluruh Matriks Absensi?" maxWidth="max-w-md">
-                <div className="space-y-3 text-xs">
-                    <p className="text-slate-600">
-                        Tindakan ini akan mengosongkan tampilan matriks pada <strong>{subjectInfo.code}</strong> saat ini.
-                    </p>
-                    <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-                        <Button variant="secondary" size="sm" onClick={() => setShowResetModal(false)}>Batal</Button>
-                        <Button variant="danger" size="sm" onClick={handleResetAll}>Ya, Reset Matriks</Button>
-                    </div>
-                </div>
-            </Modal>
 
             <Modal open={showConfigModal} onClose={() => setShowConfigModal(false)} title="Atur Jumlah Pertemuan & Jadwal UTS/UAS" maxWidth="max-w-md">
                 <form onSubmit={handleSaveMeetingConfig} className="space-y-3 text-xs">

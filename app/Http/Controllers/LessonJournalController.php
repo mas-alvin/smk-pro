@@ -23,6 +23,20 @@ class LessonJournalController extends Controller
         return Inertia::render('Presensi/Mapel');
     }
 
+    public function labelRecap(): Response
+    {
+        return Inertia::render('Presensi/RekapLabel');
+    }
+
+    public function labelRecapRecords(Request $request): JsonResponse
+    {
+        return response()->json($this->service->getLabelRecap(
+            $request->user(),
+            session('sso_roles', []),
+            $request->only(['search', 'severity', 'class_id', 'schedule_id', 'label_id']),
+        ));
+    }
+
     public function showSubject(Request $request, string $code): Response
     {
         $scheduleId = $request->filled('schedule_id') ? (int) $request->integer('schedule_id') : null;
@@ -236,6 +250,49 @@ class LessonJournalController extends Controller
         return response()->json([
             'message' => 'Label siswa pada pertemuan berhasil diperbarui.',
             'labels' => $labels,
+        ]);
+    }
+
+    public function updateMeetingConfig(Request $request, AcademicSchedule $schedule): JsonResponse
+    {
+        $validated = $request->validate([
+            'total_meetings' => ['required', 'integer', 'min:1', 'max:40'],
+            'uts_meeting_number' => ['nullable', 'integer', 'min:1', 'max:40'],
+            'uas_meeting_number' => ['nullable', 'integer', 'min:1', 'max:40'],
+        ]);
+
+        $result = $this->service->updateMeetingConfig($schedule, $validated);
+
+        return response()->json([
+            'message' => "Konfigurasi {$result['total_meetings']} pertemuan berhasil disimpan.",
+            'data' => $result,
+        ]);
+    }
+
+    public function updateTeacherStatus(Request $request, LessonMeeting $meeting): JsonResponse
+    {
+        $validated = $request->validate([
+            'teacher_status' => ['required', Rule::in(['HADIR', 'DIGANTIKAN', 'TIDAK_HADIR'])],
+            'substitute_teacher_name' => ['nullable', 'string', 'max:140'],
+            'teacher_notes' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $result = $this->service->updateTeacherStatus($meeting, $validated);
+
+        return response()->json([
+            'message' => 'Status kehadiran guru pada pertemuan berhasil diperbarui.',
+            'data' => $result,
+        ]);
+    }
+
+    public function resetMeetingAttendance(Request $request, string $code, int $meeting): JsonResponse
+    {
+        $scheduleId = $request->filled('schedule_id') ? (int) $request->integer('schedule_id') : null;
+        $result = $this->service->resetMeetingAttendance($code, $meeting, $scheduleId);
+
+        return response()->json([
+            'message' => "Absensi pertemuan ke-{$meeting} berhasil di-reset. Silakan isi ulang atau ambil data tap gerbang.",
+            'data' => $result,
         ]);
     }
 }

@@ -8,6 +8,7 @@ import PageHeader from '../../../components/common/PageHeader';
 import StatCard from '../../../components/common/StatCard';
 import DataTable from '../../../components/tables/DataTable';
 import Modal from '../../../components/common/Modal';
+import DeleteConfirmModal from '../../../components/common/DeleteConfirmModal';
 import CardPrintModal from '../../../components/common/CardPrintModal';
 import { Badge, Button, Input, Select, Tabs } from '../../../components/ui';
 import {
@@ -72,6 +73,7 @@ export default function CivitasGuruIndex() {
     const [isTableLoading, setIsTableLoading] = useState(false);
 
     const [showModal, setShowModal] = useState(false);
+    const [deleteTarget, setDeleteTarget] = useState(null);
     const [printTeacher, setPrintTeacher] = useState(null);
     const [isEditLoading, setIsEditLoading] = useState(false);
     const [editingId, setEditingId] = useState(null);
@@ -220,6 +222,12 @@ export default function CivitasGuruIndex() {
     };
 
     const handleDeleteTeacher = (teacher) => {
+        setDeleteTarget(teacher);
+    };
+
+    const confirmDeleteTeacher = () => {
+        if (!deleteTarget) return;
+        const teacher = deleteTarget;
         runLocked(async () => {
             try {
                 const res = await fetch(`/civitas/guru/${teacher.id}`, {
@@ -237,6 +245,7 @@ export default function CivitasGuruIndex() {
 
                 dispatch(patchTeacherAfterMutation({ summary: json.summary, deletedId: teacher.id }));
                 toast.warning(json.message);
+                setDeleteTarget(null);
             } catch (err) {
                 toast.error(err.message || 'Gagal menghapus data guru.');
             }
@@ -727,6 +736,15 @@ export default function CivitasGuruIndex() {
                 onClose={() => setPrintTeacher(null)}
                 person={printTeacher}
                 targetType="TEACHER"
+            />
+
+            <DeleteConfirmModal
+                open={Boolean(deleteTarget)}
+                onClose={() => setDeleteTarget(null)}
+                onConfirm={confirmDeleteTeacher}
+                title="Hapus Data Guru"
+                itemLabel={deleteTarget?.full_name || 'data guru'}
+                loading={isLocked}
             />
         </AppLayout>
     );

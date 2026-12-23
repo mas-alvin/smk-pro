@@ -247,7 +247,7 @@ export default function CivitasGuruShow({ teacherId = '1' }) {
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
                     <aside className="lg:col-span-4 bg-white rounded-sm border border-slate-200/90 shadow-2xs overflow-hidden">
                         <div className="p-5 flex flex-col items-center text-center border-b border-slate-100">
-                            <div className="relative group w-28 h-28 rounded-xl border border-slate-200 bg-slate-50 overflow-hidden flex items-center justify-center shadow-2xs">
+                            <div className="relative group w-[108px] h-[144px] rounded-xl border border-slate-200 bg-slate-50 overflow-hidden flex items-center justify-center shadow-2xs">
                                 <img
                                     src={photoPreview || '/images/default-avatar.svg'}
                                     alt={teacherData.full_name}

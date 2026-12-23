@@ -19,6 +19,7 @@ import { toast } from 'react-toastify';
 import AppLayout from '../../layouts/AppLayout';
 import PageHeader from '../../components/common/PageHeader';
 import Modal from '../../components/common/Modal';
+import DeleteConfirmModal from '../../components/common/DeleteConfirmModal';
 import DataTable from '../../components/tables/DataTable';
 import { Badge, Button, Combobox, Input, Select, Tabs, Textarea } from '../../components/ui';
 import {
@@ -178,6 +179,7 @@ export default function AkademikJadwal({
     const [isEditLoading, setIsEditLoading] = useState(false);
 
     const [showModal, setShowModal] = useState(false);
+    const [deleteTarget, setDeleteTarget] = useState(null);
     const [editingId, setEditingId] = useState(null);
     const [form, setForm] = useState({
         day_name: 'SENIN',
@@ -528,6 +530,12 @@ export default function AkademikJadwal({
     };
 
     const handleDeleteSlot = (slot) => {
+        setDeleteTarget(slot);
+    };
+
+    const confirmDeleteSlot = () => {
+        if (!deleteTarget) return;
+        const slot = deleteTarget;
         runLocked(async () => {
             const response = await fetch(`/akademik/jadwal/${slot.id}`, {
                 method: 'DELETE',
@@ -546,6 +554,7 @@ export default function AkademikJadwal({
 
             dispatch(patchScheduleAfterMutation({ deletedId: slot.id }));
             toast.info(json.message || 'Slot jadwal dihapus.');
+            setDeleteTarget(null);
         });
     };
 
@@ -1283,6 +1292,15 @@ export default function AkademikJadwal({
                     </div>
                 </form>
             </Modal>
+
+            <DeleteConfirmModal
+                open={Boolean(deleteTarget)}
+                onClose={() => setDeleteTarget(null)}
+                onConfirm={confirmDeleteSlot}
+                title="Hapus Slot Jadwal"
+                itemLabel={deleteTarget ? `${deleteTarget.subject_name} (${deleteTarget.day_name} ${deleteTarget.jp_slot})` : 'slot jadwal'}
+                loading={isLocked}
+            />
         </AppLayout>
     );
 }
