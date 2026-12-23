@@ -53,14 +53,14 @@ class LessonJournalController extends Controller
         );
         $paginator = $result['paginator'];
 
-        $items = collect($paginator->items())->map(fn (AcademicSchedule $s): array => [
+        $items = collect($paginator->items())->map(fn (object $s): array => [
             'id' => $s->id,
-            'subject_code' => $s->subject?->subject_code,
-            'subject_name' => $s->subject?->subject_name,
-            'major_code' => $s->schoolClass?->major?->code ?? 'Umum',
-            'category' => ($s->subject?->subject_type ?? 'MAPEL').' • '.($s->subject?->weekly_hours ?? $s->jp_count ?? 2).' JP',
-            'class_name' => $s->schoolClass?->class_name,
-            'students_count' => (int) ($s->schoolClass?->students_count ?? 0),
+            'subject_code' => $s->subject_code ?? null,
+            'subject_name' => $s->subject_name ?? null,
+            'major_code' => $s->major_code ?? 'Umum',
+            'category' => ($s->subject_type ?? 'MAPEL').' • '.($s->weekly_hours ?? $s->jp_count ?? 2).' JP',
+            'class_name' => $s->class_name ?? null,
+            'students_count' => (int) ($s->students_count ?? 0),
             'teacher_name' => $s->teacher_name,
             'campus_unit' => $s->campus_unit,
             'day_name' => $s->day_name,
