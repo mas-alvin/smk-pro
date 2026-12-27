@@ -25,7 +25,8 @@ class StoreJournalAttendanceRequest extends FormRequest
             'entries' => ['required', 'array', 'min:1'],
             'entries.*.person_id' => ['required', 'integer', 'exists:people,id'],
             'entries.*.final_status' => ['required', Rule::in(['HADIR', 'IZIN', 'SAKIT', 'ALPA'])],
-            'entries.*.override_reason' => ['nullable', 'string', 'max:300'],
+            'entries.*.label_ids' => ['nullable', 'array'],
+            'entries.*.label_ids.*' => ['integer'],
             'finalize' => ['nullable', 'boolean'],
         ];
     }

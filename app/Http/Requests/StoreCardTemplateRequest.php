@@ -21,7 +21,7 @@ class StoreCardTemplateRequest extends FormRequest
             'name' => ['required', 'string', 'max:120'],
             'orientation' => ['required', Rule::in(['PORTRAIT', 'LANDSCAPE'])],
             'target_type' => ['required', Rule::in(['STUDENT', 'TEACHER', 'STAFF'])],
-            'background_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'background_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
             'layout_config_json' => ['required'],
             'is_active' => ['nullable', 'boolean'],
             'notes' => ['nullable', 'string', 'max:500'],

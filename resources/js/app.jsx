@@ -34,7 +34,5 @@ createInertiaApp({
             </Provider>,
         );
     },
-    progress: {
-        color: '#059669',
-    },
+    progress: false,
 });

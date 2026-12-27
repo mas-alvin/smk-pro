@@ -12,6 +12,22 @@ class StaffResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        if ($this->resource instanceof \stdClass) {
+            return [
+                'id' => $this->resource->id,
+                'full_name' => $this->resource->full_name,
+                'identity_number' => $this->resource->identity_number,
+                'unit_placement' => $this->resource->unit_placement,
+                'status' => $this->resource->status,
+                'position_title' => $this->resource->position_title,
+                'work_unit' => $this->resource->work_unit,
+                'sso_role' => $this->resource->sso_role,
+                'campus_location' => $this->resource->campus_location,
+                'duty_status' => $this->resource->duty_status ?? 'Aktif',
+                'rfid_uid' => $this->resource->rfid_uid ?? '-',
+            ];
+        }
+
         $profile = $this->relationLoaded('staffProfile') ? $this->staffProfile : null;
         $rfid = $this->relationLoaded('activeRfidCredential') ? $this->activeRfidCredential : null;
 

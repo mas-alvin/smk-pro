@@ -27,9 +27,12 @@ class AppShellAndPageHeaderTest extends TestCase
         }
 
         $appLayout = file_get_contents(resource_path('js/layouts/AppLayout.jsx'));
+        $pageHeader = file_get_contents(resource_path('js/components/common/PageHeader.jsx'));
         $this->assertNotFalse($appLayout);
+        $this->assertNotFalse($pageHeader);
         $this->assertStringContainsString('h-14', $appLayout);
-        $this->assertStringContainsString('aria-label="Breadcrumb"', $appLayout);
+        $this->assertStringNotContainsString('aria-label="Breadcrumb"', $appLayout);
+        $this->assertStringContainsString('BreadcrumbContext.Provider', $appLayout);
         $this->assertStringContainsString('aria-label="Toggle Sidebar"', $appLayout);
         $this->assertStringContainsString('aria-label="Pencarian Global"', $appLayout);
         $this->assertStringContainsString('aria-label="Notifikasi"', $appLayout);
@@ -38,16 +41,21 @@ class AppShellAndPageHeaderTest extends TestCase
         $this->assertStringNotContainsString('min-w-[280px]', $appLayout);
 
         $togglePos = strpos($appLayout, 'aria-label="Toggle Sidebar"');
-        $crumbPos = strpos($appLayout, 'aria-label="Breadcrumb"');
         $searchPos = strpos($appLayout, 'aria-label="Pencarian Global"');
         $notifPos = strpos($appLayout, 'aria-label="Notifikasi"');
         $this->assertNotFalse($togglePos);
-        $this->assertNotFalse($crumbPos);
         $this->assertNotFalse($searchPos);
         $this->assertNotFalse($notifPos);
-        $this->assertLessThan($crumbPos, $togglePos);
-        $this->assertLessThan($searchPos, $crumbPos);
+        $this->assertLessThan($searchPos, $togglePos);
         $this->assertLessThan($notifPos, $searchPos);
+
+        $crumbPos = strpos($pageHeader, 'aria-label="Breadcrumb"');
+        $h1Pos = strpos($pageHeader, '<h1');
+        $this->assertNotFalse($crumbPos);
+        $this->assertNotFalse($h1Pos);
+        $this->assertLessThan($h1Pos, $crumbPos);
+        $this->assertStringNotContainsString('ArrowLeft', $pageHeader);
+        $this->assertStringNotContainsString('w-9 h-9', $pageHeader);
     }
 
     /**
@@ -89,30 +97,36 @@ class AppShellAndPageHeaderTest extends TestCase
         $this->get('/civitas/siswa')
             ->assertStatus(200)
             ->assertInertia(fn (Assert $page): Assert => $page
-                ->where('institution.copyright', 'Hak Cipta © 2026 E-SMK AMT • Sistem Informasi Manajemen Pendidikan')
+                ->where('institution.copyright', 'Hak Cipta © 2026 E-SMK AMT Pro • Develop By Pesantren Dev')
             );
 
         $appLayout = file_get_contents(resource_path('js/layouts/AppLayout.jsx'));
+        $navigationJs = file_get_contents(resource_path('js/config/navigation.js'));
         $this->assertNotFalse($appLayout);
+        $this->assertNotFalse($navigationJs);
         $this->assertStringContainsString('w-[240px]', $appLayout);
         $this->assertStringContainsString('bg-[#044735]', $appLayout);
-        $this->assertStringContainsString('NAVIGASI UTAMA', $appLayout);
-        $this->assertStringContainsString('MANAJEMEN PENGGUNA & CIVITAS', $appLayout);
-        $this->assertStringContainsString('AKADEMIK & KURIKULUM', $appLayout);
-        $this->assertStringContainsString('PRESENSI & KEHADIRAN', $appLayout);
-        $this->assertStringContainsString('KESISWAAN & DISIPLIN', $appLayout);
-        $this->assertStringContainsString('PENGATURAN & INTEGRASI', $appLayout);
-        $this->assertStringContainsString('border-lime-300 bg-black/25 text-lime-300 font-semibold', $appLayout);
+        $this->assertStringContainsString('filterSidebarSections', $appLayout);
+        $this->assertStringContainsString('flattenSidebarQuickLinks', $appLayout);
+        $this->assertStringContainsString("label: 'UTAMA'", $navigationJs);
+        $this->assertStringContainsString("label: 'CIVITAS SEKOLAH'", $navigationJs);
+        $this->assertStringContainsString("label: 'AKADEMIK & KBM'", $navigationJs);
+        $this->assertStringContainsString("label: 'PRESENSI & KEHADIRAN'", $navigationJs);
+        $this->assertStringContainsString("label: 'KESISWAAN & DISIPLIN'", $navigationJs);
+        $this->assertStringContainsString("label: 'PENGATURAN SISTEM'", $navigationJs);
+        $this->assertStringContainsString('border-lime-300 dark:border-emerald-400 bg-black/25 dark:bg-emerald-900/45 text-lime-300 dark:text-emerald-300 font-semibold', $appLayout);
         $this->assertStringContainsString('text-white/70', $appLayout);
-        $this->assertStringContainsString('w-px bg-white/30', $appLayout);
+        $this->assertStringContainsString('w-px pointer-events-none', $appLayout);
         $this->assertStringContainsString('w-3 h-px', $appLayout);
-        $this->assertStringContainsString('title="Manajemen Perizinan"', $appLayout);
-        $this->assertStringContainsString('title="Kurikulum & KBM"', $appLayout);
-        $this->assertStringContainsString('title="Manajemen Prestasi"', $appLayout);
-        $this->assertStringContainsString('title="Manajemen Pelanggaran"', $appLayout);
-        $this->assertStringNotContainsString('href="/kesiswaan/asrama"', $appLayout);
-        $this->assertStringContainsString('title="Lembaga & Satelit"', $appLayout);
-        $this->assertStringContainsString('title="Akses & Sistem"', $appLayout);
+        $this->assertStringContainsString('Perizinan & Layanan BK', $navigationJs);
+        $this->assertStringContainsString('Master Akademik', $navigationJs);
+        $this->assertStringContainsString('Prestasi Siswa', $navigationJs);
+        $this->assertStringContainsString('Pelanggaran & Pembinaan', $navigationJs);
+        $this->assertStringContainsString('& Tendik', $navigationJs);
+        $this->assertStringNotContainsString('href="/kesiswaan/asrama"', $navigationJs);
+        $this->assertStringNotContainsString('Lembaga & Satelit', $navigationJs);
+        $this->assertStringNotContainsString('/pengaturan/lembaga', $navigationJs);
+        $this->assertStringNotContainsString('/pengaturan/satelit', $navigationJs);
         $this->assertStringContainsString('Keluar Sistem', $appLayout);
 
         $appCss = file_get_contents(resource_path('css/app.css'));
@@ -187,7 +201,6 @@ class AppShellAndPageHeaderTest extends TestCase
             '/kesiswaan/takzir' => 'Kesiswaan/Takzir',
             '/kesiswaan/asrama' => 'Kesiswaan/Asrama',
             '/presensi' => 'Presensi/Monitoring',
-            '/pengaturan/lembaga' => 'Pengaturan/Lembaga',
         ];
 
         foreach ($tableRoutes as $url => $component) {

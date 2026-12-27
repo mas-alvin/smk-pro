@@ -9,7 +9,7 @@ const initialState = {
     lessonScheduleCache: { pages: {}, summary: {} },
     lessonMeetingCache: { bySubject: {}, meetingDetail: {} },
     bkFollowUpCache: { pages: {}, details: {}, summary: {}, studentOptions: [] },
-    dashboardLiveCache: { loaded: false, metrics: null, recentActivities: null, recentStudents: null },
+    dashboardLiveCache: { byPeriod: {} },
     dashboardMetrics: {
         total_students: 108,
         boarders_count: 86,
@@ -44,7 +44,7 @@ const initialState = {
         { label: 'Belum Tap / Alpa', unitLabel: 'Alpa', value: 10, color: '#e11d48' },
     ],
     recentActivities: [
-        { id: 'HIST-01', type: 'PRESENSI', title: 'Tap Masuk Gate Utama Putra #01', actor: 'Randi Pangalila Putra (XII RPL 1)', meta: '06:34:12 WIB • Tepat Waktu', href: '/presensi/rfid', time: '2 mnt lalu' },
+        { id: 'HIST-01', type: 'PRESENSI', title: 'Tap Masuk Gate Utama Putra #01', actor: 'Randi Pangalila Putra (XII RPL 1)', meta: '06:34:12 WIB • Tepat Waktu', href: '/presensi/timeline', time: '2 mnt lalu' },
         { id: 'HIST-02', type: 'PRESTASI', title: 'Juara 1 LKS Web Technologies (+50 Poin)', actor: 'Muhammad Zaky Al-Faruq (XII RPL 1)', meta: 'Diverifikasi Ahmad Fauzi, S.Kom', href: '/kesiswaan/prestasi', time: '18 mnt lalu' },
         { id: 'HIST-03', type: 'AKADEMIK', title: 'Jurnal Mapel Pemrograman Web (Pertemuan ke-12)', actor: 'Ahmad Fauzi, S.Kom • Lab RPL 1', meta: '31 Hadir • 1 Izin Lomba', href: '/presensi/mapel/MKB-RPL-01/pertemuan/12', time: '42 mnt lalu' },
         { id: 'HIST-04', type: 'PELANGGARAN', title: 'Terlambat Tap Gerbang Pagi (-10 Poin)', actor: 'Faris Dimas Hidayatullah (XI TKJ 1)', meta: 'Dalam Pembinaan Guru Piket', href: '/kesiswaan/pelanggaran', time: '1 jam lalu' },
@@ -754,9 +754,10 @@ const attendanceSlice = createSlice({
             if (action.payload?.summary) state.notificationCache.summary = action.payload.summary;
         },
         setLessonSchedulePageCache(state, action) {
-            const { cacheKey, items, meta, summary } = action.payload;
+            const { cacheKey, items, meta, summary, scope } = action.payload;
             state.lessonScheduleCache.pages[cacheKey] = { items, meta };
             if (summary) state.lessonScheduleCache.summary = summary;
+            if (scope !== undefined) state.lessonScheduleCache.scope = scope;
         },
         setLessonMeetingListCache(state, action) {
             const { subjectCode, items, meta, schedules, summary } = action.payload;
@@ -771,8 +772,12 @@ const attendanceSlice = createSlice({
             }
         },
         setLessonMeetingDetailCache(state, action) {
-            const { key, meeting, entries } = action.payload;
-            state.lessonMeetingCache.meetingDetail[key] = { meeting, entries };
+            const { key, meeting, entries, available_labels } = action.payload;
+            state.lessonMeetingCache.meetingDetail[key] = {
+                meeting,
+                entries,
+                available_labels: available_labels || [],
+            };
         },
         setBkFollowUpPageCache(state, action) {
             const { cacheKey, items, meta, summary, studentOptions } = action.payload;
@@ -789,11 +794,10 @@ const attendanceSlice = createSlice({
             if (action.payload?.summary) state.bkFollowUpCache.summary = action.payload.summary;
         },
         setDashboardLiveCache(state, action) {
-            state.dashboardLiveCache = {
+            const period = action.payload?.period || '1m';
+            state.dashboardLiveCache.byPeriod[period] = {
                 loaded: true,
-                metrics: action.payload.metrics || null,
-                recentActivities: action.payload.recentActivities || [],
-                recentStudents: action.payload.recentStudents || [],
+                ...action.payload,
             };
         },
     },

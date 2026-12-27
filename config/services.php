@@ -35,4 +35,8 @@ return [
         ],
     ],
 
+    'datacenter' => [
+        'sync_secret' => env('DATACENTER_SYNC_SECRET'),
+    ],
+
 ];

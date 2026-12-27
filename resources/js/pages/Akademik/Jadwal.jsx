@@ -19,6 +19,7 @@ import { toast } from 'react-toastify';
 import AppLayout from '../../layouts/AppLayout';
 import PageHeader from '../../components/common/PageHeader';
 import Modal from '../../components/common/Modal';
+import DeleteConfirmModal from '../../components/common/DeleteConfirmModal';
 import DataTable from '../../components/tables/DataTable';
 import { Badge, Button, Combobox, Input, Select, Tabs, Textarea } from '../../components/ui';
 import {
@@ -28,6 +29,7 @@ import {
     setSchedulePageCache,
 } from '../../store/slices/academicSlice';
 import { clampNumber, sanitizeText, useActionLock } from '../../utils/security';
+import { usePermission } from '../../hooks/usePermission';
 
 const ALL_DAYS = ['SABTU', 'AHAD', 'SENIN', 'SELASA', 'RABU', 'KAMIS', 'JUMAT'];
 
@@ -68,6 +70,11 @@ export default function AkademikJadwal({
     jpSlotsByCampus: initialJpSlotsByCampus = null,
 }) {
     const dispatch = useDispatch();
+    const { can } = usePermission();
+    const canCreateJadwal = can('akademik.jadwal.create');
+    const canUpdateJadwal = can('akademik.jadwal.update');
+    const canDeleteJadwal = can('akademik.jadwal.delete');
+    const canJadwalSettings = can('akademik.jadwal.settings');
     const matricesCache = useSelector((state) => state.academic.scheduleCache?.matrices || {});
     const pagesCache = useSelector((state) => state.academic.scheduleCache?.pages || {});
     const detailsCache = useSelector((state) => state.academic.scheduleCache?.details || {});
@@ -76,7 +83,6 @@ export default function AkademikJadwal({
 
     const [selectedClassId, setSelectedClassId] = useState('');
     const [selectedYearId, setSelectedYearId] = useState('');
-    const [campusShift, setCampusShift] = useState('Putra');
     const [viewMode, setViewMode] = useState('matrix');
     const [weeklyHolidays, setWeeklyHolidays] = useState(
         Array.isArray(initialWeeklyHolidays) ? initialWeeklyHolidays : ['JUMAT'],
@@ -89,25 +95,10 @@ export default function AkademikJadwal({
         Putra: initialJpSlotsByCampus?.Putra?.length ? initialJpSlotsByCampus.Putra : DEFAULT_JP_SLOTS,
         Putri: initialJpSlotsByCampus?.Putri?.length ? initialJpSlotsByCampus.Putri : DEFAULT_JP_SLOTS,
     }));
-    const activeJpRows = useMemo(() => {
-        const list = jpSlotsByCampus[campusShift] || DEFAULT_JP_SLOTS;
-        return list.map((item) => ({
-            ...item,
-            time: `${item.start_time} - ${item.end_time}`,
-            note: item.note || `${item.label} (${item.start_time} - ${item.end_time})`,
-        }));
-    }, [jpSlotsByCampus, campusShift]);
 
     const [showJpModal, setShowJpModal] = useState(false);
     const [jpModalCampus, setJpModalCampus] = useState('Putra');
     const [jpDraftSlots, setJpDraftSlots] = useState([]);
-
-    const openJpModal = () => {
-        const currentCampus = campusShift === 'Putri' ? 'Putri' : 'Putra';
-        setJpModalCampus(currentCampus);
-        setJpDraftSlots((jpSlotsByCampus[currentCampus] || DEFAULT_JP_SLOTS).map((s) => ({ ...s })));
-        setShowJpModal(true);
-    };
 
     const handleSwitchJpCampus = (nextCampus) => {
         setJpModalCampus(nextCampus);
@@ -183,11 +174,12 @@ export default function AkademikJadwal({
     const [searchInput, setSearchInput] = useState('');
     const [debouncedSearch, setDebouncedSearch] = useState('');
 
-    const [isMatrixLoading, setIsMatrixLoading] = useState(true);
+    const [isMatrixLoading, setIsMatrixLoading] = useState(false);
     const [isTableLoading, setIsTableLoading] = useState(false);
     const [isEditLoading, setIsEditLoading] = useState(false);
 
     const [showModal, setShowModal] = useState(false);
+    const [deleteTarget, setDeleteTarget] = useState(null);
     const [editingId, setEditingId] = useState(null);
     const [form, setForm] = useState({
         day_name: 'SENIN',
@@ -221,6 +213,8 @@ export default function AkademikJadwal({
     const yearOptions = cachedOptions?.academic_year_options || [];
     const classOptions = cachedOptions?.class_options || [];
     const subjectOptions = cachedOptions?.subject_options || [];
+    const teacherOptions = cachedOptions?.teacher_options || [];
+    const roomOptions = cachedOptions?.room_options || [];
 
     const effectiveYearId = selectedYearId || (cachedOptions?.default_academic_year_id ? String(cachedOptions.default_academic_year_id) : '');
     const effectiveClassId = useMemo(() => {
@@ -357,6 +351,23 @@ export default function AkademikJadwal({
         },
         [classOptions, effectiveClassId],
     );
+
+    const activeCampusUnit = activeClassInfo.campus_unit === 'Putri' ? 'Putri' : 'Putra';
+
+    const activeJpRows = useMemo(() => {
+        const list = jpSlotsByCampus[activeCampusUnit] || DEFAULT_JP_SLOTS;
+        return list.map((item) => ({
+            ...item,
+            time: `${item.start_time} - ${item.end_time}`,
+            note: item.note || `${item.label} (${item.start_time} - ${item.end_time})`,
+        }));
+    }, [jpSlotsByCampus, activeCampusUnit]);
+
+    const openJpModal = () => {
+        setJpModalCampus(activeCampusUnit);
+        setJpDraftSlots((jpSlotsByCampus[activeCampusUnit] || DEFAULT_JP_SLOTS).map((s) => ({ ...s })));
+        setShowJpModal(true);
+    };
 
     const rombelSlots = currentMatrixEntry?.items || [];
 
@@ -519,6 +530,12 @@ export default function AkademikJadwal({
     };
 
     const handleDeleteSlot = (slot) => {
+        setDeleteTarget(slot);
+    };
+
+    const confirmDeleteSlot = () => {
+        if (!deleteTarget) return;
+        const slot = deleteTarget;
         runLocked(async () => {
             const response = await fetch(`/akademik/jadwal/${slot.id}`, {
                 method: 'DELETE',
@@ -537,6 +554,7 @@ export default function AkademikJadwal({
 
             dispatch(patchScheduleAfterMutation({ deletedId: slot.id }));
             toast.info(json.message || 'Slot jadwal dihapus.');
+            setDeleteTarget(null);
         });
     };
 
@@ -575,29 +593,36 @@ export default function AkademikJadwal({
                 enableSorting: false,
                 cell: ({ row }) => (
                     <div className="inline-flex items-center gap-1">
-                        <button
-                            type="button"
-                            disabled={isLocked}
-                            onClick={() => openEditModal(row.original)}
-                            title="Edit Jadwal"
-                            className="p-1.5 rounded-sm text-slate-400 hover:text-emerald-700 hover:bg-emerald-50 cursor-pointer"
-                        >
-                            <Edit3 className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                            type="button"
-                            disabled={isLocked}
-                            onClick={() => handleDeleteSlot(row.original)}
-                            title="Hapus Slot"
-                            className="p-1.5 rounded-sm text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
-                        >
-                            <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        {canUpdateJadwal && (
+                            <button
+                                type="button"
+                                disabled={isLocked}
+                                onClick={() => openEditModal(row.original)}
+                                title="Edit Jadwal"
+                                className="p-1.5 rounded-sm text-slate-400 hover:text-emerald-700 hover:bg-emerald-50 cursor-pointer"
+                            >
+                                <Edit3 className="w-3.5 h-3.5" />
+                            </button>
+                        )}
+                        {canDeleteJadwal && (
+                            <button
+                                type="button"
+                                disabled={isLocked}
+                                onClick={() => handleDeleteSlot(row.original)}
+                                title="Hapus Slot"
+                                className="p-1.5 rounded-sm text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                            >
+                                <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                        )}
+                        {!canUpdateJadwal && !canDeleteJadwal && (
+                            <span className="text-[11px] text-slate-400">-</span>
+                        )}
                     </div>
                 ),
             },
         ],
-        [isLocked, detailsCache],
+        [isLocked, detailsCache, canUpdateJadwal, canDeleteJadwal],
     );
 
     const tableRows = currentTableEntry?.items || [];
@@ -627,50 +652,26 @@ export default function AkademikJadwal({
                 description="Penyusunan jadwal mingguan bebas bentrok guru, ruangan, dan jam kosong per rombel."
             />
 
-            <div className="bg-white rounded-sm border border-slate-200/90 shadow-2xs p-4 space-y-3">
-                <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
-                    <div className="flex flex-wrap items-center gap-2.5">
-                        <div className="flex items-center gap-2">
-                            <span className="text-xs font-semibold text-slate-600 whitespace-nowrap">Filter Kelas / Rombel:</span>
-                            <Combobox
-                                size="sm"
-                                className="w-48"
-                                clearable={false}
-                                options={rombelComboOptions}
-                                value={effectiveClassId}
-                                onChange={(val) => {
-                                    if (val) {
-                                        setSelectedClassId(val);
-                                        setPage(1);
-                                    }
-                                }}
-                                placeholder="Pilih rombel..."
-                            />
-                        </div>
-
-                        <div className="inline-flex rounded-sm border border-slate-200 bg-slate-50 p-0.5 text-[11px] font-semibold">
-                            <button
-                                type="button"
-                                onClick={() => setCampusShift('Putra')}
-                                className={`px-2.5 py-1 rounded-sm cursor-pointer transition-colors ${
-                                    campusShift === 'Putra' ? 'bg-blue-600 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-                                }`}
-                            >
-                                • Putra (07:30 - 11:15)
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setCampusShift('Putri')}
-                                className={`px-2.5 py-1 rounded-sm cursor-pointer transition-colors ${
-                                    campusShift === 'Putri' ? 'bg-purple-600 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-                                }`}
-                            >
-                                • Putri (07:35 - 11:20)
-                            </button>
-                        </div>
+            <div className="bg-white rounded-sm border border-slate-200/90 shadow-2xs p-4 space-y-3.5">
+                <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 flex-1 lg:max-w-3xl">
+                        <Combobox
+                            label="Kelas / Rombel"
+                            size="sm"
+                            clearable={false}
+                            options={rombelComboOptions}
+                            value={effectiveClassId}
+                            onChange={(val) => {
+                                if (val) {
+                                    setSelectedClassId(val);
+                                    setPage(1);
+                                }
+                            }}
+                            placeholder="Pilih rombel..."
+                        />
 
                         <Select
-                            inlinePrefix="T.A.:"
+                            label="Tahun Ajaran"
                             size="sm"
                             value={effectiveYearId}
                             onChange={(e) => {
@@ -682,30 +683,39 @@ export default function AkademikJadwal({
                                 label: y.is_active ? `${y.name} (Aktif)` : y.name,
                             }))}
                         />
+
+                        {canJadwalSettings && (
+                            <Select
+                                label="Hari Libur Mingguan"
+                                size="sm"
+                                value={holidayPresetValue}
+                                onChange={(e) => handleChangeWeeklyHoliday(e.target.value)}
+                                options={WEEKLY_HOLIDAY_PRESETS}
+                            />
+                        )}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
-                        <Select
-                            inlinePrefix="Libur:"
-                            size="sm"
-                            value={holidayPresetValue}
-                            onChange={(e) => handleChangeWeeklyHoliday(e.target.value)}
-                            options={WEEKLY_HOLIDAY_PRESETS}
-                        />
-                        <Button
-                            variant="secondary"
-                            size="sm"
-                            leftIcon={Settings2}
-                            onClick={openJpModal}
-                        >
-                            Kelola JP
-                        </Button>
-                        <Button variant="secondary" size="sm" href="/akademik/mapel" leftIcon={BookOpen}>
-                            Master Mapel
-                        </Button>
-                        <Button variant="primary" size="sm" leftIcon={Plus} onClick={() => openCreateModal()}>
-                            Alokasikan Jadwal
-                        </Button>
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {canJadwalSettings && (
+                            <Button
+                                variant="secondary"
+                                size="sm"
+                                leftIcon={Settings2}
+                                onClick={openJpModal}
+                            >
+                                Kelola JP
+                            </Button>
+                        )}
+                        {can('akademik.mapel.view') && (
+                            <Button variant="secondary" size="sm" href="/akademik/mapel" leftIcon={BookOpen}>
+                                Master Mapel
+                            </Button>
+                        )}
+                        {canCreateJadwal && (
+                            <Button variant="primary" size="sm" leftIcon={Plus} onClick={() => openCreateModal()}>
+                                Alokasikan Jadwal
+                            </Button>
+                        )}
                     </div>
                 </div>
 
@@ -846,7 +856,7 @@ export default function AkademikJadwal({
                                                 <p className="text-[10px] font-mono text-slate-500 mt-0.5">{row.time}</p>
                                             </td>
                                             {activeDays.map((day) => {
-                                                if (isMatrixLoading) {
+                                                if (isMatrixLoading && !currentMatrixEntry) {
                                                     return (
                                                         <td key={`${day}-${row.key}`} className="p-2 border-r border-slate-100 last:border-r-0 w-[15%] bg-white">
                                                             <div className="min-h-[104px] rounded-sm border border-slate-100 bg-slate-50/60 p-2.5 space-y-2 animate-pulse">
@@ -887,28 +897,32 @@ export default function AkademikJadwal({
                                                                         <span className="truncate">{cellSlot.room_name}</span>
                                                                     </span>
                                                                     <div className="flex items-center gap-0.5 shrink-0">
-                                                                        <button
-                                                                            type="button"
-                                                                            disabled={isLocked}
-                                                                            onClick={() => openEditModal(cellSlot)}
-                                                                            title="Edit Jadwal"
-                                                                            className="p-1 rounded-sm text-slate-400 hover:text-emerald-700 hover:bg-emerald-50 cursor-pointer"
-                                                                        >
-                                                                            <Edit3 className="w-3 h-3" />
-                                                                        </button>
-                                                                        <button
-                                                                            type="button"
-                                                                            disabled={isLocked}
-                                                                            onClick={() => handleDeleteSlot(cellSlot)}
-                                                                            title="Hapus Slot"
-                                                                            className="p-1 rounded-sm text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
-                                                                        >
-                                                                            <Trash2 className="w-3 h-3" />
-                                                                        </button>
+                                                                        {canUpdateJadwal && (
+                                                                            <button
+                                                                                type="button"
+                                                                                disabled={isLocked}
+                                                                                onClick={() => openEditModal(cellSlot)}
+                                                                                title="Edit Jadwal"
+                                                                                className="p-1 rounded-sm text-slate-400 hover:text-emerald-700 hover:bg-emerald-50 cursor-pointer"
+                                                                            >
+                                                                                <Edit3 className="w-3 h-3" />
+                                                                            </button>
+                                                                        )}
+                                                                        {canDeleteJadwal && (
+                                                                            <button
+                                                                                type="button"
+                                                                                disabled={isLocked}
+                                                                                onClick={() => handleDeleteSlot(cellSlot)}
+                                                                                title="Hapus Slot"
+                                                                                className="p-1 rounded-sm text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                                                            >
+                                                                                <Trash2 className="w-3 h-3" />
+                                                                            </button>
+                                                                        )}
                                                                     </div>
                                                                 </div>
                                                             </div>
-                                                        ) : (
+                                                        ) : canCreateJadwal ? (
                                                             <button
                                                                 type="button"
                                                                 onClick={() => openCreateModal(day, row.key)}
@@ -917,6 +931,10 @@ export default function AkademikJadwal({
                                                                 <Plus className="w-3.5 h-3.5" />
                                                                 <span>Isi Slot</span>
                                                             </button>
+                                                        ) : (
+                                                            <div className="w-full min-h-[104px] rounded-sm border border-dashed border-slate-100 flex items-center justify-center text-[11px] text-slate-300">
+                                                                Kosong
+                                                            </div>
                                                         )}
                                                     </td>
                                                 );
@@ -953,7 +971,7 @@ export default function AkademikJadwal({
                                             <span className="font-bold text-slate-900">{row.label}</span>
                                             <span className="font-mono text-[11px] text-slate-500">{row.time}</span>
                                         </div>
-                                        {isMatrixLoading ? (
+                                        {isMatrixLoading && !currentMatrixEntry ? (
                                             <div className="space-y-2 animate-pulse">
                                                 <div className="h-4 w-3/4 bg-slate-200/80 rounded-sm" />
                                                 <div className="h-3 w-1/2 bg-slate-100 rounded-sm" />
@@ -964,10 +982,12 @@ export default function AkademikJadwal({
                                                 <p className="text-xs text-slate-600">{slot.teacher_name}</p>
                                                 <p className="text-[11px] text-slate-500">{slot.room_name}</p>
                                             </>
-                                        ) : (
+                                        ) : canCreateJadwal ? (
                                             <Button variant="outline" size="xs" leftIcon={Plus} onClick={() => openCreateModal(focusDay, row.key)}>
                                                 Tambah Jadwal {focusDay}
                                             </Button>
+                                        ) : (
+                                            <span className="text-[11px] text-slate-400">Tidak ada jadwal</span>
                                         )}
                                     </div>
                                 );
@@ -986,7 +1006,7 @@ export default function AkademikJadwal({
                         columns={tableColumns}
                         exportFilename={`jadwal-${activeClassInfo.class_name.toLowerCase().replace(/\s+/g, '-')}.csv`}
                         preferenceKey="akademik_jadwal"
-                        loading={isTableLoading}
+                        loading={isTableLoading && !currentTableEntry}
                         skeletonRows={perPage}
                         serverSide
                         serverMeta={{
@@ -1045,11 +1065,13 @@ export default function AkademikJadwal({
                             />
                         </div>
                         <div className="grid grid-cols-2 gap-3">
-                            <Select
+                            <Combobox
                                 label="Mata Pelajaran"
+                                required
+                                placeholder="Pilih mata pelajaran..."
+                                searchPlaceholder="Cari kode atau nama mapel..."
                                 value={form.subject_id}
-                                onChange={(e) => {
-                                    const nextId = e.target.value;
+                                onChange={(nextId) => {
                                     const matched = subjectOptions.find((s) => String(s.id) === nextId);
                                     setForm((p) => ({
                                         ...p,
@@ -1060,7 +1082,8 @@ export default function AkademikJadwal({
                                 }}
                                 options={subjectOptions.map((s) => ({
                                     value: String(s.id),
-                                    label: `${s.subject_code} — ${s.subject_name}`,
+                                    label: s.subject_name,
+                                    description: `${s.subject_code} • ${s.lead_teacher_name || '-'}`,
                                 }))}
                             />
                             <Select
@@ -1076,17 +1099,37 @@ export default function AkademikJadwal({
                             />
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <Input
+                            <Combobox
                                 label="Guru Pengampu"
                                 required
+                                allowCustom
+                                placeholder="Pilih atau ketik nama guru..."
+                                searchPlaceholder="Cari nama guru atau mapel..."
                                 value={form.teacher_name}
-                                onChange={(e) => setForm((p) => ({ ...p, teacher_name: e.target.value }))}
+                                onChange={(val) => setForm((p) => ({ ...p, teacher_name: val }))}
+                                options={teacherOptions.map((t) => ({
+                                    value: t.full_name,
+                                    label: t.full_name,
+                                    description: `Unit SMK ${t.unit_placement || '-'}${t.main_subject ? ` • ${t.main_subject}` : ''}`,
+                                }))}
                             />
-                            <Input
+                            <Combobox
                                 label="Ruangan / Lab"
                                 required
+                                allowCustom
+                                placeholder="Pilih atau ketik ruangan..."
+                                searchPlaceholder="Cari ruang teori atau lab..."
                                 value={form.room_name}
-                                onChange={(e) => setForm((p) => ({ ...p, room_name: e.target.value }))}
+                                onChange={(val) => setForm((p) => ({ ...p, room_name: val }))}
+                                options={Array.from(
+                                    new Set([
+                                        `Ruang Teori ${activeClassInfo.class_name}`,
+                                        ...roomOptions,
+                                    ]),
+                                ).map((room) => ({
+                                    value: room,
+                                    label: room,
+                                }))}
                             />
                         </div>
                         <Textarea
@@ -1249,6 +1292,15 @@ export default function AkademikJadwal({
                     </div>
                 </form>
             </Modal>
+
+            <DeleteConfirmModal
+                open={Boolean(deleteTarget)}
+                onClose={() => setDeleteTarget(null)}
+                onConfirm={confirmDeleteSlot}
+                title="Hapus Slot Jadwal"
+                itemLabel={deleteTarget ? `${deleteTarget.subject_name} (${deleteTarget.day_name} ${deleteTarget.jp_slot})` : 'slot jadwal'}
+                loading={isLocked}
+            />
         </AppLayout>
     );
 }

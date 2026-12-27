@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\DashboardService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -16,8 +17,10 @@ class AnalyticsDashboardController extends Controller
         return Inertia::render('Dashboard/Index');
     }
 
-    public function summary(): JsonResponse
+    public function summary(Request $request): JsonResponse
     {
-        return response()->json($this->service->getSummary());
+        $period = $request->string('period', '1m')->toString();
+
+        return response()->json($this->service->getSummary($period));
     }
 }

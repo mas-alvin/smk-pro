@@ -8,6 +8,7 @@ import StatCard from '../../../components/common/StatCard';
 import DataTable from '../../../components/tables/DataTable';
 import Modal from '../../../components/common/Modal';
 import Button from '../../../components/ui/Button';
+import Combobox from '../../../components/ui/Combobox';
 import Input from '../../../components/ui/Input';
 import Select from '../../../components/ui/Select';
 import Textarea from '../../../components/ui/Textarea';
@@ -39,7 +40,7 @@ export default function CivitasGuruWaliBk() {
     const [perPage, setPerPage] = useState(10);
     const [searchInput, setSearchInput] = useState('');
     const [debouncedSearch, setDebouncedSearch] = useState('');
-    const [isTableLoading, setIsTableLoading] = useState(true);
+    const [isTableLoading, setIsTableLoading] = useState(false);
 
     const [showModal, setShowModal] = useState(false);
     const [isEditLoading, setIsEditLoading] = useState(false);
@@ -307,7 +308,7 @@ export default function CivitasGuruWaliBk() {
                             type="button"
                             onClick={() => openEditModal(row.original)}
                             title="Ubah Plotting Wali Kelas"
-                            className="p-1.5 rounded-sm border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-emerald-700 cursor-pointer"
+                            className="p-1.5 text-slate-600 hover:bg-slate-50 hover:text-emerald-700 cursor-pointer"
                         >
                             <Edit3 className="w-3.5 h-3.5" />
                         </button>
@@ -315,7 +316,7 @@ export default function CivitasGuruWaliBk() {
                             type="button"
                             onClick={() => handleDelete(row.original)}
                             title="Hapus Plotting"
-                            className="p-1.5 rounded-sm border border-slate-200 text-slate-500 hover:bg-rose-50 hover:text-rose-700 cursor-pointer"
+                            className="p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-700 cursor-pointer"
                         >
                             <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -362,7 +363,7 @@ export default function CivitasGuruWaliBk() {
             <DataTable
                 title="Pemetaan Plotting Wali Kelas & Guru BK"
                 subtitle="Wali Kelas mengelola presensi & izin tingkat awal kelasnya; Konselor BK menerima eskalasi jika poin pelanggaran/alpa melewati ambang batas."
-                loading={isTableLoading}
+                loading={isTableLoading && !currentPageEntry}
                 skeletonRows={perPage}
                 serverSide
                 serverMeta={meta}
@@ -424,26 +425,32 @@ export default function CivitasGuruWaliBk() {
                             />
                         </div>
 
-                        <Select
+                        <Combobox
                             label="Guru Wali Kelas"
                             required
+                            placeholder="Pilih guru wali kelas..."
+                            searchPlaceholder="Ketik nama guru atau unit..."
                             value={form.homeroom_person_id}
-                            onChange={(e) => setForm((p) => ({ ...p, homeroom_person_id: e.target.value }))}
+                            onChange={(val) => setForm((p) => ({ ...p, homeroom_person_id: val }))}
                             options={teacherOptions.map((t) => ({
                                 value: String(t.id),
-                                label: `${t.full_name} (${t.unit_placement})`,
+                                label: t.full_name,
+                                description: `Unit SMK ${t.unit_placement || '-'}`,
                             }))}
                         />
 
                         <div className="space-y-1.5">
-                            <Select
+                            <Combobox
                                 label="Konselor BK Pendamping"
                                 required
+                                placeholder="Pilih konselor BK..."
+                                searchPlaceholder="Ketik nama guru BK atau unit..."
                                 value={form.counselor_person_id}
-                                onChange={(e) => setForm((p) => ({ ...p, counselor_person_id: e.target.value }))}
+                                onChange={(val) => setForm((p) => ({ ...p, counselor_person_id: val }))}
                                 options={teacherOptions.map((t) => ({
                                     value: String(t.id),
-                                    label: `${t.full_name} (${t.unit_placement})`,
+                                    label: t.full_name,
+                                    description: `Unit SMK ${t.unit_placement || '-'}`,
                                 }))}
                             />
                             <p className="text-[11px] text-slate-500 flex items-center gap-1.5">

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from '@inertiajs/react';
 import { useDispatch, useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
 import { Edit3, Eye, IdCard, Plus, Trash2, Users } from 'lucide-react';
@@ -7,6 +8,7 @@ import PageHeader from '../../../components/common/PageHeader';
 import StatCard from '../../../components/common/StatCard';
 import DataTable from '../../../components/tables/DataTable';
 import Modal from '../../../components/common/Modal';
+import DeleteConfirmModal from '../../../components/common/DeleteConfirmModal';
 import Button from '../../../components/ui/Button';
 import Input from '../../../components/ui/Input';
 import Select from '../../../components/ui/Select';
@@ -48,9 +50,10 @@ export default function CivitasStafIndex() {
     const [perPage, setPerPage] = useState(10);
     const [searchInput, setSearchInput] = useState('');
     const [debouncedSearch, setDebouncedSearch] = useState('');
-    const [isTableLoading, setIsTableLoading] = useState(true);
+    const [isTableLoading, setIsTableLoading] = useState(false);
 
     const [showModal, setShowModal] = useState(false);
+    const [deleteTarget, setDeleteTarget] = useState(null);
     const [detailItem, setDetailItem] = useState(null);
     const [detailExtra, setDetailExtra] = useState(null);
     const [isDetailLoading, setIsDetailLoading] = useState(false);
@@ -288,6 +291,12 @@ export default function CivitasStafIndex() {
     };
 
     const handleDelete = (staff) => {
+        setDeleteTarget(staff);
+    };
+
+    const confirmDelete = () => {
+        if (!deleteTarget) return;
+        const staff = deleteTarget;
         runLocked(async () => {
             try {
                 const res = await fetch(`/civitas/staf/${staff.id}`, {
@@ -302,6 +311,7 @@ export default function CivitasStafIndex() {
 
                 dispatch(patchStaffAfterMutation({ summary: json.summary, deletedId: staff.id }));
                 toast.warning(json.message);
+                setDeleteTarget(null);
             } catch (err) {
                 toast.error(err.message || 'Gagal menghapus data staf.');
             }
@@ -314,9 +324,24 @@ export default function CivitasStafIndex() {
                 header: 'Nama & Jabatan',
                 accessorKey: 'full_name',
                 cell: ({ row }) => (
-                    <div>
-                        <div className="font-semibold text-slate-900">{row.original.full_name}</div>
-                        <div className="text-[11px] text-slate-400">{row.original.position_title || '-'}</div>
+                    <div className="flex items-center gap-3">
+                        <img
+                            src={detailsCache[String(row.original.id)]?.photo || '/images/default-avatar.svg'}
+                            alt={row.original.full_name}
+                            onError={(e) => {
+                                e.currentTarget.src = '/images/default-avatar.svg';
+                            }}
+                            className="w-8 h-8 rounded-full object-cover bg-slate-100 border border-emerald-200/70 shrink-0"
+                        />
+                        <div>
+                            <Link
+                                href={`/civitas/staf/${row.original.id}`}
+                                className="font-semibold text-slate-900 hover:text-emerald-700 transition-colors"
+                            >
+                                {row.original.full_name}
+                            </Link>
+                            <div className="text-[11px] text-slate-400">{row.original.position_title || '-'}</div>
+                        </div>
                     </div>
                 ),
             },
@@ -344,14 +369,13 @@ export default function CivitasStafIndex() {
                 enableSorting: false,
                 cell: ({ row }) => (
                     <div className="inline-flex items-center justify-end gap-1">
-                        <button
-                            type="button"
-                            onClick={() => openDetailModal(row.original)}
+                        <Link
+                            href={`/civitas/staf/${row.original.id}`}
                             title="Lihat Detail Staf"
-                            className="p-1.5 rounded-sm text-slate-400 hover:text-emerald-700 hover:bg-emerald-50 cursor-pointer"
+                            className="p-1.5 rounded-sm text-slate-400 hover:text-emerald-700 hover:bg-emerald-50 cursor-pointer inline-flex"
                         >
                             <Eye className="w-3.5 h-3.5" />
-                        </button>
+                        </Link>
                         <button
                             type="button"
                             onClick={() => openEditModal(row.original)}
@@ -419,7 +443,7 @@ export default function CivitasStafIndex() {
             <DataTable
                 title="Daftar Staf & Tenaga Kependidikan"
                 subtitle="Kelola data kepegawaian, hak akses SSO operasional, dan kartu presensi gerbang staf."
-                loading={isTableLoading}
+                loading={isTableLoading && !currentPageEntry}
                 skeletonRows={perPage}
                 serverSide
                 serverMeta={meta}
@@ -583,6 +607,15 @@ export default function CivitasStafIndex() {
                     </div>
                 ) : null}
             </Modal>
+
+            <DeleteConfirmModal
+                open={Boolean(deleteTarget)}
+                onClose={() => setDeleteTarget(null)}
+                onConfirm={confirmDelete}
+                title="Hapus Data Staf"
+                itemLabel={deleteTarget?.full_name || 'data staf'}
+                loading={isLocked}
+            />
         </AppLayout>
     );
 }

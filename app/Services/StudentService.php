@@ -36,52 +36,56 @@ class StudentService
         $trimmedStatus = trim($status);
         $trimmedSearch = trim($search);
 
-        $query = Person::query()
-            ->select(Person::STUDENT_LIST_COLUMNS)
-            ->where('person_type', 'STUDENT')
-            ->with([
-                'activeClassEnrollment:id,person_id,class_id,enrollment_status',
-                'activeClassEnrollment.schoolClass:id,class_name,major_id,homeroom_teacher_name',
-                'activeClassEnrollment.schoolClass.major:id,code,name',
-                'activeRfidCredential:id,person_id,credential_value,is_active',
+        $query = DB::table('people as p')
+            ->leftJoin('class_students as cs', function ($join): void {
+                $join->on('cs.person_id', '=', 'p.id')
+                    ->where('cs.enrollment_status', '=', 'ACTIVE');
+            })
+            ->leftJoin('classes as sc', 'sc.id', '=', 'cs.class_id')
+            ->leftJoin('majors as m', 'm.id', '=', 'sc.major_id')
+            ->leftJoin('person_credentials as pc', function ($join): void {
+                $join->on('pc.person_id', '=', 'p.id')
+                    ->where('pc.credential_type', '=', 'RFID')
+                    ->where('pc.is_active', '=', true);
+            })
+            ->select([
+                'p.id',
+                'p.full_name',
+                'p.identity_number',
+                'p.gender',
+                'p.unit_placement',
+                'p.status',
+                'sc.id as class_id',
+                'sc.class_name',
+                'm.code as major_code',
+                'm.name as major_name',
+                'sc.homeroom_teacher_name',
+                'pc.credential_value as rfid_uid',
             ])
-            ->orderByRaw("CASE WHEN status = 'ACTIVE' THEN 0 ELSE 1 END")
-            ->orderBy('full_name');
+            ->where('p.person_type', 'STUDENT')
+            ->orderByRaw("CASE WHEN p.status = 'ACTIVE' THEN 0 ELSE 1 END")
+            ->orderBy('p.full_name');
 
         if (in_array($trimmedCampus, ['Putra', 'Putri'], true)) {
-            $query->where('unit_placement', $trimmedCampus);
+            $query->where('p.unit_placement', $trimmedCampus);
         }
 
         if ($trimmedStatus === 'GRADUATED') {
-            $query->whereIn('status', ['GRADUATED', 'ALUMNI']);
+            $query->whereIn('p.status', ['GRADUATED', 'ALUMNI']);
         } elseif (in_array($trimmedStatus, ['ACTIVE', 'INACTIVE', 'MUTATED', 'ALUMNI'], true)) {
-            $query->where('status', $trimmedStatus);
+            $query->where('p.status', $trimmedStatus);
         }
 
         if ($trimmedSearch !== '') {
             $query->where(function ($sub) use ($trimmedSearch): void {
-                $sub->where('full_name', 'like', '%'.$trimmedSearch.'%')
-                    ->orWhere('identity_number', 'like', '%'.$trimmedSearch.'%')
-                    ->orWhereHas('activeClassEnrollment.schoolClass', fn ($q) => $q->where('class_name', 'like', '%'.$trimmedSearch.'%'))
-                    ->orWhereHas('activeRfidCredential', fn ($q) => $q->where('credential_value', 'like', '%'.$trimmedSearch.'%'));
+                $sub->where('p.full_name', 'like', '%'.$trimmedSearch.'%')
+                    ->orWhere('p.identity_number', 'like', '%'.$trimmedSearch.'%')
+                    ->orWhere('sc.class_name', 'like', '%'.$trimmedSearch.'%')
+                    ->orWhere('pc.credential_value', 'like', '%'.$trimmedSearch.'%');
             });
         }
 
-        $classOptions = SchoolClass::query()
-            ->select(['id', 'class_name', 'campus_unit', 'major_id', 'homeroom_teacher_name'])
-            ->with('major:id,code,name')
-            ->where('status', 'ACTIVE')
-            ->orderByRaw("CASE grade_level WHEN 'X' THEN 1 WHEN 'XI' THEN 2 WHEN 'XII' THEN 3 ELSE 4 END")
-            ->orderBy('class_name')
-            ->get()
-            ->map(fn (SchoolClass $class): array => [
-                'id' => $class->id,
-                'class_name' => $class->class_name,
-                'campus_unit' => $class->campus_unit,
-                'major_name' => $class->major?->name,
-                'homeroom_teacher_name' => $class->homeroom_teacher_name,
-            ])
-            ->all();
+        $classOptions = $this->getClassOptions();
 
         return [
             'paginator' => $query->paginate($clampedPerPage),
@@ -130,20 +134,18 @@ class StudentService
     {
         $student = $this->resolveStudent($identifier);
 
-        $columns = $includeBase
-            ? array_values(array_unique([...Person::STUDENT_LIST_COLUMNS, ...Person::STUDENT_LAZY_DETAIL_COLUMNS]))
-            : Person::STUDENT_LAZY_DETAIL_COLUMNS;
-
         $relations = [
             'studentProfile:'.implode(',', StudentProfile::LAZY_DETAIL_COLUMNS),
+            'activeClassEnrollment:id,person_id,class_id,enrollment_status',
+            'activeClassEnrollment.schoolClass:id,class_name,major_id,homeroom_teacher_name',
+            'activeClassEnrollment.schoolClass.major:id,code,name',
+            'activeRfidCredential:id,person_id,credential_value,is_active',
         ];
 
-        if ($includeBase) {
-            $relations[] = 'activeClassEnrollment:id,person_id,class_id,enrollment_status';
-            $relations[] = 'activeClassEnrollment.schoolClass:id,class_name,major_id,homeroom_teacher_name';
-            $relations[] = 'activeClassEnrollment.schoolClass.major:id,code,name';
-            $relations[] = 'activeRfidCredential:id,person_id,credential_value,is_active';
-        }
+        $columns = array_values(array_unique([
+            ...Person::STUDENT_LIST_COLUMNS,
+            ...Person::STUDENT_LAZY_DETAIL_COLUMNS,
+        ]));
 
         $loaded = Person::query()
             ->select($columns)
@@ -151,9 +153,17 @@ class StudentService
             ->findOrFail($student->id);
 
         $profile = $loaded->studentProfile;
+        $schoolClass = $loaded->activeClassEnrollment?->schoolClass;
 
         $payload = [
             'id' => $loaded->id,
+            'full_name' => $loaded->full_name,
+            'identity_number' => $loaded->identity_number,
+            'unit_placement' => $loaded->unit_placement,
+            'class_name' => $schoolClass?->class_name,
+            'major_code' => $schoolClass?->major?->code,
+            'major_name' => $schoolClass?->major?->name,
+            'rfid_uid' => $loaded->activeRfidCredential?->credential_value ?? 'BELUM-TAUT',
             'guardian_phone' => $loaded->guardian_phone,
             'notes' => $loaded->notes,
             'birth_place' => $profile?->birth_place ?? '',
@@ -171,7 +181,6 @@ class StudentService
         ];
 
         if ($includeBase) {
-            $schoolClass = $loaded->activeClassEnrollment?->schoolClass;
             $attendanceHistory = Attendance::query()
                 ->select(['id', 'person_id', 'attendance_date', 'first_check_in_event_id', 'first_check_in_at', 'last_check_out_at', 'attendance_status'])
                 ->with(['firstCheckInEvent:id,device_id', 'firstCheckInEvent.device:id,device_name'])
@@ -224,10 +233,33 @@ class StudentService
                 'rfid_uid' => $loaded->activeRfidCredential?->credential_value ?? 'BELUM-TAUT',
                 'attendance_history' => $attendanceHistory,
                 'point_logs' => $pointLogs,
+                'class_options' => $this->getClassOptions(),
             ]);
         }
 
         return $payload;
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function getClassOptions(): array
+    {
+        return SchoolClass::query()
+            ->select(['id', 'class_name', 'campus_unit', 'major_id', 'homeroom_teacher_name'])
+            ->with('major:id,code,name')
+            ->where('status', 'ACTIVE')
+            ->orderByRaw("CASE grade_level WHEN 'X' THEN 1 WHEN 'XI' THEN 2 WHEN 'XII' THEN 3 ELSE 4 END")
+            ->orderBy('class_name')
+            ->get()
+            ->map(fn (SchoolClass $class): array => [
+                'id' => $class->id,
+                'class_name' => $class->class_name,
+                'campus_unit' => $class->campus_unit,
+                'major_name' => $class->major?->name,
+                'homeroom_teacher_name' => $class->homeroom_teacher_name,
+            ])
+            ->all();
     }
 
     /**

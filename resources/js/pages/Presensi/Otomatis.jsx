@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { Calendar, CheckCircle2, Eye, Infinity as InfinityIcon, Plus, Trash2, Users, Zap } from 'lucide-react';
+import { Calendar, CheckCircle2, Infinity as InfinityIcon, Plus, Trash2, Users, Zap } from 'lucide-react';
 import { toast } from 'react-toastify';
 import AppLayout from '../../layouts/AppLayout';
 import PageHeader from '../../components/common/PageHeader';
@@ -8,16 +8,24 @@ import StatCard from '../../components/common/StatCard';
 import DataTable from '../../components/tables/DataTable';
 import Modal from '../../components/common/Modal';
 import { Badge, Button, Checkbox, Combobox, Input, Select, Textarea } from '../../components/ui';
-import { invalidateAutoRuleCache, setAutoRuleDetailCache, setAutoRulePageCache } from '../../store/slices/attendanceSlice';
+import { invalidateAutoRuleCache, setAutoRulePageCache } from '../../store/slices/attendanceSlice';
 import { useActionLock } from '../../utils/security';
 
-const DAYS_OPTIONS = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+const DAYS_OPTIONS = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Ahad'];
+
+function getJakartaTodayIso() {
+    return new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Jakarta',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+    }).format(new Date());
+}
 
 export default function PresensiOtomatis() {
     const dispatch = useDispatch();
     const { runLocked } = useActionLock();
     const cachedPages = useSelector((state) => state.attendance?.autoRuleCache?.pages || {});
-    const detailCache = useSelector((state) => state.attendance?.autoRuleCache?.details || {});
     const summary = useSelector((state) => state.attendance?.autoRuleCache?.summary || {});
     const personOptions = useSelector((state) => state.attendance?.autoRuleCache?.personOptions || []);
 
@@ -28,17 +36,13 @@ export default function PresensiOtomatis() {
     const [isLoading, setIsLoading] = useState(false);
 
     const [modalOpen, setModalOpen] = useState(false);
-    const [detailModalOpen, setDetailModalOpen] = useState(false);
-    const [selectedRule, setSelectedRule] = useState(null);
-    const [detailData, setDetailData] = useState(null);
-    const [isLoadingDetail, setIsLoadingDetail] = useState(false);
 
     const [form, setForm] = useState({
         activity: '',
         days_json: ['Senin', 'Rabu'],
         is_forever: true,
-        start_date: new Date().toISOString().slice(0, 10),
-        end_date: new Date().toISOString().slice(0, 10),
+        start_date: getJakartaTodayIso(),
+        end_date: getJakartaTodayIso(),
         status_effect: 'AUTO',
         person_ids: [],
         notes: '',
@@ -176,28 +180,6 @@ export default function PresensiOtomatis() {
         });
     };
 
-    const handleOpenDetail = async (row) => {
-        setSelectedRule(row);
-        setDetailModalOpen(true);
-        if (detailCache[row.id]) {
-            setDetailData(detailCache[row.id]);
-            return;
-        }
-        setIsLoadingDetail(true);
-        setDetailData(null);
-        try {
-            const res = await fetch(`/presensi/otomatis/${row.id}`, { headers: { Accept: 'application/json' } });
-            if (!res.ok) throw new Error('Gagal memuat catatan aturan.');
-            const json = await res.json();
-            dispatch(setAutoRuleDetailCache({ id: row.id, detail: json.data }));
-            setDetailData(json.data);
-        } catch (err) {
-            toast.error(err.message || 'Gagal memuat detail.');
-        } finally {
-            setIsLoadingDetail(false);
-        }
-    };
-
     const columns = useMemo(
         () => [
             {
@@ -248,7 +230,6 @@ export default function PresensiOtomatis() {
                 enableSorting: false,
                 cell: ({ row }) => (
                     <div className="flex items-center justify-end gap-1">
-                        <Button variant="ghost" size="xs" leftIcon={Eye} onClick={() => handleOpenDetail(row.original)}>Detail</Button>
                         <Button variant="ghost" size="xs" leftIcon={Trash2} className="text-rose-600 hover:bg-rose-50" onClick={() => handleDelete(row.original)}>Hapus</Button>
                     </div>
                 ),
@@ -258,7 +239,7 @@ export default function PresensiOtomatis() {
     );
 
     return (
-        <AppLayout title="Presensi Otomatis" breadcrumb={[{ label: 'Gerbang RFID & Aturan', href: '/presensi/rfid' }, { label: 'Presensi Otomatis' }]}>
+        <AppLayout title="Presensi Otomatis" breadcrumb={[{ label: 'Gerbang RFID & Aturan', href: '/presensi/timeline' }, { label: 'Presensi Otomatis' }]}>
             <PageHeader
                 variant="list"
                 icon={Zap}
@@ -388,25 +369,6 @@ export default function PresensiOtomatis() {
                         <Button type="submit">Simpan Jadwal</Button>
                     </div>
                 </form>
-            </Modal>
-
-            <Modal open={detailModalOpen} onClose={() => setDetailModalOpen(false)} title={selectedRule?.activity || 'Detail Aturan'}>
-                {selectedRule && (
-                    <div className="space-y-3 text-xs text-slate-600">
-                        <div>
-                            <strong className="text-slate-800">Peserta:</strong>{' '}
-                            {(selectedRule.participants || []).map((p) => p.full_name).join(', ') || '-'}
-                        </div>
-                        <div>
-                            <strong className="text-slate-800 block mb-1">Catatan:</strong>
-                            {isLoadingDetail ? (
-                                <div className="h-14 animate-pulse rounded-sm bg-slate-100" />
-                            ) : (
-                                <p className="rounded-sm border border-slate-200 bg-slate-50 p-3 text-slate-700">{detailData?.notes || 'Tidak ada catatan tambahan.'}</p>
-                            )}
-                        </div>
-                    </div>
-                )}
             </Modal>
         </AppLayout>
     );

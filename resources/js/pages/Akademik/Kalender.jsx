@@ -28,6 +28,7 @@ import {
     setCalendarPageCache,
 } from '../../store/slices/academicSlice';
 import { sanitizeText, useActionLock } from '../../utils/security';
+import { usePermission } from '../../hooks/usePermission';
 
 const CATEGORY_TONES = {
     PKL: 'emerald',
@@ -37,10 +38,10 @@ const CATEGORY_TONES = {
 };
 
 const CATEGORY_PILL_STYLES = {
-    PKL: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    EXAM: 'bg-purple-50 text-purple-700 border-purple-200',
-    HOLIDAY: 'bg-rose-50 text-rose-700 border-rose-200',
-    EVENT: 'bg-blue-50 text-blue-700 border-blue-200',
+    PKL: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/80',
+    EXAM: 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-800/80',
+    HOLIDAY: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/80',
+    EVENT: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800/80',
 };
 
 const MONTH_NAMES = [
@@ -66,11 +67,29 @@ function toIsoDate(year, monthIndex, day) {
     return `${year}-${mm}-${dd}`;
 }
 
+function getJakartaTodayParts(serverToday = null) {
+    const iso = serverToday && /^\d{4}-\d{2}-\d{2}$/.test(String(serverToday))
+        ? String(serverToday)
+        : new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'Asia/Jakarta',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+        }).format(new Date());
+    const [y, m, d] = iso.split('-').map(Number);
+    return {
+        iso,
+        year: y,
+        monthIndex: m - 1,
+        day: d,
+    };
+}
+
 function getCsrfToken() {
     return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 }
 
-function createEmptyEvent(dateStr = '2026-12-07', majorOptions = []) {
+function createEmptyEvent(dateStr = getJakartaTodayParts().iso, majorOptions = []) {
     return {
         title: '',
         event_type: 'PKL',
@@ -107,8 +126,12 @@ function StatCardSkeleton() {
     );
 }
 
-export default function AkademikKalender() {
+export default function AkademikKalender({ serverToday = null }) {
     const dispatch = useDispatch();
+    const { can } = usePermission();
+    const canCreateAgenda = can('akademik.kalender.create');
+    const canEditAgenda = can('akademik.kalender.update');
+    const canDeleteAgenda = can('akademik.kalender.delete');
     const pagesCache = useSelector((state) => state.academic.calendarCache?.pages || {});
     const monthsCache = useSelector((state) => state.academic.calendarCache?.months || {});
     const detailsCache = useSelector((state) => state.academic.calendarCache?.details || {});
@@ -117,10 +140,12 @@ export default function AkademikKalender() {
     const classOptions = useSelector((state) => state.academic.calendarCache?.classOptions || []);
     const { isLocked, runLocked } = useActionLock();
 
+    const todayParts = useMemo(() => getJakartaTodayParts(serverToday), [serverToday]);
+
     const [viewTab, setViewTab] = useState('calendar');
-    const [viewYear, setViewYear] = useState(2026);
-    const [viewMonth, setViewMonth] = useState(11);
-    const [selectedDate, setSelectedDate] = useState('2026-12-07');
+    const [viewYear, setViewYear] = useState(() => todayParts.year);
+    const [viewMonth, setViewMonth] = useState(() => todayParts.monthIndex);
+    const [selectedDate, setSelectedDate] = useState(() => todayParts.iso);
     const [categoryFilter, setCategoryFilter] = useState('ALL');
     const [scopeFilter, setScopeFilter] = useState('ALL');
 
@@ -129,13 +154,13 @@ export default function AkademikKalender() {
     const [searchInput, setSearchInput] = useState('');
     const [debouncedSearch, setDebouncedSearch] = useState('');
 
-    const [isMonthLoading, setIsMonthLoading] = useState(true);
+    const [isMonthLoading, setIsMonthLoading] = useState(false);
     const [isTableLoading, setIsTableLoading] = useState(false);
     const [isEditLoading, setIsEditLoading] = useState(false);
 
     const [showModal, setShowModal] = useState(false);
     const [editingId, setEditingId] = useState(null);
-    const [form, setForm] = useState(() => createEmptyEvent());
+    const [form, setForm] = useState(() => createEmptyEvent(todayParts.iso));
     const [deleteTarget, setDeleteTarget] = useState(null);
 
     const monthSeqRef = useRef(0);
@@ -550,29 +575,36 @@ export default function AkademikKalender() {
                 enableSorting: false,
                 cell: ({ row }) => (
                     <div className="inline-flex items-center gap-1">
-                        <button
-                            type="button"
-                            disabled={isLocked}
-                            onClick={() => openEditModal(row.original)}
-                            title="Edit Agenda"
-                            className="p-1.5 rounded-sm text-slate-400 hover:text-blue-700 hover:bg-blue-50 cursor-pointer disabled:opacity-50"
-                        >
-                            <Edit3 className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                            type="button"
-                            disabled={isLocked}
-                            onClick={() => setDeleteTarget(row.original)}
-                            title="Hapus Agenda"
-                            className="p-1.5 rounded-sm text-slate-400 hover:text-rose-700 hover:bg-rose-50 cursor-pointer disabled:opacity-50"
-                        >
-                            <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        {canEditAgenda && (
+                            <button
+                                type="button"
+                                disabled={isLocked}
+                                onClick={() => openEditModal(row.original)}
+                                title="Edit Agenda"
+                                className="p-1.5 rounded-sm text-slate-400 hover:text-blue-700 hover:bg-blue-50 cursor-pointer disabled:opacity-50"
+                            >
+                                <Edit3 className="w-3.5 h-3.5" />
+                            </button>
+                        )}
+                        {canDeleteAgenda && (
+                            <button
+                                type="button"
+                                disabled={isLocked}
+                                onClick={() => setDeleteTarget(row.original)}
+                                title="Hapus Agenda"
+                                className="p-1.5 rounded-sm text-slate-400 hover:text-rose-700 hover:bg-rose-50 cursor-pointer disabled:opacity-50"
+                            >
+                                <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                        )}
+                        {!canEditAgenda && !canDeleteAgenda && (
+                            <span className="text-[11px] text-slate-400">-</span>
+                        )}
                     </div>
                 ),
             },
         ],
-        [isLocked, detailsCache, majorOptions],
+        [isLocked, detailsCache, majorOptions, canEditAgenda, canDeleteAgenda],
     );
 
     const tableRows = currentTableEntry?.items || [];
@@ -708,12 +740,13 @@ export default function AkademikKalender() {
                                         variant="outline"
                                         size="xs"
                                         onClick={() => {
-                                            setViewYear(2026);
-                                            setViewMonth(11);
-                                            setSelectedDate('2026-12-01');
+                                            const latest = getJakartaTodayParts(serverToday);
+                                            setViewYear(latest.year);
+                                            setViewMonth(latest.monthIndex);
+                                            setSelectedDate(latest.iso);
                                         }}
                                     >
-                                        Des 2026
+                                        Hari Ini
                                     </Button>
                                 </div>
 
@@ -724,35 +757,37 @@ export default function AkademikKalender() {
                                         <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-blue-500" />Kegiatan</span>
                                         <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-rose-500" />Libur</span>
                                     </div>
-                                    <Button variant="primary" size="sm" leftIcon={Plus} onClick={() => openCreateModal(selectedDate)}>
-                                        Tambah Agenda
-                                    </Button>
+                                    {canCreateAgenda && (
+                                        <Button variant="primary" size="sm" leftIcon={Plus} onClick={() => openCreateModal(selectedDate)}>
+                                            Tambah Agenda
+                                        </Button>
+                                    )}
                                 </div>
                             </div>
 
-                            <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50/80 text-center text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                            <div className="grid grid-cols-7 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/90 text-center text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-300">
                                 {WEEKDAYS.map((wd) => (
-                                    <div key={wd} className="py-2 border-r border-slate-100 last:border-r-0">
+                                    <div key={wd} className="py-2 border-r border-slate-100 dark:border-slate-800 last:border-r-0">
                                         {wd}
                                     </div>
                                 ))}
                             </div>
 
-                            {isMonthLoading ? (
-                                <div className="grid grid-cols-7 divide-x divide-y divide-slate-100 animate-pulse">
+                            {isMonthLoading && !currentMonthEntry ? (
+                                <div className="grid grid-cols-7 divide-x divide-y divide-slate-100 dark:divide-slate-800 animate-pulse">
                                     {Array.from({ length: 35 }).map((_, idx) => (
-                                        <div key={`cal-sk-${idx}`} className="min-h-[92px] p-2 space-y-2 bg-white">
-                                            <div className="w-5 h-5 rounded-sm bg-slate-200/80" />
-                                            <div className="h-3.5 w-4/5 rounded-sm bg-slate-100" />
+                                        <div key={`cal-sk-${idx}`} className="min-h-[92px] p-2 space-y-2 bg-white dark:bg-slate-900">
+                                            <div className="w-5 h-5 rounded-sm bg-slate-200/80 dark:bg-slate-700" />
+                                            <div className="h-3.5 w-4/5 rounded-sm bg-slate-100 dark:bg-slate-800" />
                                         </div>
                                     ))}
                                 </div>
                             ) : (
-                                <div className="grid grid-cols-7 divide-x divide-y divide-slate-100">
+                                <div className="grid grid-cols-7 divide-x divide-y divide-slate-100 dark:divide-slate-800">
                                     {calendarCells.map((cell) => {
                                         const dayEvents = getEventsForDate(cell.dateStr);
                                         const isSelected = cell.dateStr === selectedDate;
-                                        const isToday = cell.dateStr === '2026-12-01';
+                                        const isToday = cell.dateStr === todayParts.iso;
                                         return (
                                             <button
                                                 key={cell.dateStr}
@@ -760,22 +795,22 @@ export default function AkademikKalender() {
                                                 onClick={() => setSelectedDate(cell.dateStr)}
                                                 className={`min-h-[92px] sm:min-h-[104px] p-1.5 text-left flex flex-col justify-start gap-1 transition-colors cursor-pointer ${
                                                     isSelected
-                                                        ? 'bg-emerald-50/60 ring-1 ring-inset ring-emerald-500'
+                                                        ? 'bg-emerald-50/60 dark:bg-emerald-950/45 ring-1 ring-inset ring-emerald-500'
                                                         : cell.currentMonth
-                                                          ? 'bg-white hover:bg-slate-50/80'
-                                                          : 'bg-slate-50/60 text-slate-400 hover:bg-slate-100/60'
+                                                          ? 'bg-white dark:bg-slate-900 hover:bg-slate-50/80 dark:hover:bg-slate-800/60'
+                                                          : 'bg-slate-50/60 dark:bg-slate-950/80 text-slate-400 dark:text-slate-600 hover:bg-slate-100/60 dark:hover:bg-slate-900/80'
                                                 }`}
                                             >
                                                 <div className="flex items-center justify-between">
                                                     <span
                                                         className={`w-6 h-6 inline-flex items-center justify-center rounded-sm text-xs font-semibold ${
                                                             isSelected
-                                                                ? 'bg-[#044735] text-white'
+                                                                ? 'bg-[#044735] dark:bg-emerald-600 text-white'
                                                                 : isToday
-                                                                  ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                                                                  ? 'bg-emerald-100 text-emerald-800 border border-emerald-300 dark:bg-emerald-950/80 dark:text-emerald-300 dark:border-emerald-700'
                                                                   : cell.currentMonth
-                                                                    ? 'text-slate-700'
-                                                                    : 'text-slate-400'
+                                                                    ? 'text-slate-700 dark:text-slate-200'
+                                                                    : 'text-slate-400 dark:text-slate-600'
                                                         }`}
                                                     >
                                                         {cell.day}
@@ -818,12 +853,14 @@ export default function AkademikKalender() {
                                     </p>
                                     <h3 className="font-bold text-slate-900 text-sm font-mono mt-0.5">{selectedDate}</h3>
                                 </div>
-                                <Button variant="soft-emerald" size="xs" leftIcon={Plus} onClick={() => openCreateModal(selectedDate)}>
-                                    Tambah
-                                </Button>
+                                {canCreateAgenda && (
+                                    <Button variant="soft-emerald" size="xs" leftIcon={Plus} onClick={() => openCreateModal(selectedDate)}>
+                                        Tambah
+                                    </Button>
+                                )}
                             </div>
 
-                            {isMonthLoading ? (
+                            {isMonthLoading && !currentMonthEntry ? (
                                 <div className="space-y-3 animate-pulse">
                                     <div className="h-24 rounded-sm bg-slate-100" />
                                     <div className="h-24 rounded-sm bg-slate-100" />
@@ -841,24 +878,28 @@ export default function AkademikKalender() {
                                             <div className="flex items-start justify-between gap-2">
                                                 <Badge tone={CATEGORY_TONES[ev.event_type] || 'slate'}>{ev.category_label}</Badge>
                                                 <div className="inline-flex items-center gap-1">
-                                                    <button
-                                                        type="button"
-                                                        disabled={isLocked}
-                                                        onClick={() => openEditModal(ev)}
-                                                        title="Edit Agenda"
-                                                        className="text-slate-400 hover:text-blue-600 cursor-pointer"
-                                                    >
-                                                        <Edit3 className="w-3.5 h-3.5" />
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        disabled={isLocked}
-                                                        onClick={() => setDeleteTarget(ev)}
-                                                        title="Hapus Agenda"
-                                                        className="text-slate-400 hover:text-rose-600 cursor-pointer"
-                                                    >
-                                                        <Trash2 className="w-3.5 h-3.5" />
-                                                    </button>
+                                                    {canEditAgenda && (
+                                                        <button
+                                                            type="button"
+                                                            disabled={isLocked}
+                                                            onClick={() => openEditModal(ev)}
+                                                            title="Edit Agenda"
+                                                            className="text-slate-400 hover:text-blue-600 cursor-pointer"
+                                                        >
+                                                            <Edit3 className="w-3.5 h-3.5" />
+                                                        </button>
+                                                    )}
+                                                    {canDeleteAgenda && (
+                                                        <button
+                                                            type="button"
+                                                            disabled={isLocked}
+                                                            onClick={() => setDeleteTarget(ev)}
+                                                            title="Hapus Agenda"
+                                                            className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                                                        >
+                                                            <Trash2 className="w-3.5 h-3.5" />
+                                                        </button>
+                                                    )}
                                                 </div>
                                             </div>
                                             <h4 className="font-bold text-slate-900 text-xs leading-snug">{ev.title}</h4>
@@ -889,7 +930,7 @@ export default function AkademikKalender() {
                         columns={columns}
                         exportFilename="kalender-akademik-smk.csv"
                         preferenceKey="akademik_kalender"
-                        loading={isTableLoading}
+                        loading={isTableLoading && !currentTableEntry}
                         skeletonRows={perPage}
                         serverSide
                         serverMeta={{
@@ -942,11 +983,11 @@ export default function AkademikKalender() {
                                 />
                             </>
                         )}
-                        actions={(
+                        actions={canCreateAgenda ? (
                             <Button variant="primary" size="sm" leftIcon={Plus} onClick={() => openCreateModal(selectedDate)}>
                                 Tambah Agenda
                             </Button>
-                        )}
+                        ) : null}
                         onResetFilters={() => {
                             setCategoryFilter('ALL');
                             setScopeFilter('ALL');

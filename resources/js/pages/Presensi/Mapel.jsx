@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { useDispatch, useSelector } from 'react-redux';
-import { ArrowRight, BarChart3, BookOpen, CheckCircle2, Clock, Radio, Users } from 'lucide-react';
+import { ArrowRight, BarChart3, BookOpen, Calendar, CheckCircle2, Clock, Radio, Users } from 'lucide-react';
 import { toast } from 'react-toastify';
 import AppLayout from '../../layouts/AppLayout';
 import PageHeader from '../../components/common/PageHeader';
@@ -12,8 +12,10 @@ import { setLessonSchedulePageCache } from '../../store/slices/attendanceSlice';
 
 export default function PresensiMapel() {
     const dispatch = useDispatch();
+    const { auth } = usePage().props;
     const cachedPages = useSelector((state) => state.attendance?.lessonScheduleCache?.pages || {});
     const summary = useSelector((state) => state.attendance?.lessonScheduleCache?.summary || {});
+    const scope = useSelector((state) => state.attendance?.lessonScheduleCache?.scope || null);
 
     const [campusFilter, setCampusFilter] = useState('all');
     const [majorFilter, setMajorFilter] = useState('all');
@@ -25,7 +27,10 @@ export default function PresensiMapel() {
     const abortRef = useRef(null);
     const seqRef = useRef(0);
 
-    const cacheKey = useMemo(() => `MAPEL|${campusFilter}|${majorFilter}|${page}|${perPage}|${searchQuery}`, [campusFilter, majorFilter, page, perPage, searchQuery]);
+    const cacheKey = useMemo(
+        () => `MAPEL|${auth?.user?.id || 'guest'}|${campusFilter}|${majorFilter}|${page}|${perPage}|${searchQuery}`,
+        [auth?.user?.id, campusFilter, majorFilter, page, perPage, searchQuery],
+    );
     const activePageData = cachedPages[cacheKey];
     const items = activePageData?.items || [];
     const meta = activePageData?.meta || { current_page: 1, last_page: 1, per_page: perPage, total: 0 };
@@ -59,6 +64,7 @@ export default function PresensiMapel() {
                     items: json.data || [],
                     meta: json.meta || { current_page: page, last_page: 1, per_page: perPage, total: 0 },
                     summary: json.summary || {},
+                    scope: json.scope ?? null,
                 }),
             );
         } catch (err) {
@@ -201,31 +207,6 @@ export default function PresensiMapel() {
                 description="Alur presensi mapel 3 langkah: pilih mata pelajaran, buka matriks 16 rencana tatap muka (P1–P16), lalu sinkronkan data tap gerbang siswa."
             />
 
-            {/* 3-Step Workflow Banner */}
-            <div className="bg-white rounded-sm border border-slate-200/90 p-3.5 shadow-2xs grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-                <div className="flex items-center gap-3 p-2.5 rounded-sm bg-emerald-50/70 border border-emerald-200/70">
-                    <span className="w-6 h-6 rounded-sm bg-[#044735] text-white font-bold flex items-center justify-center shrink-0">1</span>
-                    <div>
-                        <p className="font-bold text-slate-900">Pilih Mata Pelajaran</p>
-                        <p className="text-[11px] text-slate-600">Pantau progress RTM &amp; status tap guru pengampu</p>
-                    </div>
-                </div>
-                <div className="flex items-center gap-3 p-2.5 rounded-sm bg-slate-50 border border-slate-200/70">
-                    <span className="w-6 h-6 rounded-sm bg-slate-700 text-white font-bold flex items-center justify-center shrink-0">2</span>
-                    <div>
-                        <p className="font-bold text-slate-900">Buka Matriks Pertemuan (P1–P16)</p>
-                        <p className="text-[11px] text-slate-600">Lihat rekap hadir per pertemuan &amp; histori sesi</p>
-                    </div>
-                </div>
-                <div className="flex items-center gap-3 p-2.5 rounded-sm bg-slate-50 border border-slate-200/70">
-                    <span className="w-6 h-6 rounded-sm bg-slate-700 text-white font-bold flex items-center justify-center shrink-0">3</span>
-                    <div>
-                        <p className="font-bold text-slate-900">Tarik Tap Gerbang &amp; Isi Jurnal</p>
-                        <p className="text-[11px] text-slate-600">Otomatis validasi hadir, terlambat, izin, &amp; alpa</p>
-                    </div>
-                </div>
-            </div>
-
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <StatCard title="MATA PELAJARAN AKTIF" value={summary.total_schedules ?? 0} unit="Jadwal" subtitle="Tahun Ajaran Aktif" color="blue" icon={BookOpen} />
                 <StatCard title="RATA-RATA REALISASI TM" value={avgPct} subtitle="Target 16 Tatap Muka / Semester" color="emerald" icon={BarChart3} />
@@ -235,7 +216,16 @@ export default function PresensiMapel() {
 
             <DataTable
                 title="Daftar Mata Pelajaran & Realisasi Pertemuan"
-                subtitle="Klik Matriks P1–P16 atau langsung masuk ke Jurnal Pertemuan terakhir."
+                subtitle={
+                    scope?.mode === 'TEACHER_OWN'
+                        ? 'Menampilkan seluruh jadwal mata pelajaran yang Anda ampu pada semua hari. Klik Matriks P1–P16 atau langsung masuk ke Jurnal Pertemuan.'
+                        : 'Klik Matriks P1–P16 atau langsung masuk ke Jurnal Pertemuan terakhir.'
+                }
+                emptyText={
+                    scope?.mode === 'TEACHER_OWN'
+                        ? 'Belum ada jadwal mengajar yang ditugaskan untuk Anda.'
+                        : 'Tidak ada jadwal mata pelajaran ditemukan.'
+                }
                 countLabel="Jadwal"
                 searchPlaceholder="Cari kode, mapel, guru, kelas..."
                 data={filteredData}

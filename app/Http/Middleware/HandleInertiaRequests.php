@@ -4,11 +4,14 @@ namespace App\Http\Middleware;
 
 use App\Models\RbacUserRole;
 use App\Models\User;
+use App\Services\SystemSettingService;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
 {
+    public function __construct(private readonly SystemSettingService $settings) {}
+
     /**
      * The root template that's loaded on the first page visit.
      *
@@ -38,20 +41,46 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         $activeUser = $request->user();
-        $roleAssignment = null;
+        $roleAssignments = collect();
 
         try {
             $activeUser = $activeUser ?? User::query()->orderBy('id')->first();
             if ($activeUser) {
-                $roleAssignment = RbacUserRole::query()
+                $roleAssignments = RbacUserRole::query()
                     ->with('role:id,role_code,role_name,permissions_json')
                     ->where('user_id', $activeUser->id)
                     ->where('status', 'ACTIVE')
-                    ->first();
+                    ->get();
             }
         } catch (\Throwable) {
             // Fallback ke profil default saat environment test tidak memiliki driver DB aktif
         }
+
+        $ssoRoles = session('sso_roles', []);
+        $ssoApplication = session('sso_application');
+        $profileUrl = session('sso_profile_url') ?: (rtrim((string) config('sso.auth_url', 'http://localhost:5251'), '/').'/profile');
+
+        $ssoRoleNames = collect($ssoRoles)->pluck('name')->filter()->unique()->values();
+        $localRoleNames = $roleAssignments->map(fn (RbacUserRole $a) => $a->role?->role_name)->filter()->unique()->values();
+        $localRoleCodes = $roleAssignments->map(fn (RbacUserRole $a) => $a->role?->role_code)->filter()->unique()->values();
+        $mergedPermissions = $roleAssignments
+            ->flatMap(fn (RbacUserRole $a): array => is_array($a->role?->permissions_json) ? $a->role->permissions_json : [])
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        $primaryRoleCode = $localRoleCodes->first(
+            fn (string $code): bool => in_array(strtoupper($code), ['SUPER_ADMIN', 'SYS_ADMIN', 'ADMIN_PUSAT'], true),
+        ) ?? ($localRoleCodes->first() ?? 'SUPER_ADMIN');
+
+        $resolvedRole = $localRoleNames->isNotEmpty()
+            ? $localRoleNames->implode(', ')
+            : ($ssoRoleNames->isNotEmpty() ? $ssoRoleNames->implode(', ') : 'Administrator Pusat');
+
+        $resolvedInstitution = data_get($ssoApplication, 'institution.name')
+            ?? data_get($ssoRoles, '0.institution.name')
+            ?? "SMKS Al-Mujtama'";
 
         $displayName = $activeUser?->name ?? 'Super Admin';
         $words = preg_split('/\s+/', trim($displayName)) ?: ['SA'];
@@ -59,12 +88,18 @@ class HandleInertiaRequests extends Middleware
             substr($words[0] ?? 'S', 0, 1).substr($words[1] ?? ($words[0][1] ?? 'A'), 0, 1),
         );
 
+        $runtime = $this->settings->getRuntimeAppearanceConfig();
+        $appName = $runtime['app_name'];
+        $appSubtitle = $runtime['app_subtitle'];
+        $maintenanceBypass = $this->settings->userHasMaintenanceBypass($request->user());
+
         return [
             ...parent::share($request),
             'institution' => [
-                'name' => config('institution.name', 'E-SMK AMT'),
-                'subtitle' => config('institution.subtitle', 'Sistem Informasi Akademik'),
-                'copyright' => config('institution.copyright', 'Hak Cipta © 2026 E-SMK AMT • Sistem Informasi Manajemen Pendidikan'),
+                'name' => $appName,
+                'subtitle' => $appSubtitle,
+                'school_name' => $runtime['school_name'],
+                'copyright' => "Hak Cipta © 2026 {$appName} | All rights reserved. | Built by Pesantren Dev",
                 'terms' => [
                     'student' => config('institution.terms.student', 'Siswa'),
                     'student_group' => config('institution.terms.student_group', 'Manajemen Siswa'),
@@ -77,6 +112,15 @@ class HandleInertiaRequests extends Middleware
                     'dorm_day' => config('institution.terms.dorm_day', 'Reguler (Non-Asrama)'),
                 ],
             ],
+            'ui' => [
+                'theme_default' => $runtime['theme_mode'],
+                'style_template' => $runtime['style_template'],
+            ],
+            'maintenance' => [
+                'active' => $runtime['maintenance_mode'],
+                'message' => $runtime['maintenance_message'],
+                'bypass' => $maintenanceBypass,
+            ],
             'auth' => [
                 'user' => [
                     'id' => $activeUser?->id,
@@ -85,11 +129,20 @@ class HandleInertiaRequests extends Middleware
                     'phone' => $activeUser?->phone ?? '',
                     'bio' => $activeUser?->bio ?? '',
                     'avatar_url' => $activeUser?->avatar_path,
-                    'role' => $roleAssignment?->role?->role_name ?? 'Administrator Pusat',
-                    'role_code' => $roleAssignment?->role?->role_code ?? 'SUPER_ADMIN',
-                    'unit_scope' => $roleAssignment?->unit_scope ?? 'Semua Unit',
-                    'permissions' => $roleAssignment?->role?->permissions_json ?? [],
+                    'role' => $resolvedRole,
+                    'role_code' => $primaryRoleCode,
+                    'role_codes' => $localRoleCodes->all(),
+                    'unit_scope' => $roleAssignments->first()?->unit_scope ?? 'Semua Unit',
+                    'institution_name' => $resolvedInstitution,
+                    'permissions' => $mergedPermissions,
                     'initials' => $initials,
+                ],
+                'profile_url' => $profileUrl,
+                'logout_url' => route('sso.logout'),
+                'current_app' => $ssoApplication ?? [
+                    'code' => 'SMKS-API',
+                    'name' => 'SMK Pro Akademik',
+                    'institution' => ['name' => $resolvedInstitution],
                 ],
             ],
         ];

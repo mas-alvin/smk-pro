@@ -70,4 +70,9 @@ class Attendance extends Model
     {
         return $this->belongsTo(AttendanceEvent::class, 'last_check_out_event_id');
     }
+
+    public function autoRulePerson(): BelongsTo
+    {
+        return $this->belongsTo(AutomaticAttendanceRulePerson::class, 'auto_rule_person_id');
+    }
 }

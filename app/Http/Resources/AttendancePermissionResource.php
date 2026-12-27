@@ -19,6 +19,10 @@ class AttendancePermissionResource extends JsonResource
             ? $primary->activeClassEnrollment?->schoolClass
             : null;
 
+        $attachmentPath = $this->attachment_path ?? null;
+        $attachmentName = $this->attachment_name ?? null;
+        $ext = strtolower((string) pathinfo((string) ($attachmentPath ?: $attachmentName), PATHINFO_EXTENSION));
+
         return [
             'id' => $this->id,
             'permission_code' => $this->permission_code,
@@ -40,6 +44,12 @@ class AttendancePermissionResource extends JsonResource
             'free_gate' => (bool) $this->free_gate,
             'status' => $this->status,
             'approver_name' => $this->approver_name,
+            'attachment_name' => $attachmentName,
+            'has_attachment' => ! empty($attachmentPath),
+            'attachment_url' => ! empty($attachmentPath)
+                ? route('kesiswaan.perizinan.attachment', ['permission' => $this->id], false)
+                : null,
+            'attachment_is_image' => in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true),
         ];
     }
 }

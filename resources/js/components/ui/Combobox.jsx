@@ -15,6 +15,7 @@ export default function Combobox({
     searchPlaceholder = 'Cari pilihan...',
     emptyText = 'Pilihan tidak ditemukan.',
     clearable = true,
+    allowCustom = false,
     disabled = false,
     size = 'md',
     className = '',
@@ -100,9 +101,22 @@ export default function Combobox({
     }, [multiple, value]);
 
     const selectedOptions = useMemo(
-        () => normalizedOptions.filter((opt) => selectedValues.includes(opt.value)),
-        [normalizedOptions, selectedValues],
+        () =>
+            selectedValues.map((val) => {
+                const found = normalizedOptions.find((opt) => opt.value === val);
+                return found || (allowCustom ? { value: val, label: String(val) } : null);
+            }).filter(Boolean),
+        [normalizedOptions, selectedValues, allowCustom],
     );
+
+    const trimmedQuery = query.trim();
+    const hasExactOption = useMemo(() => {
+        if (!trimmedQuery) return true;
+        const lower = trimmedQuery.toLowerCase();
+        return normalizedOptions.some(
+            (opt) => opt.label.toLowerCase() === lower || String(opt.value).toLowerCase() === lower,
+        );
+    }, [normalizedOptions, trimmedQuery]);
 
     const handleSelect = (optValue) => {
         if (multiple) {
@@ -203,13 +217,32 @@ export default function Combobox({
                                   autoFocus
                                   value={query}
                                   onChange={(e) => setQuery(e.target.value)}
+                                  onKeyDown={(e) => {
+                                      if (e.key === 'Enter' && allowCustom && !multiple && trimmedQuery) {
+                                          e.preventDefault();
+                                          const exact = normalizedOptions.find(
+                                              (opt) => opt.label.toLowerCase() === trimmedQuery.toLowerCase(),
+                                          );
+                                          handleSelect(exact ? exact.value : trimmedQuery);
+                                      }
+                                  }}
                                   placeholder={searchPlaceholder}
                                   className="w-full bg-transparent text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none"
                               />
                           </div>
 
                           <div className="max-h-56 overflow-y-auto p-1 space-y-0.5">
-                              {filteredOptions.length === 0 ? (
+                              {allowCustom && !multiple && trimmedQuery && !hasExactOption ? (
+                                  <button
+                                      type="button"
+                                      onClick={() => handleSelect(trimmedQuery)}
+                                      className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-sm text-left text-xs bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100/70 font-semibold transition-colors cursor-pointer"
+                                  >
+                                      <span className="truncate">Gunakan &ldquo;{trimmedQuery}&rdquo;</span>
+                                      <span className="text-[10px] font-mono uppercase text-emerald-700 shrink-0">Input Baru</span>
+                                  </button>
+                              ) : null}
+                              {filteredOptions.length === 0 && !(allowCustom && !multiple && trimmedQuery) ? (
                                   <p className="px-3 py-4 text-center text-xs text-slate-400">{emptyText}</p>
                               ) : (
                                   filteredOptions.map((opt) => {

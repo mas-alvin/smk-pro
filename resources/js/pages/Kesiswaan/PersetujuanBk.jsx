@@ -98,10 +98,14 @@ export default function KesiswaanPersetujuanBk() {
             const isViolation = decisionModal.kind === 'violation';
             const url = isViolation
                 ? `/kesiswaan/poin/${decisionModal.row.id}/decision`
-                : `/kesiswaan/perizinan/${decisionModal.row.id}/decision`;
+                : `/kesiswaan/perizinan/${decisionModal.row.id}/decide`;
             const body = isViolation
                 ? { decision: decisionModal.decision, notes: decisionNotes.trim() || null }
-                : { decision: decisionModal.decision === 'APPROVE' ? 'APPROVED' : 'REJECTED', decision_notes: decisionNotes.trim() || null };
+                : {
+                      status: decisionModal.decision === 'APPROVE' ? 'APPROVED' : 'REJECTED',
+                      free_gate: true,
+                      notes: decisionNotes.trim() || null,
+                  };
 
             const res = await fetch(url, {
                 method: 'PATCH',
@@ -112,9 +116,10 @@ export default function KesiswaanPersetujuanBk() {
                 },
                 body: JSON.stringify(body),
             });
-            const json = await res.json();
+            const json = await res.json().catch(() => ({}));
             if (!res.ok) {
-                toast.error(json.message || 'Gagal memproses keputusan BK.');
+                const firstErr = json?.errors ? Object.values(json.errors).flat()[0] : null;
+                toast.error(firstErr || json.message || 'Gagal memproses keputusan BK.');
                 return;
             }
 
@@ -208,7 +213,11 @@ export default function KesiswaanPersetujuanBk() {
                 accessorKey: 'student_names',
                 cell: ({ row }) => (
                     <div>
-                        <div className="font-semibold text-slate-900">{row.original.student_names || row.original.title}</div>
+                        <div className="font-semibold text-slate-900">
+                            {Array.isArray(row.original.student_names) && row.original.student_names.length > 0
+                                ? row.original.student_names.join(', ')
+                                : (row.original.primary_student_name || row.original.title)}
+                        </div>
                         <div className="text-[11px] text-slate-400">{row.original.permission_code} &bull; {row.original.type_name || '-'}</div>
                     </div>
                 ),

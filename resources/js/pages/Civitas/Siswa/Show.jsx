@@ -18,7 +18,8 @@ import PageHeader from '../../../components/common/PageHeader';
 import DataTable from '../../../components/tables/DataTable';
 import Modal from '../../../components/common/Modal';
 import CardPrintModal from '../../../components/common/CardPrintModal';
-import { Badge, Button, Input, Select, Tabs } from '../../../components/ui';
+import ImageCropModal from '../../../components/common/ImageCropModal';
+import { Badge, Button, Input, Select, Tabs, Textarea } from '../../../components/ui';
 import {
     patchStudentAfterMutation,
     setStudentDetailCache,
@@ -54,11 +55,16 @@ export default function CivitasSiswaShow({ studentId = '1' }) {
         ...(cachedBaseRow || {}),
         ...(cachedDetail || {}),
     }));
+    const resolvedClassOptions = useMemo(() => {
+        if (classOptions.length > 0) return classOptions;
+        return Array.isArray(studentData?.class_options) ? studentData.class_options : [];
+    }, [classOptions, studentData?.class_options]);
     const attendanceHistory = studentData.attendance_history || [];
     const pointLogs = studentData.point_logs || [];
     const [isLoading, setIsLoading] = useState(!hasCompleteDetail);
     const [activeTab, setActiveTab] = useState('biodata');
     const [photoPreview, setPhotoPreview] = useState(cachedDetail?.photo || null);
+    const [cropImageSrc, setCropImageSrc] = useState(null);
     const [showEditModal, setShowEditModal] = useState(false);
     const [showPrintModal, setShowPrintModal] = useState(false);
     const [profileForm, setProfileForm] = useState({});
@@ -113,7 +119,9 @@ export default function CivitasSiswaShow({ studentId = '1' }) {
             identity_number: studentData.identity_number || '',
             gender: studentData.gender || 'L',
             unit_placement: studentData.unit_placement || 'Putra',
-            class_id: studentData.class_id ? String(studentData.class_id) : (classOptions[0]?.id ? String(classOptions[0].id) : ''),
+            class_id: studentData.class_id
+                ? String(studentData.class_id)
+                : (resolvedClassOptions[0]?.id ? String(resolvedClassOptions[0].id) : ''),
             status: studentData.status || 'ACTIVE',
             birth_place: studentData.birth_place || '',
             birth_date: studentData.birth_date || '',
@@ -127,8 +135,9 @@ export default function CivitasSiswaShow({ studentId = '1' }) {
             entry_year: studentData.entry_year || '',
             rfid_uid: studentData.rfid_uid === 'BELUM-TAUT' ? '' : studentData.rfid_uid || '',
             sso_account: studentData.sso_account || '',
+            notes: studentData.notes || '',
         });
-    }, [studentData, classOptions]);
+    }, [studentData, resolvedClassOptions]);
 
     const initials = useMemo(() => {
         const parts = String(studentData.full_name || 'Siswa').trim().split(/\s+/);
@@ -140,6 +149,7 @@ export default function CivitasSiswaShow({ studentId = '1' }) {
 
     const handlePhotoChange = (e) => {
         const file = e.target.files?.[0];
+        e.target.value = '';
         if (!file) return;
         const validation = validateImageFile(file);
         if (!validation.valid) {
@@ -149,11 +159,17 @@ export default function CivitasSiswaShow({ studentId = '1' }) {
         const reader = new FileReader();
         reader.onload = () => {
             if (isSafeImageDataUrl(reader.result) && studentData.id) {
-                setPhotoPreview(reader.result);
-                saveProfileUpdate({ photo: reader.result }, `Foto profil ${studentData.full_name} diperbarui.`);
+                setCropImageSrc(reader.result);
             }
         };
         reader.readAsDataURL(file);
+    };
+
+    const handleConfirmCroppedPhoto = (croppedDataUrl) => {
+        if (!isSafeImageDataUrl(croppedDataUrl) || !studentData.id) return;
+        setCropImageSrc(null);
+        setPhotoPreview(croppedDataUrl);
+        saveProfileUpdate({ photo: croppedDataUrl }, `Foto profil ${studentData.full_name} diperbarui.`);
     };
 
     const saveProfileUpdate = (overrideFields = {}, successMessage = null) => {
@@ -177,7 +193,9 @@ export default function CivitasSiswaShow({ studentId = '1' }) {
                 guardian_relation: sanitizeText(merged.guardian_relation, 60) || null,
                 guardian_job: sanitizeText(merged.guardian_job, 100) || null,
                 guardian_phone: sanitizeText(merged.guardian_phone, 30) || null,
+                rfid_uid: sanitizeText(merged.rfid_uid, 50) || null,
                 sso_account: sanitizeText(merged.sso_account, 160) || null,
+                notes: sanitizeText(merged.notes, 1000) || null,
                 photo: overrideFields.photo ?? photoPreview ?? null,
             };
 
@@ -280,7 +298,7 @@ export default function CivitasSiswaShow({ studentId = '1' }) {
                     <aside className="lg:col-span-4 bg-white rounded-sm border border-slate-200/90 shadow-2xs overflow-hidden">
                         <div className="p-5 text-center border-b border-slate-100 bg-slate-50/60">
                             <div className="relative inline-block">
-                                <div className="w-24 h-24 rounded-full bg-slate-100 flex items-center justify-center overflow-hidden mx-auto border-4 border-white shadow-sm">
+                                <div className="w-[108px] h-[144px] rounded-xl bg-slate-100 flex items-center justify-center overflow-hidden mx-auto border-4 border-white shadow-sm">
                                     <img
                                         src={photoPreview || '/images/default-avatar.svg'}
                                         alt={studentData.full_name}
@@ -466,37 +484,174 @@ export default function CivitasSiswaShow({ studentId = '1' }) {
                 </div>
             )}
 
-            <Modal open={showEditModal} onClose={() => setShowEditModal(false)} title={`Edit Biodata Lengkap — ${studentData.full_name || ''}`} maxWidth="max-w-2xl">
+            <Modal open={showEditModal} onClose={() => setShowEditModal(false)} title={`Edit Biodata Lengkap — ${studentData.full_name || ''}`} maxWidth="max-w-3xl">
                 <form
                     onSubmit={(e) => {
                         e.preventDefault();
                         saveProfileUpdate();
                     }}
-                    className="space-y-3"
+                    className="space-y-4"
                 >
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <Input label="Nama Lengkap" required value={profileForm.full_name || ''} onChange={(e) => setProfileForm((p) => ({ ...p, full_name: e.target.value }))} />
-                        <Input label="No. HP / WA Siswa" value={profileForm.phone || ''} onChange={(e) => setProfileForm((p) => ({ ...p, phone: e.target.value }))} />
+                    <div className="max-h-[70vh] overflow-y-auto pr-1 space-y-4">
+                        <div className="space-y-3">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 border-b border-slate-100 pb-1">
+                                Identitas Pribadi Siswa
+                            </p>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <Input
+                                    label="Nama Lengkap"
+                                    required
+                                    value={profileForm.full_name || ''}
+                                    onChange={(e) => setProfileForm((p) => ({ ...p, full_name: e.target.value }))}
+                                />
+                                <Input
+                                    label="NISN"
+                                    required
+                                    value={profileForm.identity_number || ''}
+                                    onChange={(e) => setProfileForm((p) => ({ ...p, identity_number: e.target.value }))}
+                                    placeholder="Contoh: 0081234567"
+                                />
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <Select
+                                    label="Jenis Kelamin"
+                                    value={profileForm.gender || 'L'}
+                                    onChange={(e) => setProfileForm((p) => ({ ...p, gender: e.target.value }))}
+                                    options={[
+                                        { value: 'L', label: 'Laki-laki' },
+                                        { value: 'P', label: 'Perempuan' },
+                                    ]}
+                                />
+                                <Input
+                                    label="Tempat Lahir"
+                                    value={profileForm.birth_place || ''}
+                                    onChange={(e) => setProfileForm((p) => ({ ...p, birth_place: e.target.value }))}
+                                />
+                                <Input
+                                    label="Tanggal Lahir"
+                                    value={profileForm.birth_date || ''}
+                                    onChange={(e) => setProfileForm((p) => ({ ...p, birth_date: e.target.value }))}
+                                    placeholder="YYYY-MM-DD / 12 Mei 2008"
+                                />
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <Input
+                                    label="Agama"
+                                    value={profileForm.religion || ''}
+                                    onChange={(e) => setProfileForm((p) => ({ ...p, religion: e.target.value }))}
+                                />
+                                <Input
+                                    label="No. HP / WA Siswa"
+                                    value={profileForm.phone || ''}
+                                    onChange={(e) => setProfileForm((p) => ({ ...p, phone: e.target.value }))}
+                                />
+                            </div>
+                            <Input
+                                label="Alamat Lengkap"
+                                value={profileForm.address || ''}
+                                onChange={(e) => setProfileForm((p) => ({ ...p, address: e.target.value }))}
+                            />
+                        </div>
+
+                        <div className="space-y-3">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 border-b border-slate-100 pb-1">
+                                Penempatan Akademik, RFID &amp; Akun SSO
+                            </p>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <Select
+                                    label="Unit Penempatan"
+                                    value={profileForm.unit_placement || 'Putra'}
+                                    onChange={(e) => setProfileForm((p) => ({ ...p, unit_placement: e.target.value }))}
+                                    options={[
+                                        { value: 'Putra', label: 'Unit SMK Putra' },
+                                        { value: 'Putri', label: 'Unit SMK Putri' },
+                                    ]}
+                                />
+                                <Select
+                                    label="Kelas / Rombel"
+                                    value={profileForm.class_id || ''}
+                                    onChange={(e) => setProfileForm((p) => ({ ...p, class_id: e.target.value }))}
+                                    options={resolvedClassOptions.map((c) => ({
+                                        value: String(c.id),
+                                        label: `${c.class_name}${c.campus_unit ? ` (${c.campus_unit})` : ''}`,
+                                    }))}
+                                />
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <Input
+                                    label="Tahun Masuk"
+                                    value={profileForm.entry_year || ''}
+                                    onChange={(e) => setProfileForm((p) => ({ ...p, entry_year: e.target.value }))}
+                                    placeholder="2026"
+                                />
+                                <Select
+                                    label="Status Siswa"
+                                    value={profileForm.status || 'ACTIVE'}
+                                    onChange={(e) => setProfileForm((p) => ({ ...p, status: e.target.value }))}
+                                    options={[
+                                        { value: 'ACTIVE', label: 'Aktif' },
+                                        { value: 'INACTIVE', label: 'Non-Aktif' },
+                                        { value: 'MUTATED', label: 'Mutasi / Pindah' },
+                                        { value: 'GRADUATED', label: 'Lulus / Alumni' },
+                                    ]}
+                                />
+                                <Input
+                                    label="UID Kartu RFID"
+                                    value={profileForm.rfid_uid || ''}
+                                    onChange={(e) => setProfileForm((p) => ({ ...p, rfid_uid: e.target.value }))}
+                                    placeholder="Kosongkan jika belum ada"
+                                />
+                            </div>
+                            <Input
+                                label="Akun SSO Portal (Email)"
+                                value={profileForm.sso_account || ''}
+                                onChange={(e) => setProfileForm((p) => ({ ...p, sso_account: e.target.value }))}
+                                placeholder="siswa@almujtama.sch.id"
+                            />
+                        </div>
+
+                        <div className="space-y-3">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 border-b border-slate-100 pb-1">
+                                Data Orang Tua / Wali &amp; Catatan
+                            </p>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <Input
+                                    label="Nama Wali Utama"
+                                    value={profileForm.guardian_name || ''}
+                                    onChange={(e) => setProfileForm((p) => ({ ...p, guardian_name: e.target.value }))}
+                                />
+                                <Select
+                                    label="Hubungan Keluarga"
+                                    value={profileForm.guardian_relation || 'Ayah Kandung'}
+                                    onChange={(e) => setProfileForm((p) => ({ ...p, guardian_relation: e.target.value }))}
+                                    options={[
+                                        { value: 'Ayah Kandung', label: 'Ayah Kandung' },
+                                        { value: 'Ibu Kandung', label: 'Ibu Kandung' },
+                                        { value: 'Wali / Saudara', label: 'Wali / Saudara' },
+                                    ]}
+                                />
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <Input
+                                    label="Pekerjaan Wali"
+                                    value={profileForm.guardian_job || ''}
+                                    onChange={(e) => setProfileForm((p) => ({ ...p, guardian_job: e.target.value }))}
+                                />
+                                <Input
+                                    label="WhatsApp Wali"
+                                    value={profileForm.guardian_phone || ''}
+                                    onChange={(e) => setProfileForm((p) => ({ ...p, guardian_phone: e.target.value }))}
+                                />
+                            </div>
+                            <Textarea
+                                label="Catatan Tambahan"
+                                rows={2}
+                                value={profileForm.notes || ''}
+                                onChange={(e) => setProfileForm((p) => ({ ...p, notes: e.target.value }))}
+                            />
+                        </div>
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <Input label="Tempat Lahir" value={profileForm.birth_place || ''} onChange={(e) => setProfileForm((p) => ({ ...p, birth_place: e.target.value }))} />
-                        <Input label="Tanggal Lahir" value={profileForm.birth_date || ''} onChange={(e) => setProfileForm((p) => ({ ...p, birth_date: e.target.value }))} />
-                    </div>
-                    <Input label="Alamat Lengkap" value={profileForm.address || ''} onChange={(e) => setProfileForm((p) => ({ ...p, address: e.target.value }))} />
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <Input label="Nama Wali" value={profileForm.guardian_name || ''} onChange={(e) => setProfileForm((p) => ({ ...p, guardian_name: e.target.value }))} />
-                        <Select
-                            label="Hubungan"
-                            value={profileForm.guardian_relation || 'Ayah Kandung'}
-                            onChange={(e) => setProfileForm((p) => ({ ...p, guardian_relation: e.target.value }))}
-                            options={[
-                                { value: 'Ayah Kandung', label: 'Ayah Kandung' },
-                                { value: 'Ibu Kandung', label: 'Ibu Kandung' },
-                                { value: 'Wali / Saudara', label: 'Wali / Saudara' },
-                            ]}
-                        />
-                        <Input label="WhatsApp Wali" value={profileForm.guardian_phone || ''} onChange={(e) => setProfileForm((p) => ({ ...p, guardian_phone: e.target.value }))} />
-                    </div>
+
                     <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
                         <Button variant="secondary" size="sm" onClick={() => setShowEditModal(false)}>Batal</Button>
                         <Button type="submit" variant="primary" size="sm" loading={isLocked}>Simpan Perubahan</Button>
@@ -509,6 +664,15 @@ export default function CivitasSiswaShow({ studentId = '1' }) {
                 onClose={() => setShowPrintModal(false)}
                 person={{ ...studentData, photo: photoPreview }}
                 targetType="STUDENT"
+            />
+
+            <ImageCropModal
+                open={Boolean(cropImageSrc)}
+                imageSrc={cropImageSrc}
+                onClose={() => setCropImageSrc(null)}
+                onConfirm={handleConfirmCroppedPhoto}
+                title={`Crop Foto Siswa — ${studentData.full_name || ''}`}
+                defaultAspect="3:4"
             />
         </AppLayout>
     );

@@ -32,7 +32,7 @@ export default function KesiswaanPrestasiKategori() {
     const [perPage, setPerPage] = useState(10);
     const [searchInput, setSearchInput] = useState('');
     const [debouncedSearch, setDebouncedSearch] = useState('');
-    const [isTableLoading, setIsTableLoading] = useState(true);
+    const [isTableLoading, setIsTableLoading] = useState(false);
 
     const [showCategoryModal, setShowCategoryModal] = useState(false);
     const [detailRecord, setDetailRecord] = useState(null);
@@ -295,7 +295,7 @@ export default function KesiswaanPrestasiKategori() {
                 title="Katalog Kategori & Bobot Poin Prestasi"
                 subtitle="Tambahkan atau sesuaikan kategori prestasi resmi sekolah."
                 countLabel="Kategori"
-                loading={isTableLoading}
+                loading={isTableLoading && !currentPageEntry}
                 skeletonRows={perPage}
                 serverSide
                 serverMeta={meta}

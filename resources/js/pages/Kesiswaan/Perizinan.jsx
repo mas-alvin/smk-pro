@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { Briefcase, CheckCircle2, Clock, Eye, FileText, Plus } from 'lucide-react';
+import { Briefcase, CheckCircle2, Clock, ExternalLink, Eye, FileText, Paperclip, Plus } from 'lucide-react';
 import { toast } from 'react-toastify';
 import AppLayout from '../../layouts/AppLayout';
 import PageHeader from '../../components/common/PageHeader';
@@ -17,6 +17,15 @@ import { clampNumber, sanitizeText, useActionLock } from '../../utils/security';
 
 function getCsrfToken() {
     return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+}
+
+function getJakartaTodayIso() {
+    return new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Jakarta',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+    }).format(new Date());
 }
 
 const STATUS_DISPLAY = {
@@ -41,7 +50,7 @@ export default function KesiswaanPerizinan() {
     const [perPage, setPerPage] = useState(10);
     const [searchInput, setSearchInput] = useState('');
     const [debouncedSearch, setDebouncedSearch] = useState('');
-    const [isTableLoading, setIsTableLoading] = useState(true);
+    const [isTableLoading, setIsTableLoading] = useState(false);
 
     const [selectedItem, setSelectedItem] = useState(null);
     const [selectedDetail, setSelectedDetail] = useState(null);
@@ -50,16 +59,19 @@ export default function KesiswaanPerizinan() {
     const [decisionNotes, setDecisionNotes] = useState('');
 
     const [showAddModal, setShowAddModal] = useState(false);
-    const [form, setForm] = useState({
-        person_ids: [],
-        picked_person_id: '',
-        permission_type_id: '',
-        title: '',
-        start_at: '2026-12-03T07:30',
-        end_at: '2026-12-03T15:30',
-        scope_type: 'FULL_DAY',
-        reason: '',
-        free_gate: true,
+    const [form, setForm] = useState(() => {
+        const todayIso = getJakartaTodayIso();
+        return {
+            person_ids: [],
+            permission_type_id: '',
+            title: '',
+            start_at: `${todayIso}T07:30`,
+            end_at: `${todayIso}T15:30`,
+            scope_type: 'FULL_DAY',
+            reason: '',
+            free_gate: true,
+            attachment: null,
+        };
     });
 
     const listSeqRef = useRef(0);
@@ -136,19 +148,39 @@ export default function KesiswaanPerizinan() {
         return () => controller.abort();
     }, [statusFilter, page, perPage, debouncedSearch, cacheKey, currentPageEntry, dispatch]);
 
+    useEffect(() => {
+        if (!showAddModal) return;
+        setForm((prev) => {
+            const next = { ...prev };
+            let changed = false;
+            if (!prev.permission_type_id && typeOptions.length > 0) {
+                next.permission_type_id = String(typeOptions[0].id);
+                next.free_gate = Boolean(typeOptions[0].free_gate);
+                changed = true;
+            }
+            if (prev.person_ids.length === 0 && studentOptions.length > 0 && !prev._touchedStudents) {
+                next.person_ids = [Number(studentOptions[0].id)];
+                changed = true;
+            }
+            return changed ? next : prev;
+        });
+    }, [showAddModal, typeOptions, studentOptions]);
+
     const openAddModal = () => {
-        const defaultStudentId = studentOptions[0]?.id ? String(studentOptions[0].id) : '';
+        const todayIso = getJakartaTodayIso();
+        const defaultStudentId = studentOptions[0]?.id ? Number(studentOptions[0].id) : null;
         const defaultType = typeOptions[0];
         setForm({
-            person_ids: defaultStudentId ? [Number(defaultStudentId)] : [],
-            picked_person_id: defaultStudentId,
+            person_ids: defaultStudentId ? [defaultStudentId] : [],
+            _touchedStudents: false,
             permission_type_id: defaultType?.id ? String(defaultType.id) : '',
             title: '',
-            start_at: '2026-12-03T07:30',
-            end_at: '2026-12-03T15:30',
+            start_at: `${todayIso}T07:30`,
+            end_at: `${todayIso}T15:30`,
             scope_type: 'FULL_DAY',
             reason: '',
             free_gate: defaultType ? Boolean(defaultType.free_gate) : true,
+            attachment: null,
         });
         setShowAddModal(true);
     };
@@ -188,19 +220,21 @@ export default function KesiswaanPerizinan() {
         }
     };
 
-    const addStudentToPermissionList = (idStr) => {
-        const numId = Number(idStr);
-        if (!numId) return;
+    const handleStudentsChange = (selectedIdStrings) => {
+        const nextIds = Array.from(
+            new Set((Array.isArray(selectedIdStrings) ? selectedIdStrings : []).map(Number).filter((id) => id > 0)),
+        );
         setForm((prev) => ({
             ...prev,
-            picked_person_id: idStr,
-            person_ids: prev.person_ids.includes(numId) ? prev.person_ids : [...prev.person_ids, numId],
+            _touchedStudents: true,
+            person_ids: nextIds,
         }));
     };
 
     const removeStudentFromPermissionList = (numId) => {
         setForm((prev) => ({
             ...prev,
+            _touchedStudents: true,
             person_ids: prev.person_ids.filter((id) => id !== numId),
         }));
     };
@@ -209,30 +243,62 @@ export default function KesiswaanPerizinan() {
         e.preventDefault();
         runLocked(async () => {
             const cleanReason = sanitizeText(form.reason, 500);
-            if (form.person_ids.length === 0 || !form.permission_type_id || !cleanReason) {
-                toast.error('Pilih siswa, jenis perizinan, dan isi keterangan izin.');
+            if (form.person_ids.length === 0) {
+                toast.error('Silakan pilih minimal satu siswa terlebih dahulu.');
+                return;
+            }
+            if (!form.permission_type_id) {
+                toast.error('Silakan pilih jenis perizinan.');
+                return;
+            }
+            if (!cleanReason) {
+                toast.error('Silakan isi alasan atau keterangan izin.');
                 return;
             }
 
             try {
-                const res = await fetch('/kesiswaan/perizinan', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        Accept: 'application/json',
-                        'X-CSRF-TOKEN': getCsrfToken(),
-                    },
-                    body: JSON.stringify({
-                        permission_type_id: Number(form.permission_type_id),
-                        person_ids: form.person_ids,
-                        title: sanitizeText(form.title, 160) || null,
-                        start_at: form.start_at,
-                        end_at: form.end_at,
-                        scope_type: form.scope_type,
-                        free_gate: Boolean(form.free_gate),
-                        reason: cleanReason,
-                    }),
-                });
+                let res;
+                if (form.attachment) {
+                    const fd = new FormData();
+                    fd.append('permission_type_id', String(Number(form.permission_type_id)));
+                    form.person_ids.forEach((pid) => fd.append('person_ids[]', String(pid)));
+                    if (sanitizeText(form.title, 160)) {
+                        fd.append('title', sanitizeText(form.title, 160));
+                    }
+                    fd.append('start_at', form.start_at);
+                    fd.append('end_at', form.end_at);
+                    fd.append('scope_type', form.scope_type);
+                    fd.append('free_gate', form.free_gate ? '1' : '0');
+                    fd.append('reason', cleanReason);
+                    fd.append('attachment', form.attachment);
+                    res = await fetch('/kesiswaan/perizinan', {
+                        method: 'POST',
+                        headers: {
+                            Accept: 'application/json',
+                            'X-CSRF-TOKEN': getCsrfToken(),
+                        },
+                        body: fd,
+                    });
+                } else {
+                    res = await fetch('/kesiswaan/perizinan', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            Accept: 'application/json',
+                            'X-CSRF-TOKEN': getCsrfToken(),
+                        },
+                        body: JSON.stringify({
+                            permission_type_id: Number(form.permission_type_id),
+                            person_ids: form.person_ids,
+                            title: sanitizeText(form.title, 160) || null,
+                            start_at: form.start_at,
+                            end_at: form.end_at,
+                            scope_type: form.scope_type,
+                            free_gate: Boolean(form.free_gate),
+                            reason: cleanReason,
+                        }),
+                    });
+                }
                 const json = await res.json();
                 if (!res.ok) {
                     const firstErr = Object.values(json.errors || {})[0]?.[0];
@@ -241,6 +307,7 @@ export default function KesiswaanPerizinan() {
 
                 dispatch(patchPermissionAfterMutation({ summary: json.summary, detail: json.detail }));
                 toast.success(json.message);
+                setForm((prev) => ({ ...prev, attachment: null }));
                 setShowAddModal(false);
             } catch (err) {
                 toast.error(err.message || 'Terjadi kesalahan saat menyimpan izin.');
@@ -393,7 +460,7 @@ export default function KesiswaanPerizinan() {
                 title="Daftar Pengajuan Izin & Tugas Luar"
                 subtitle="Tambahkan pengajuan izin baru atau verifikasi izin yang masuk agar tersinkron ke gerbang RFID."
                 countLabel="Pengajuan"
-                loading={isTableLoading}
+                loading={isTableLoading && !currentPageEntry}
                 skeletonRows={perPage}
                 serverSide
                 serverMeta={meta}
@@ -449,11 +516,14 @@ export default function KesiswaanPerizinan() {
             >
                 <form onSubmit={handleCreatePermission} className="space-y-3.5">
                     <Combobox
-                        label="Tambahkan Siswa"
+                        label="Siswa yang Mengajukan Izin"
+                        required
+                        multiple
                         options={comboboxStudentOptions}
-                        value={form.picked_person_id}
-                        onChange={addStudentToPermissionList}
-                        placeholder="Cari & pilih siswa..."
+                        value={form.person_ids.map(String)}
+                        onChange={handleStudentsChange}
+                        placeholder="Cari & pilih satu atau lebih siswa..."
+                        searchPlaceholder="Ketik nama siswa atau rombel..."
                     />
 
                     {form.person_ids.length > 0 ? (
@@ -480,6 +550,7 @@ export default function KesiswaanPerizinan() {
                         <Select
                             label="Jenis Perizinan"
                             required
+                            placeholder="Pilih jenis perizinan..."
                             value={form.permission_type_id}
                             onChange={(e) => {
                                 const picked = typeOptions.find((t) => String(t.id) === e.target.value);
@@ -534,6 +605,33 @@ export default function KesiswaanPerizinan() {
                         placeholder="Contoh: Sakit demam dengan surat keterangan istirahat 2 hari..."
                     />
 
+                    <div>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                            Lampiran Surat / Bukti Pendukung (Opsional, JPG/PNG/PDF maks. 5MB)
+                        </label>
+                        <input
+                            type="file"
+                            accept="image/*,.pdf"
+                            onChange={(e) => {
+                                const file = e.target.files?.[0] || null;
+                                setForm((p) => ({ ...p, attachment: file }));
+                            }}
+                            className="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-sm file:border file:border-slate-200 file:bg-slate-50 file:text-xs file:font-medium file:text-slate-700 hover:file:bg-slate-100 cursor-pointer border border-slate-200 rounded-sm p-1.5 bg-white"
+                        />
+                        {form.attachment ? (
+                            <div className="mt-1 flex items-center justify-between text-[11px] text-emerald-700">
+                                <span className="truncate">Dipilih: {form.attachment.name}</span>
+                                <button
+                                    type="button"
+                                    onClick={() => setForm((p) => ({ ...p, attachment: null }))}
+                                    className="text-rose-600 hover:underline font-medium ml-2 cursor-pointer"
+                                >
+                                    Hapus
+                                </button>
+                            </div>
+                        ) : null}
+                    </div>
+
                     <div className="p-2.5 rounded-sm bg-slate-50 border border-slate-200">
                         <Checkbox
                             label="Bebas Alpa Tap Gerbang & Sinkron Otomatis ke Absensi Mapel"
@@ -570,6 +668,42 @@ export default function KesiswaanPerizinan() {
                                 {selectedItem?.start_at} &ndash; {selectedItem?.end_at}
                             </p>
                         </div>
+
+                        {(selectedDetail?.has_attachment || selectedItem?.has_attachment) && (selectedDetail?.attachment_url || selectedItem?.attachment_url) ? (
+                            <div className="border border-slate-200 rounded-sm p-2.5 space-y-2 bg-white">
+                                <div className="flex items-center justify-between gap-2">
+                                    <div className="flex items-center gap-1.5 min-w-0">
+                                        <Paperclip className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                                        <span className="font-semibold text-slate-700 truncate">
+                                            Lampiran: {selectedDetail?.attachment_name || selectedItem?.attachment_name || 'Dokumen Izin'}
+                                        </span>
+                                    </div>
+                                    <a
+                                        href={selectedDetail?.attachment_url || selectedItem?.attachment_url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-1 px-2 py-1 rounded-sm bg-emerald-50 border border-emerald-200 text-emerald-700 font-semibold text-[11px] hover:bg-emerald-100 shrink-0"
+                                    >
+                                        <span>Buka Lampiran</span>
+                                        <ExternalLink className="w-3 h-3" />
+                                    </a>
+                                </div>
+                                {(selectedDetail?.attachment_is_image ?? selectedItem?.attachment_is_image) ? (
+                                    <a
+                                        href={selectedDetail?.attachment_url || selectedItem?.attachment_url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="block rounded-sm overflow-hidden border border-slate-200 bg-slate-50"
+                                    >
+                                        <img
+                                            src={selectedDetail?.attachment_url || selectedItem?.attachment_url}
+                                            alt={selectedDetail?.attachment_name || selectedItem?.attachment_name || 'Lampiran Surat Izin'}
+                                            className="w-full max-h-56 object-contain mx-auto"
+                                        />
+                                    </a>
+                                ) : null}
+                            </div>
+                        ) : null}
 
                         {Array.isArray(selectedDetail?.persons) && selectedDetail.persons.length > 0 ? (
                             <div className="border border-slate-200 rounded-sm p-2.5 space-y-1.5">

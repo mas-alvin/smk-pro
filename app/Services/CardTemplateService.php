@@ -138,12 +138,24 @@ class CardTemplateService
         }
 
         $updated = DB::transaction(function () use ($template, $data, $layout, $newImagePath): CardTemplate {
+            $hasActiveFlag = array_key_exists('is_active', $data);
+            $isActive = $hasActiveFlag ? filter_var($data['is_active'], FILTER_VALIDATE_BOOLEAN) : $template->is_active;
+
+            if ($hasActiveFlag && $isActive) {
+                CardTemplate::query()
+                    ->where('target_type', $data['target_type'])
+                    ->where('id', '!=', $template->id)
+                    ->where('is_active', true)
+                    ->update(['is_active' => false]);
+            }
+
             $template->update([
                 'name' => $data['name'],
                 'orientation' => $data['orientation'],
                 'target_type' => $data['target_type'],
                 'background_image_path' => $newImagePath,
                 'layout_config_json' => is_array($layout) ? $layout : $template->layout_config_json,
+                'is_active' => $isActive,
                 'notes' => $data['notes'] ?? $template->notes,
             ]);
 

@@ -38,6 +38,8 @@ class AttendancePermission extends Model
         'permission_type_id',
         'title',
         'reason',
+        'attachment_name',
+        'attachment_path',
         'start_at',
         'end_at',
         'scope_type',

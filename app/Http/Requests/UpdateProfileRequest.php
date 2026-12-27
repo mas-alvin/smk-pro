@@ -32,6 +32,11 @@ class UpdateProfileRequest extends FormRequest
             'bio' => ['nullable', 'string', 'max:500'],
             'avatar' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'remove_avatar' => ['nullable', 'boolean'],
+            'gender' => ['nullable', 'in:L,P'],
+            'birth_place' => ['nullable', 'string', 'max:120'],
+            'birth_date' => ['nullable', 'date'],
+            'education' => ['nullable', 'string', 'max:120'],
+            'address' => ['nullable', 'string', 'max:500'],
         ];
     }
 }

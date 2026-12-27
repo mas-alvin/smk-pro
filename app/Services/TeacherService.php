@@ -29,24 +29,37 @@ class TeacherService
         $trimmedUnit = trim($unit);
         $trimmedSearch = trim($search);
 
-        $query = Person::query()
-            ->select(Person::TEACHER_LIST_COLUMNS)
-            ->where('person_type', 'TEACHER')
-            ->with(['teacherProfile:'.implode(',', TeacherProfile::LIST_COLUMNS)])
-            ->orderByRaw("CASE WHEN status = 'ACTIVE' THEN 0 ELSE 1 END")
-            ->orderBy('full_name');
+        $query = DB::table('people as p')
+            ->leftJoin('teacher_profiles as tp', 'tp.person_id', '=', 'p.id')
+            ->select([
+                'p.id',
+                'p.full_name',
+                'p.identity_number',
+                'p.gender',
+                'p.unit_placement',
+                'p.status',
+                'tp.teacher_category',
+                'tp.main_subject',
+                'tp.role_title',
+                'tp.phone',
+                'tp.sso_account',
+                'tp.cross_campus',
+            ])
+            ->where('p.person_type', 'TEACHER')
+            ->orderByRaw("CASE WHEN p.status = 'ACTIVE' THEN 0 ELSE 1 END")
+            ->orderBy('p.full_name');
 
         if (in_array($trimmedUnit, ['Putra', 'Putri', 'Lintas Unit Pa/Pi'], true)) {
-            $query->where('unit_placement', $trimmedUnit);
+            $query->where('p.unit_placement', $trimmedUnit);
         }
 
         if ($trimmedSearch !== '') {
             $query->where(function ($sub) use ($trimmedSearch): void {
-                $sub->where('full_name', 'like', '%'.$trimmedSearch.'%')
-                    ->orWhere('identity_number', 'like', '%'.$trimmedSearch.'%')
-                    ->orWhereHas('teacherProfile', fn ($q) => $q->where('main_subject', 'like', '%'.$trimmedSearch.'%')
-                        ->orWhere('role_title', 'like', '%'.$trimmedSearch.'%')
-                        ->orWhere('sso_account', 'like', '%'.$trimmedSearch.'%'));
+                $sub->where('p.full_name', 'like', '%'.$trimmedSearch.'%')
+                    ->orWhere('p.identity_number', 'like', '%'.$trimmedSearch.'%')
+                    ->orWhere('tp.main_subject', 'like', '%'.$trimmedSearch.'%')
+                    ->orWhere('tp.role_title', 'like', '%'.$trimmedSearch.'%')
+                    ->orWhere('tp.sso_account', 'like', '%'.$trimmedSearch.'%');
             });
         }
 
@@ -96,13 +109,9 @@ class TeacherService
     {
         $teacher = $this->resolveTeacher($identifier);
 
-        $personColumns = $includeBase
-            ? array_values(array_unique([...Person::TEACHER_LIST_COLUMNS, ...Person::TEACHER_LAZY_DETAIL_COLUMNS]))
-            : Person::TEACHER_LAZY_DETAIL_COLUMNS;
+        $personColumns = array_values(array_unique([...Person::TEACHER_LIST_COLUMNS, ...Person::TEACHER_LAZY_DETAIL_COLUMNS]));
 
-        $profileColumns = $includeBase
-            ? array_values(array_unique([...TeacherProfile::LIST_COLUMNS, ...TeacherProfile::LAZY_DETAIL_COLUMNS]))
-            : TeacherProfile::LAZY_DETAIL_COLUMNS;
+        $profileColumns = array_values(array_unique([...TeacherProfile::LIST_COLUMNS, ...TeacherProfile::LAZY_DETAIL_COLUMNS]));
 
         $loaded = Person::query()
             ->select($personColumns)
@@ -116,6 +125,10 @@ class TeacherService
 
         $payload = [
             'id' => $loaded->id,
+            'full_name' => $loaded->full_name,
+            'identity_number' => $loaded->identity_number,
+            'unit_placement' => $loaded->unit_placement,
+            'main_subject' => $profile?->main_subject ?? '',
             'notes' => $loaded->notes ?? '',
             'education' => $profile?->education ?? '',
             'employment_status' => $profile?->employment_status ?? '',

@@ -27,6 +27,7 @@ class StoreAttendancePermissionRequest extends FormRequest
             'scope_type' => ['sometimes', Rule::in(['FULL_DAY', 'PARTIAL_HOURS'])],
             'free_gate' => ['required', 'boolean'],
             'reason' => ['required', 'string', 'max:1000'],
+            'attachment' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
         ];
     }
 
@@ -42,6 +43,8 @@ class StoreAttendancePermissionRequest extends FormRequest
             'start_at.required' => 'Waktu mulai izin wajib diisi.',
             'end_at.after_or_equal' => 'Waktu selesai izin tidak boleh mendahului waktu mulai.',
             'reason.required' => 'Alasan atau keterangan izin wajib diisi.',
+            'attachment.mimes' => 'Lampiran harus berupa gambar (JPG/PNG/WEBP) atau dokumen PDF.',
+            'attachment.max' => 'Ukuran lampiran maksimal 5 MB.',
         ];
     }
 }

@@ -20,8 +20,13 @@ class StoreAttendanceRuleRequest extends FormRequest
         return [
             'rule_code' => ['required', 'string', 'max:50'],
             'person_type' => ['required', Rule::in(['STUDENT', 'TEACHER', 'STAFF'])],
+            'schedule_mode' => ['nullable', Rule::in(['FIXED', 'SCHEDULE_BASED'])],
+            'early_check_in_minutes' => ['nullable', 'integer', 'min:0', 'max:180'],
+            'late_tolerance_minutes' => ['nullable', 'integer', 'min:0', 'max:120'],
+            'max_late_minutes' => ['nullable', 'integer', 'min:0', 'max:300'],
             'min_check_in' => ['required', 'string', 'max:8'],
             'on_time_end' => ['required', 'string', 'max:8'],
+            'tolerance_end' => ['nullable', 'string', 'max:8'],
             'max_check_in' => ['required', 'string', 'max:8'],
             'min_check_out' => ['required', 'string', 'max:8'],
             'max_check_out' => ['required', 'string', 'max:8'],

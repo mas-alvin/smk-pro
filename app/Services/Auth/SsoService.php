@@ -1,36 +1,17 @@
 <?php
-// PATH: smk/app/Services/Auth/SsoService.php  (FILE BARU, buat folder Auth jika belum ada)
-
 namespace App\Services\Auth;
 
+use App\Models\RbacRole;
+use App\Models\RbacUserRole;
 use App\Models\User;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use RuntimeException;
 
 class SsoService
 {
-    public function resolveClientId(): ?string
-    {
-        $clientId = config('sso.client_id');
-
-        return !empty($clientId) ? $clientId : null;
-    }
-
-    public function resolveClientSecret(): ?string
-    {
-        $secret = config('sso.client_secret');
-
-        return !empty($secret) ? $secret : null;
-    }
-
-    /**
-     * Bangun URL authorize (Authorization Code + PKCE) dan simpan
-     * state & code_verifier di session.
-     */
     public function buildAuthorizeUrl(): string
     {
         $authorizeUrl = rtrim((string) config('sso.authorize_url'), '/');
@@ -45,7 +26,7 @@ class SsoService
         ]);
 
         $query = http_build_query([
-            'client_id' => $this->resolveClientId(),
+            'client_id' => config('sso.client_id'),
             'redirect_uri' => config('sso.redirect_uri'),
             'response_type' => 'code',
             'scope' => '',
@@ -54,19 +35,13 @@ class SsoService
             'code_challenge_method' => 'S256',
         ]);
 
-        return $authorizeUrl . '?' . $query;
+        return $authorizeUrl.'?'.$query;
     }
 
-    /**
-     * Tukar authorization code dengan access token, ambil data user,
-     * lalu sinkronkan ke tabel users lokal.
-     */
     public function authenticateCallback(string $code, string $codeVerifier): User
     {
         $token = $this->exchangeCodeForToken($code, $codeVerifier);
-
         $userData = $this->fetchUserData($token);
-
         $user = $this->syncUser($userData);
 
         session([
@@ -74,9 +49,36 @@ class SsoService
             'sso_roles' => $userData['roles'] ?? [],
             'sso_permissions' => $userData['permissions'] ?? [],
             'sso_application' => $userData['application'] ?? null,
+            'sso_applications' => $userData['applications'] ?? [],
+            'sso_profile_url' => $userData['profile_url'] ?? (rtrim((string) config('sso.auth_url'), '/').'/profile'),
         ]);
 
         return $user;
+    }
+
+    public function logout(): void
+    {
+        $accessToken = session('sso_access_token');
+
+        if ($accessToken) {
+            try {
+                Http::timeout(5)
+                    ->withToken($accessToken)
+                    ->acceptJson()
+                    ->post($this->internalAuthUrl().'/api/logout');
+            } catch (\Throwable $e) {
+                Log::warning('Gagal revoke token SSO saat logout SMK Pro: '.$e->getMessage());
+            }
+        }
+
+        session()->forget([
+            'sso_access_token',
+            'sso_roles',
+            'sso_permissions',
+            'sso_application',
+            'sso_applications',
+            'sso_profile_url',
+        ]);
     }
 
     protected function internalAuthUrl(): string
@@ -86,22 +88,16 @@ class SsoService
 
     protected function exchangeCodeForToken(string $code, string $codeVerifier): string
     {
-        $clientId = $this->resolveClientId();
-        $clientSecret = $this->resolveClientSecret();
-
-        if ($clientId === null || $clientSecret === null) {
-            Log::error('SSO client belum dikonfigurasi', ['client_id' => $clientId]);
-
-            throw new RuntimeException(
-                'SSO client_id / client_secret belum dikonfigurasi (SSO_CLIENT_ID, SSO_CLIENT_SECRET).'
-            );
+        $clientSecret = config('sso.client_secret');
+        if (empty($clientSecret)) {
+            throw new RuntimeException('SSO client_secret belum dikonfigurasi (SSO_CLIENT_SECRET).');
         }
 
         $response = Http::asForm()
             ->acceptJson()
-            ->post($this->internalAuthUrl() . '/oauth/token', [
+            ->post($this->internalAuthUrl().'/oauth/token', [
                 'grant_type' => 'authorization_code',
-                'client_id' => $clientId,
+                'client_id' => config('sso.client_id'),
                 'client_secret' => $clientSecret,
                 'redirect_uri' => config('sso.redirect_uri'),
                 'code' => $code,
@@ -109,17 +105,16 @@ class SsoService
             ]);
 
         if ($response->failed()) {
-            Log::error('SSO token exchange failed', [
+            Log::error('SMK Pro SSO token exchange failed', [
                 'status' => $response->status(),
                 'body' => $response->body(),
             ]);
 
-            throw new RuntimeException('SSO token exchange failed. HTTP ' . $response->status());
+            throw new RuntimeException('SSO token exchange failed. HTTP '.$response->status());
         }
 
         $token = $response->json('access_token');
-
-        if (!$token) {
+        if (! $token) {
             throw new RuntimeException('SSO access token tidak ditemukan.');
         }
 
@@ -130,117 +125,64 @@ class SsoService
     {
         $response = Http::withToken($token)
             ->acceptJson()
-            ->get($this->internalAuthUrl() . '/api/user');
+            ->get($this->internalAuthUrl().'/api/user');
 
         if ($response->failed()) {
-            Log::error('SSO user fetch failed', [
+            Log::error('SMK Pro SSO user fetch failed', [
                 'status' => $response->status(),
                 'body' => $response->body(),
             ]);
 
-            throw new RuntimeException('Gagal mengambil data user dari SSO. HTTP ' . $response->status());
+            throw new RuntimeException('Gagal mengambil data user dari SSO. HTTP '.$response->status());
         }
 
-        // Response: {status, message, data: {user, application, roles, permissions}}
         $payload = $response->json('data') ?? $response->json();
-
-        if (!isset($payload['user'])) {
+        if (! isset($payload['user'])) {
             throw new RuntimeException('Format response SSO tidak valid: data.user tidak ditemukan.');
         }
 
         return $payload;
     }
 
-    /**
-     * Sinkronisasi user SSO ke tabel users lokal SMK.
-     *
-     * Urutan pencarian: id (sama dengan id di auth) -> email -> buat baru
-     * dengan id yang sama agar relasi (rbac_user_roles, dll) konsisten.
-     * Kolom opsional (last_login_at, is_active, username) hanya diisi
-     * bila memang ada di tabel users SMK.
-     */
     protected function syncUser(array $data): User
     {
         $ssoUser = $data['user'];
+        $email = trim((string) ($ssoUser['email'] ?? ''));
+        $name = trim((string) ($ssoUser['person']['full_name'] ?? $ssoUser['name'] ?? $ssoUser['username'] ?? 'Pengguna SSO'));
 
-        if (empty($ssoUser['id'])) {
-            throw new RuntimeException('Data user SSO tidak memiliki id.');
+        if ($email === '') {
+            throw new RuntimeException('Email user SSO kosong.');
         }
 
-        $user = User::find($ssoUser['id']);
-
-        if (!$user && !empty($ssoUser['email'])) {
-            $user = User::where('email', $ssoUser['email'])->first();
-        }
-
-        if (!$user) {
-            if (empty($ssoUser['email'])) {
-                throw new RuntimeException('Data user SSO tidak memiliki email.');
-            }
-
-            $user = new User();
-            $user->forceFill([
-                'id' => $ssoUser['id'],
-                'name' => $ssoUser['name'] ?? ($ssoUser['username'] ?? $ssoUser['email']),
-                'email' => $ssoUser['email'],
-                // Password tidak dipakai (login via SSO), isi acak.
-                'password' => Str::random(64),
+        $user = User::query()->where('email', $email)->first();
+        if (! $user) {
+            $user = User::query()->create([
+                'name' => $name,
+                'email' => $email,
+                'password' => Hash::make(Str::random(32)),
             ]);
+        } elseif ($user->name !== $name) {
+            $user->update(['name' => $name]);
         }
 
-        $columns = Schema::getColumnListing($user->getTable());
+        $hasRole = RbacUserRole::query()->where('user_id', $user->id)->where('status', 'ACTIVE')->exists();
+        if (! $hasRole) {
+            $ssoRoleNames = collect($data['roles'] ?? [])->pluck('name')->map(fn ($v) => strtolower((string) $v));
+            $targetCode = $ssoRoleNames->contains(fn ($r) => str_contains($r, 'admin') || str_contains($r, 'operator'))
+                ? 'SUPER_ADMIN'
+                : 'GURU_PENGAMPU';
 
-        $extra = [];
-        if (in_array('username', $columns, true) && !empty($ssoUser['username'])) {
-            $extra['username'] = $ssoUser['username'];
-        }
-        if (in_array('last_login_at', $columns, true)) {
-            $extra['last_login_at'] = now();
-        }
-        if (in_array('is_active', $columns, true)) {
-            $extra['is_active'] = true;
-        }
+            $rbacRole = RbacRole::query()->where('role_code', $targetCode)->first()
+                ?? RbacRole::query()->first();
 
-        $user->forceFill($extra)->save();
+            if ($rbacRole) {
+                RbacUserRole::query()->firstOrCreate(
+                    ['user_id' => $user->id, 'rbac_role_id' => $rbacRole->id],
+                    ['unit_scope' => 'Semua Unit', 'status' => 'ACTIVE'],
+                );
+            }
+        }
 
         return $user->refresh();
-    }
-
-    /**
-     * Logout: revoke token di IdP (best-effort) dan bersihkan session SSO.
-     */
-    public function logout($user = null): void
-    {
-        try {
-            if ($user && Schema::hasTable('login_logs')) {
-                DB::table('login_logs')
-                    ->where('user_id', $user->id)
-                    ->whereNull('logout_at')
-                    ->orderByDesc('id')
-                    ->limit(1)
-                    ->update(['logout_at' => now()]);
-            }
-        } catch (\Throwable $e) {
-            Log::warning('Gagal update login_logs saat logout: ' . $e->getMessage());
-        }
-
-        $accessToken = session('sso_access_token');
-
-        if ($accessToken) {
-            try {
-                Http::withToken($accessToken)
-                    ->acceptJson()
-                    ->post($this->internalAuthUrl() . '/api/logout');
-            } catch (\Throwable $e) {
-                Log::warning('Gagal revoke token SSO saat logout: ' . $e->getMessage());
-            }
-        }
-
-        session()->forget([
-            'sso_access_token',
-            'sso_roles',
-            'sso_permissions',
-            'sso_application',
-        ]);
     }
 }

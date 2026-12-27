@@ -70,7 +70,7 @@ export default function AkademikJurusan() {
     const [searchInput, setSearchInput] = useState('');
     const [debouncedSearch, setDebouncedSearch] = useState('');
 
-    const [isLoading, setIsLoading] = useState(true);
+    const [isLoading, setIsLoading] = useState(false);
     const [isEditLoading, setIsEditLoading] = useState(false);
 
     const [showModal, setShowModal] = useState(false);
@@ -503,7 +503,7 @@ export default function AkademikJurusan() {
                 columns={columns}
                 exportFilename="jurusan-kompetensi-smk.csv"
                 preferenceKey="akademik_jurusan"
-                loading={isLoading}
+                loading={isLoading && !currentEntry}
                 skeletonRows={perPage}
                 serverSide
                 serverMeta={{

@@ -79,7 +79,7 @@ export default function AkademikTahunAjaran() {
     const [searchInput, setSearchInput] = useState('');
     const [debouncedSearch, setDebouncedSearch] = useState('');
 
-    const [isLoading, setIsLoading] = useState(true);
+    const [isLoading, setIsLoading] = useState(false);
     const [isEditLoading, setIsEditLoading] = useState(false);
 
     const [showFormModal, setShowFormModal] = useState(false);
@@ -532,7 +532,7 @@ export default function AkademikTahunAjaran() {
                 columns={columns}
                 exportFilename="master-tahun-ajaran-smk.csv"
                 preferenceKey="akademik_tahun_ajaran"
-                loading={isLoading}
+                loading={isLoading && !currentEntry}
                 skeletonRows={perPage}
                 serverSide
                 serverMeta={{

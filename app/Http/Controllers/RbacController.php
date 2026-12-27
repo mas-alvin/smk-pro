@@ -58,9 +58,19 @@ class RbacController extends Controller
         $assignment = $this->service->assignUserRole($request->validated());
 
         return response()->json([
-            'message' => 'Role pengguna berhasil ditetapkan.',
+            'message' => 'Role pengguna berhasil diperbarui.',
             'data' => $assignment,
         ], 201);
+    }
+
+    public function syncPersonnel(): JsonResponse
+    {
+        $result = $this->service->syncPersonnelUsers();
+
+        return response()->json([
+            'message' => "Sinkronisasi selesai: {$result['synced_users']} akun baru & {$result['assigned_roles']} penugasan role default.",
+            'data' => $result,
+        ]);
     }
 
     public function revokeAssignment(RbacUserRole $assignment): JsonResponse
@@ -70,6 +80,16 @@ class RbacController extends Controller
         return response()->json([
             'message' => 'Penetapan role pengguna dicabut.',
             'deleted_id' => $id,
+        ]);
+    }
+
+    public function revokeUserRoles(int $userId): JsonResponse
+    {
+        $deleted = $this->service->revokeAllUserRoles($userId);
+
+        return response()->json([
+            'message' => 'Seluruh role pengguna berhasil dicabut.',
+            'deleted_count' => $deleted,
         ]);
     }
 }

@@ -6,6 +6,7 @@ use Database\Factories\SchoolClassFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
 class SchoolClass extends Model
@@ -120,5 +121,13 @@ class SchoolClass extends Model
     public function major(): BelongsTo
     {
         return $this->belongsTo(Major::class);
+    }
+
+    /**
+     * @return HasMany<ClassStudent, $this>
+     */
+    public function enrollments(): HasMany
+    {
+        return $this->hasMany(ClassStudent::class, 'class_id');
     }
 }

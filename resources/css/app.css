@@ -1,5 +1,7 @@
 @import 'tailwindcss';
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../views/app.blade.php';
 @source '../js/**/*.{js,jsx}';
@@ -110,6 +112,18 @@ html.sidebar-is-collapsed .desktop-sidebar-nav-item.is-group-active {
     border-left-color: #bef264;
     background-color: rgba(0, 0, 0, 0.25);
     color: #bef264;
+}
+
+html.sidebar-is-collapsed[data-style-template="clean_neutral"] .desktop-sidebar-nav-item.is-group-active {
+    border-left-color: #059669;
+    background-color: rgba(16, 185, 129, 0.12);
+    color: #059669;
+}
+
+html.dark.sidebar-is-collapsed[data-style-template="clean_neutral"] .desktop-sidebar-nav-item.is-group-active {
+    border-left-color: #34d399;
+    background-color: rgba(16, 185, 129, 0.18);
+    color: #34d399;
 }
 
 /* Smooth Sidebar Nav Accordion Dropdown */
@@ -230,4 +244,126 @@ html.sidebar-is-collapsed .desktop-sidebar-nav-item.is-group-active {
 
 .Toastify__toast-theme--light .Toastify__progress-bar--info {
     background: #2563eb !important;
+}
+
+/* Global Dark Theme Adaptive Surfaces (:where keeps 0,1,0 specificity so dark:* overrides cleanly) */
+:where(html.dark) body {
+    background-color: #070b12;
+    color: #e2e8f0;
+}
+
+:where(html.dark) .bg-white,
+:where(html.dark) .bg-white\/60,
+:where(html.dark) .bg-white\/90 {
+    background-color: #0f172a;
+}
+
+:where(html.dark) .bg-slate-50,
+:where(html.dark) .bg-slate-50\/40,
+:where(html.dark) .bg-slate-50\/50,
+:where(html.dark) .bg-slate-50\/60,
+:where(html.dark) .bg-slate-50\/70,
+:where(html.dark) .bg-slate-50\/80,
+:where(html.dark) .bg-slate-50\/90 {
+    background-color: #162033;
+}
+
+:where(html.dark) .bg-slate-100,
+:where(html.dark) .bg-slate-100\/60,
+:where(html.dark) .bg-slate-100\/70,
+:where(html.dark) .bg-slate-100\/80,
+:where(html.dark) .bg-slate-100\/90,
+:where(html.dark) .bg-slate-200\/80 {
+    background-color: #1e293b;
+}
+
+:where(html.dark) .bg-emerald-50,
+:where(html.dark) .bg-emerald-50\/40,
+:where(html.dark) .bg-emerald-50\/60,
+:where(html.dark) .bg-emerald-50\/70 {
+    background-color: rgba(6, 78, 59, 0.35);
+}
+
+:where(html.dark) .bg-sky-50,
+:where(html.dark) .bg-sky-50\/70,
+:where(html.dark) .bg-blue-50 {
+    background-color: rgba(12, 74, 110, 0.35);
+}
+
+:where(html.dark) .bg-amber-50,
+:where(html.dark) .bg-amber-50\/70 {
+    background-color: rgba(120, 53, 15, 0.35);
+}
+
+:where(html.dark) .bg-rose-50 {
+    background-color: rgba(136, 19, 55, 0.35);
+}
+
+:where(html.dark) .bg-purple-50 {
+    background-color: rgba(88, 28, 135, 0.35);
+}
+
+:where(html.dark) .border-slate-200,
+:where(html.dark) .border-slate-200\/70,
+:where(html.dark) .border-slate-200\/80,
+:where(html.dark) .border-slate-200\/90,
+:where(html.dark) .border-slate-100,
+:where(html.dark) .divide-slate-200 > :not(:last-child),
+:where(html.dark) .divide-slate-200\/70 > :not(:last-child),
+:where(html.dark) .divide-slate-100 > :not(:last-child) {
+    border-color: #1e293b;
+}
+
+:where(html.dark) .divide-x > :not(:last-child),
+:where(html.dark) .divide-y > :not(:last-child) {
+    border-color: #1e293b;
+}
+
+:where(html.dark) .text-slate-900 {
+    color: #f1f5f9;
+}
+
+:where(html.dark) .text-slate-800 {
+    color: #e2e8f0;
+}
+
+:where(html.dark) .text-slate-700 {
+    color: #cbd5e1;
+}
+
+:where(html.dark) .text-slate-600 {
+    color: #94a3b8;
+}
+
+:where(html.dark) .text-slate-500 {
+    color: #94a3b8;
+}
+
+:where(html.dark) .hover\:bg-slate-50:hover,
+:where(html.dark) .hover\:bg-slate-50\/70:hover,
+:where(html.dark) .hover\:bg-slate-50\/80:hover,
+:where(html.dark) .hover\:bg-slate-100:hover,
+:where(html.dark) .hover\:bg-slate-100\/60:hover,
+:where(html.dark) .hover\:bg-slate-100\/70:hover {
+    background-color: #1e293b;
+}
+
+:where(html.dark) input,
+:where(html.dark) select,
+:where(html.dark) textarea {
+    color-scheme: dark;
+}
+
+:where(html.dark) ::-webkit-scrollbar-thumb {
+    background: #475569;
+}
+
+:where(html.dark) ::-webkit-scrollbar-thumb:hover {
+    background: #64748b;
+}
+
+:where(html.dark) .Toastify__toast-theme--light {
+    background: #0f172a !important;
+    color: #f1f5f9 !important;
+    border-color: #334155 !important;
 }

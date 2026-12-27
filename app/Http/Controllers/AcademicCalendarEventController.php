@@ -23,7 +23,9 @@ class AcademicCalendarEventController extends Controller
      */
     public function index(): Response
     {
-        return Inertia::render('Akademik/Kalender');
+        return Inertia::render('Akademik/Kalender', [
+            'serverToday' => now()->toDateString(),
+        ]);
     }
 
     /**
@@ -63,8 +65,8 @@ class AcademicCalendarEventController extends Controller
     public function month(Request $request): JsonResponse
     {
         $result = $this->calendarService->getMonthEvents(
-            year: (int) $request->integer('year', 2026),
-            month: (int) $request->integer('month', 12),
+            year: (int) $request->integer('year', now()->year),
+            month: (int) $request->integer('month', now()->month),
             eventType: (string) $request->query('event_type', 'ALL'),
             scopeType: (string) $request->query('scope_type', 'ALL'),
         );

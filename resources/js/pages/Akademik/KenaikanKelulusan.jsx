@@ -72,7 +72,7 @@ export default function AkademikKenaikanKelulusan() {
     const [candidatePerPage, setCandidatePerPage] = useState(10);
     const [candidateSearchInput, setCandidateSearchInput] = useState('');
     const [debouncedCandidateSearch, setDebouncedCandidateSearch] = useState('');
-    const [isCandidatesLoading, setIsCandidatesLoading] = useState(true);
+    const [isCandidatesLoading, setIsCandidatesLoading] = useState(false);
 
     const [historyType, setHistoryType] = useState('promotion'); // promotion | graduation
     const [historyPage, setHistoryPage] = useState(1);
@@ -744,7 +744,7 @@ export default function AkademikKenaikanKelulusan() {
                             subtitle="Centang siswa yang memenuhi syarat naik kelas lalu klik Proses Kenaikan."
                             countLabel="Siswa"
                             selectable={false}
-                            loading={isCandidatesLoading}
+                            loading={isCandidatesLoading && !currentCandidateEntry}
                             skeletonRows={candidatePerPage}
                             serverSide
                             serverMeta={candidateMeta}
@@ -857,7 +857,7 @@ export default function AkademikKenaikanKelulusan() {
                             subtitle="Anda dapat memfilter satu jurusan, mencentang beberapa rombel berbeda jurusan, atau klik Pilih Semua XII untuk meluluskan serentak."
                             countLabel="Kandidat"
                             selectable={false}
-                            loading={isCandidatesLoading}
+                            loading={isCandidatesLoading && !currentCandidateEntry}
                             skeletonRows={candidatePerPage}
                             serverSide
                             serverMeta={candidateMeta}

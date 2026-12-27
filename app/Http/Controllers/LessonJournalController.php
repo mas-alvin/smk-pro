@@ -5,10 +5,12 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreJournalAttendanceRequest;
 use App\Http\Requests\StoreLessonMeetingRequest;
 use App\Models\AcademicSchedule;
+use App\Models\JournalLabel;
 use App\Models\LessonMeeting;
 use App\Services\LessonJournalService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -19,6 +21,20 @@ class LessonJournalController extends Controller
     public function index(): Response
     {
         return Inertia::render('Presensi/Mapel');
+    }
+
+    public function labelRecap(): Response
+    {
+        return Inertia::render('Presensi/RekapLabel');
+    }
+
+    public function labelRecapRecords(Request $request): JsonResponse
+    {
+        return response()->json($this->service->getLabelRecap(
+            $request->user(),
+            session('sso_roles', []),
+            $request->only(['search', 'severity', 'class_id', 'schedule_id', 'label_id']),
+        ));
     }
 
     public function showSubject(Request $request, string $code): Response
@@ -44,17 +60,21 @@ class LessonJournalController extends Controller
 
     public function schedules(Request $request): JsonResponse
     {
-        $result = $this->service->getSchedules($request->only(['per_page', 'search', 'campus', 'major']));
+        $result = $this->service->getSchedules(
+            $request->only(['per_page', 'search', 'campus', 'major']),
+            $request->user(),
+            session('sso_roles', []),
+        );
         $paginator = $result['paginator'];
 
-        $items = collect($paginator->items())->map(fn (AcademicSchedule $s): array => [
+        $items = collect($paginator->items())->map(fn (object $s): array => [
             'id' => $s->id,
-            'subject_code' => $s->subject?->subject_code,
-            'subject_name' => $s->subject?->subject_name,
-            'major_code' => $s->schoolClass?->major?->code ?? 'Umum',
-            'category' => ($s->subject?->subject_type ?? 'MAPEL').' • '.($s->subject?->weekly_hours ?? $s->jp_count ?? 2).' JP',
-            'class_name' => $s->schoolClass?->class_name,
-            'students_count' => (int) ($s->schoolClass?->students_count ?? 0),
+            'subject_code' => $s->subject_code ?? null,
+            'subject_name' => $s->subject_name ?? null,
+            'major_code' => $s->major_code ?? 'Umum',
+            'category' => ($s->subject_type ?? 'MAPEL').' • '.($s->weekly_hours ?? $s->jp_count ?? 2).' JP',
+            'class_name' => $s->class_name ?? null,
+            'students_count' => (int) ($s->students_count ?? 0),
             'teacher_name' => $s->teacher_name,
             'campus_unit' => $s->campus_unit,
             'day_name' => $s->day_name,
@@ -72,12 +92,18 @@ class LessonJournalController extends Controller
                 'total' => $paginator->total(),
             ],
             'summary' => $result['summary'],
+            'scope' => $result['scope'] ?? null,
         ]);
     }
 
     public function subjectMeetings(Request $request, string $code): JsonResponse
     {
-        $result = $this->service->getSubjectMeetings($code, $request->only(['per_page']));
+        $result = $this->service->getSubjectMeetings(
+            $code,
+            $request->only(['per_page']),
+            $request->user(),
+            session('sso_roles', []),
+        );
         $paginator = $result['paginator'];
 
         $items = collect($paginator->items())->map(fn (LessonMeeting $m): array => [
@@ -134,7 +160,7 @@ class LessonJournalController extends Controller
     public function meetingDetail(Request $request, string $code, int $meeting): JsonResponse
     {
         $scheduleId = $request->filled('schedule_id') ? (int) $request->integer('schedule_id') : null;
-        $detail = $this->service->getMeetingDetail($code, $meeting, $scheduleId);
+        $detail = $this->service->getMeetingDetail($code, $meeting, $scheduleId, $request->user()?->id);
 
         return response()->json($detail);
     }
@@ -143,12 +169,18 @@ class LessonJournalController extends Controller
     {
         $scheduleId = $request->filled('schedule_id') ? (int) $request->integer('schedule_id') : null;
 
-        return response()->json($this->service->getSubjectMatrix($code, $scheduleId));
+        return response()->json($this->service->getSubjectMatrix(
+            $code,
+            $scheduleId,
+            $request->user()?->id,
+            $request->user(),
+            session('sso_roles', []),
+        ));
     }
 
     public function saveMeetingAttendance(StoreJournalAttendanceRequest $request, LessonMeeting $meeting): JsonResponse
     {
-        $result = $this->service->saveMeetingAttendance($meeting, $request->validated());
+        $result = $this->service->saveMeetingAttendance($meeting, $request->validated(), $request->user()?->id);
 
         return response()->json([
             'message' => 'Presensi jurnal pertemuan berhasil disimpan.',
@@ -158,12 +190,109 @@ class LessonJournalController extends Controller
 
     public function saveOrCreateByCode(StoreJournalAttendanceRequest $request, string $code, int $meeting): JsonResponse
     {
-        $result = $this->service->saveOrCreateMeetingAttendance($code, $meeting, $request->validated());
+        $result = $this->service->saveOrCreateMeetingAttendance($code, $meeting, $request->validated(), $request->user()?->id);
 
         return response()->json([
             'message' => 'Presensi jurnal pertemuan berhasil disimpan.',
             'meeting_id' => $result['meeting_id'],
             'status' => $result['status'],
+        ]);
+    }
+
+    public function storeLabel(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'schedule_id' => ['required', 'integer', 'exists:academic_schedules,id'],
+            'name' => ['required', 'string', 'max:80'],
+            'severity' => ['required', Rule::in(JournalLabel::SEVERITIES)],
+        ]);
+
+        $label = $this->service->createLabel(
+            $request->user()?->id,
+            (int) $validated['schedule_id'],
+            $validated['name'],
+            $validated['severity'],
+        );
+
+        return response()->json([
+            'message' => 'Label khusus berhasil ditambahkan.',
+            'data' => $label,
+        ], 201);
+    }
+
+    public function destroyLabel(Request $request, JournalLabel $label): JsonResponse
+    {
+        $this->service->deleteLabel($request->user()?->id, $label);
+
+        return response()->json([
+            'message' => 'Label berhasil dihapus.',
+        ]);
+    }
+
+    public function syncStudentLabels(Request $request, string $code, int $meeting): JsonResponse
+    {
+        $validated = $request->validate([
+            'schedule_id' => ['nullable', 'integer', 'exists:academic_schedules,id'],
+            'person_id' => ['required', 'integer', 'exists:people,id'],
+            'label_ids' => ['present', 'array'],
+            'label_ids.*' => ['integer'],
+        ]);
+
+        $labels = $this->service->syncStudentLabelsForMeeting(
+            $code,
+            $meeting,
+            isset($validated['schedule_id']) ? (int) $validated['schedule_id'] : null,
+            (int) $validated['person_id'],
+            $validated['label_ids'],
+            $request->user()?->id,
+        );
+
+        return response()->json([
+            'message' => 'Label siswa pada pertemuan berhasil diperbarui.',
+            'labels' => $labels,
+        ]);
+    }
+
+    public function updateMeetingConfig(Request $request, AcademicSchedule $schedule): JsonResponse
+    {
+        $validated = $request->validate([
+            'total_meetings' => ['required', 'integer', 'min:1', 'max:40'],
+            'uts_meeting_number' => ['nullable', 'integer', 'min:1', 'max:40'],
+            'uas_meeting_number' => ['nullable', 'integer', 'min:1', 'max:40'],
+        ]);
+
+        $result = $this->service->updateMeetingConfig($schedule, $validated);
+
+        return response()->json([
+            'message' => "Konfigurasi {$result['total_meetings']} pertemuan berhasil disimpan.",
+            'data' => $result,
+        ]);
+    }
+
+    public function updateTeacherStatus(Request $request, LessonMeeting $meeting): JsonResponse
+    {
+        $validated = $request->validate([
+            'teacher_status' => ['required', Rule::in(['HADIR', 'DIGANTIKAN', 'TIDAK_HADIR'])],
+            'substitute_teacher_name' => ['nullable', 'string', 'max:140'],
+            'teacher_notes' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $result = $this->service->updateTeacherStatus($meeting, $validated);
+
+        return response()->json([
+            'message' => 'Status kehadiran guru pada pertemuan berhasil diperbarui.',
+            'data' => $result,
+        ]);
+    }
+
+    public function resetMeetingAttendance(Request $request, string $code, int $meeting): JsonResponse
+    {
+        $scheduleId = $request->filled('schedule_id') ? (int) $request->integer('schedule_id') : null;
+        $result = $this->service->resetMeetingAttendance($code, $meeting, $scheduleId);
+
+        return response()->json([
+            'message' => "Absensi pertemuan ke-{$meeting} berhasil di-reset. Silakan isi ulang atau ambil data tap gerbang.",
+            'data' => $result,
         ]);
     }
 }

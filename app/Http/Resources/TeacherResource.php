@@ -12,6 +12,23 @@ class TeacherResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        if ($this->resource instanceof \stdClass) {
+            return [
+                'id' => $this->resource->id,
+                'full_name' => $this->resource->full_name,
+                'identity_number' => $this->resource->identity_number,
+                'gender' => $this->resource->gender,
+                'unit_placement' => $this->resource->unit_placement,
+                'status' => $this->resource->status,
+                'teacher_category' => $this->resource->teacher_category,
+                'main_subject' => $this->resource->main_subject,
+                'role_title' => $this->resource->role_title,
+                'phone' => $this->resource->phone,
+                'sso_account' => $this->resource->sso_account,
+                'cross_campus' => (bool) ($this->resource->cross_campus ?? false),
+            ];
+        }
+
         $profile = $this->relationLoaded('teacherProfile') ? $this->teacherProfile : null;
 
         return [

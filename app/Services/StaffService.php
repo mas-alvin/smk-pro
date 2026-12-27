@@ -2,11 +2,13 @@
 
 namespace App\Services;
 
+use App\Models\Attendance;
 use App\Models\Person;
 use App\Models\PersonCredential;
 use App\Models\StaffProfile;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class StaffService
@@ -25,24 +27,38 @@ class StaffService
         $clampedPerPage = max(10, min(200, $perPage));
         $trimmedSearch = trim($search);
 
-        $query = Person::query()
-            ->select(Person::STAFF_LIST_COLUMNS)
-            ->where('person_type', 'STAFF')
-            ->with([
-                'staffProfile:'.implode(',', StaffProfile::LIST_COLUMNS),
-                'activeRfidCredential:id,person_id,credential_value',
+        $query = DB::table('people as p')
+            ->leftJoin('staff_profiles as sp', 'sp.person_id', '=', 'p.id')
+            ->leftJoin('person_credentials as pc', function ($join): void {
+                $join->on('pc.person_id', '=', 'p.id')
+                    ->where('pc.credential_type', '=', 'RFID')
+                    ->where('pc.is_active', '=', true);
+            })
+            ->select([
+                'p.id',
+                'p.full_name',
+                'p.identity_number',
+                'p.unit_placement',
+                'p.status',
+                'sp.position_title',
+                'sp.work_unit',
+                'sp.sso_role',
+                'sp.campus_location',
+                'sp.duty_status',
+                'pc.credential_value as rfid_uid',
             ])
-            ->orderByRaw("CASE WHEN status = 'ACTIVE' THEN 0 ELSE 1 END")
-            ->orderBy('full_name');
+            ->where('p.person_type', 'STAFF')
+            ->orderByRaw("CASE WHEN p.status = 'ACTIVE' THEN 0 ELSE 1 END")
+            ->orderBy('p.full_name');
 
         if ($trimmedSearch !== '') {
             $query->where(function ($sub) use ($trimmedSearch): void {
-                $sub->where('full_name', 'like', '%'.$trimmedSearch.'%')
-                    ->orWhereHas('staffProfile', fn ($q) => $q->where('position_title', 'like', '%'.$trimmedSearch.'%')
-                        ->orWhere('work_unit', 'like', '%'.$trimmedSearch.'%')
-                        ->orWhere('sso_role', 'like', '%'.$trimmedSearch.'%')
-                        ->orWhere('campus_location', 'like', '%'.$trimmedSearch.'%'))
-                    ->orWhereHas('activeRfidCredential', fn ($q) => $q->where('credential_value', 'like', '%'.$trimmedSearch.'%'));
+                $sub->where('p.full_name', 'like', '%'.$trimmedSearch.'%')
+                    ->orWhere('sp.position_title', 'like', '%'.$trimmedSearch.'%')
+                    ->orWhere('sp.work_unit', 'like', '%'.$trimmedSearch.'%')
+                    ->orWhere('sp.sso_role', 'like', '%'.$trimmedSearch.'%')
+                    ->orWhere('sp.campus_location', 'like', '%'.$trimmedSearch.'%')
+                    ->orWhere('pc.credential_value', 'like', '%'.$trimmedSearch.'%');
             });
         }
 
@@ -54,24 +70,108 @@ class StaffService
     }
 
     /**
-     * Ambil HANYA detail lazy staf (nomor kontak & catatan kepegawaian).
+     * Ambil detail lazy staf (dan opsi base info saat halaman Show diakses langsung).
      *
      * @return array<string, mixed>
      */
-    public function getLazyDetail(Person $staff): array
+    public function getLazyDetail(Person|int|string $identifier, bool $includeBase = false): array
     {
+        $staff = $this->resolveStaff($identifier);
+        $hasExtended = $this->hasExtendedProfileColumns();
+        $profileColumns = $hasExtended
+            ? StaffProfile::LAZY_DETAIL_COLUMNS
+            : ['id', 'person_id', 'phone'];
+
         $loaded = Person::query()
-            ->select(Person::STAFF_LAZY_DETAIL_COLUMNS)
-            ->with(['staffProfile:'.implode(',', StaffProfile::LAZY_DETAIL_COLUMNS)])
+            ->select(array_values(array_unique([
+                ...Person::STAFF_LIST_COLUMNS,
+                ...Person::STAFF_LAZY_DETAIL_COLUMNS,
+                'gender',
+            ])))
+            ->with([
+                'staffProfile:'.implode(',', array_values(array_unique([
+                    ...StaffProfile::LIST_COLUMNS,
+                    ...$profileColumns,
+                ]))),
+                'activeRfidCredential:id,person_id,credential_value,is_active',
+            ])
             ->where('person_type', 'STAFF')
             ->findOrFail($staff->id);
 
-        return [
+        $profile = $loaded->staffProfile;
+
+        $payload = [
             'id' => $loaded->id,
-            'phone' => $loaded->staffProfile?->phone ?? '-',
+            'full_name' => $loaded->full_name,
+            'identity_number' => $loaded->identity_number,
+            'gender' => $loaded->gender ?? 'L',
+            'unit_placement' => $loaded->unit_placement,
+            'status' => $loaded->status,
+            'position_title' => $profile?->position_title ?? '-',
+            'work_unit' => $profile?->work_unit ?? '-',
+            'sso_role' => $profile?->sso_role ?? '-',
+            'campus_location' => $profile?->campus_location ?? 'Kantor Pusat SMK',
+            'duty_status' => $profile?->duty_status ?? 'Aktif',
+            'rfid_uid' => $loaded->activeRfidCredential?->credential_value ?? 'BELUM-TAUT',
+            'phone' => $profile?->phone ?? ($loaded->guardian_phone ?? '-'),
             'notes' => $loaded->notes ?? '',
-            'selected_columns' => StaffProfile::LAZY_DETAIL_COLUMNS,
+            'birth_place' => $hasExtended ? ($profile?->birth_place ?? '') : '',
+            'birth_date' => $hasExtended ? ($profile?->birth_date ?? '') : '',
+            'education' => $hasExtended ? ($profile?->education ?? '') : '',
+            'address' => $hasExtended ? ($profile?->address ?? '') : '',
+            'employment_status' => $hasExtended ? ($profile?->employment_status ?? 'Pegawai Tetap Yayasan') : 'Pegawai Tetap Yayasan',
+            'join_year' => $hasExtended ? ($profile?->join_year ?? '') : '',
+            'sso_account' => $hasExtended ? ($profile?->sso_account ?? '') : '',
+            'photo' => $hasExtended ? $profile?->photo : null,
+            'selected_columns' => $profileColumns,
         ];
+
+        if ($includeBase) {
+            $payload['attendance_history'] = Attendance::query()
+                ->select(['id', 'person_id', 'attendance_date', 'first_check_in_event_id', 'first_check_in_at', 'last_check_out_at', 'attendance_status'])
+                ->with(['firstCheckInEvent:id,device_id', 'firstCheckInEvent.device:id,device_name'])
+                ->where('person_id', $loaded->id)
+                ->orderByDesc('attendance_date')
+                ->limit(20)
+                ->get()
+                ->map(fn (Attendance $att): array => [
+                    'date' => $att->attendance_date?->toDateString() ?? '-',
+                    'tap_in' => $att->first_check_in_at?->format('H:i:s') ?? '-',
+                    'tap_out' => $att->last_check_out_at?->format('H:i:s') ?? '-',
+                    'terminal' => $att->firstCheckInEvent?->device?->device_name ?? 'Gerbang Utama',
+                    'status' => $att->attendance_status,
+                ])
+                ->values()
+                ->all();
+        }
+
+        return $payload;
+    }
+
+    private function resolveStaff(Person|int|string $identifier): Person
+    {
+        if ($identifier instanceof Person) {
+            return $identifier;
+        }
+
+        if (is_numeric($identifier)) {
+            return Person::query()->where('person_type', 'STAFF')->findOrFail((int) $identifier);
+        }
+
+        $trimmed = trim((string) $identifier);
+
+        return Person::query()
+            ->where('person_type', 'STAFF')
+            ->where(function ($q) use ($trimmed): void {
+                $q->where('identity_number', $trimmed)
+                    ->orWhere('central_user_uuid', $trimmed);
+            })
+            ->firstOrFail();
+    }
+
+    private function hasExtendedProfileColumns(): bool
+    {
+        return Schema::hasColumn('staff_profiles', 'photo');
     }
 
     /**
@@ -153,21 +253,38 @@ class StaffService
             $staff->update([
                 'unit_placement' => $unitPlacement,
                 'full_name' => $data['full_name'],
+                'identity_number' => ! empty($data['identity_number']) ? $data['identity_number'] : $staff->identity_number,
+                'gender' => $data['gender'] ?? $staff->gender ?? 'L',
                 'guardian_phone' => $data['phone'] ?? null,
                 'status' => $data['duty_status'] === 'Nonaktif' ? 'INACTIVE' : 'ACTIVE',
                 'notes' => $data['notes'] ?? null,
             ]);
 
+            $profilePayload = [
+                'position_title' => $data['position_title'],
+                'work_unit' => $data['work_unit'],
+                'sso_role' => $data['sso_role'] ?? 'Staf Operasional',
+                'campus_location' => $location,
+                'duty_status' => $data['duty_status'],
+                'phone' => $data['phone'] ?? null,
+            ];
+
+            if ($this->hasExtendedProfileColumns()) {
+                $profilePayload = array_merge($profilePayload, [
+                    'birth_place' => $data['birth_place'] ?? null,
+                    'birth_date' => $data['birth_date'] ?? null,
+                    'education' => $data['education'] ?? null,
+                    'address' => $data['address'] ?? null,
+                    'employment_status' => $data['employment_status'] ?? 'Pegawai Tetap Yayasan',
+                    'join_year' => $data['join_year'] ?? null,
+                    'sso_account' => $data['sso_account'] ?? null,
+                    'photo' => $data['photo'] ?? null,
+                ]);
+            }
+
             StaffProfile::query()->updateOrCreate(
                 ['person_id' => $staff->id],
-                [
-                    'position_title' => $data['position_title'],
-                    'work_unit' => $data['work_unit'],
-                    'sso_role' => $data['sso_role'] ?? 'Staf Operasional',
-                    'campus_location' => $location,
-                    'duty_status' => $data['duty_status'],
-                    'phone' => $data['phone'] ?? null,
-                ],
+                $profilePayload,
             );
 
             $rfidUid = strtoupper(trim((string) ($data['rfid_uid'] ?? '')));

@@ -30,6 +30,7 @@ class BackofficeStudentController extends Controller
 
     public function records(Request $request): JsonResponse
     {
+        dd(session('sso_access_token'));
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
             'institution_id' => ['nullable', 'integer'],
