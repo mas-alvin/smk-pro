@@ -214,32 +214,32 @@ class MobilePortalController extends Controller
             $photoValue = '/storage/'.$stored;
         }
 
-        DB::transaction(function () use ($person, $user, $validated, $photoValue): void {
+        $birthDate = null;
+        if (! empty($validated['birth_date'])) {
+            try {
+                $birthDate = $this->parseDateString((string) $validated['birth_date'])->toDateString();
+            } catch (\Throwable) {
+                $birthDate = null;
+            }
+        }
+
+        DB::transaction(function () use ($person, $user, $validated, $photoValue, $birthDate): void {
             $personUpdates = [
                 'full_name' => trim($validated['full_name']),
             ];
             if (! empty($validated['gender'])) {
-                $personUpdates['gender'] = $validated['gender'];
+                $personUpdates['gender'] = $this->normalizeGender((string) $validated['gender']);
             }
             if (array_key_exists('guardian_phone', $validated)) {
                 $personUpdates['guardian_phone'] = $validated['guardian_phone'];
             }
             $person->update($personUpdates);
 
-            $birthDate = null;
-            if (! empty($validated['birth_date'])) {
-                try {
-                    $birthDate = $this->parseDateString((string) $validated['birth_date'])->toDateString();
-                } catch (\Throwable) {
-                    $birthDate = null;
-                }
-            }
-
             if ($person->person_type === 'STUDENT') {
                 $studentPayload = [
                     'birth_place' => $validated['birth_place'] ?? null,
                     'birth_date' => $birthDate,
-                    'religion' => $validated['religion'] ?? 'Islam',
+                    'religion' => $this->normalizeReligion($validated['religion'] ?? 'Islam'),
                     'phone' => $validated['phone'] ?? null,
                     'address' => $validated['address'] ?? null,
                     'guardian_name' => $validated['guardian_name'] ?? null,
@@ -279,6 +279,8 @@ class MobilePortalController extends Controller
 
         $freshPerson = $person->fresh();
         $freshUser = $user?->fresh();
+
+        $this->syncBiodataToDatacenter($freshPerson, $freshUser, $validated, $birthDate);
 
         return response()->json([
             'status' => 'ok',
@@ -1005,7 +1007,7 @@ class MobilePortalController extends Controller
      */
     private function buildPortalPayload(Person $student): array
     {
-        $student->loadMissing(['studentProfile', 'activeRfidCredential.device', 'activeClassEnrollment.schoolClass.major', 'activeClassEnrollment.academicYear']);
+        $student->load(['studentProfile', 'activeRfidCredential.device', 'activeClassEnrollment.schoolClass.major', 'activeClassEnrollment.academicYear']);
 
         $enrollment = $student->activeClassEnrollment;
         $schoolClass = $enrollment?->schoolClass;
@@ -1077,12 +1079,30 @@ class MobilePortalController extends Controller
         $instName = (string) (SystemSetting::query()->where('setting_key', 'app_name')->value('setting_value') ?: 'SMK Al-Mujtama\'');
 
         $profile = $student->studentProfile;
+        $dc = $this->loadDatacenterBiodataFallback($student);
+
+        $birthPlace = $this->firstNonEmpty($profile?->birth_place, $dc['birth_place'] ?? null);
+        $birthDate = $this->formatIsoDate($profile?->birth_date ?: ($dc['birth_date'] ?? null));
+        $religion = $this->normalizeReligion($this->firstNonEmpty($profile?->religion, $dc['religion'] ?? null) ?: 'Islam');
+        $phone = $this->firstNonEmpty($profile?->phone, $student->guardian_phone, $dc['phone'] ?? null);
+        $address = $this->firstNonEmpty($profile?->address, $dc['address'] ?? null);
+        $guardianName = $this->firstNonEmpty($profile?->guardian_name, $dc['guardian_name'] ?? null);
+        $guardianRelation = $this->firstNonEmpty($profile?->guardian_relation, $dc['guardian_relation'] ?? null) ?: 'Ayah Kandung';
+        $guardianJob = $this->firstNonEmpty($profile?->guardian_job, $dc['guardian_job'] ?? null);
+        $guardianPhone = $this->firstNonEmpty($student->guardian_phone, $dc['guardian_phone'] ?? null, $profile?->phone);
+        $ssoAccount = $this->firstNonEmpty($profile?->sso_account, $dc['email'] ?? null);
+        $dcGender = $this->firstNonEmpty($dc['gender_code'] ?? null, $dc['gender_name'] ?? null);
+        $localGender = trim((string) ($student->gender ?? ''));
+        $gender = ($localGender === '' || (strtolower(trim((string) $student->unit_placement)) === 'putri' && $this->normalizeGender($dcGender) === 'P'))
+            ? $this->normalizeGender($dcGender, $student->unit_placement)
+            : $this->normalizeGender($localGender, $student->unit_placement);
+
         $birthText = 'Pamekasan';
-        if ($profile?->birth_place || $profile?->birth_date) {
-            $birthDateFormatted = $profile->birth_date
-                ? Carbon::parse($profile->birth_date)->translatedFormat('d M Y')
+        if ($birthPlace !== '' || $birthDate !== '') {
+            $birthDateFormatted = $birthDate !== ''
+                ? Carbon::parse($birthDate)->translatedFormat('d M Y')
                 : '-';
-            $birthText = trim(($profile->birth_place ?: 'Pamekasan').', '.$birthDateFormatted);
+            $birthText = trim(($birthPlace !== '' ? $birthPlace : 'Pamekasan').', '.$birthDateFormatted);
         }
 
         $nameParts = preg_split('/\s+/', trim($student->full_name)) ?: [$student->full_name];
@@ -1093,9 +1113,9 @@ class MobilePortalController extends Controller
             'nisn' => $student->identity_number ?: '-',
             'name' => $student->full_name,
             'short_name' => $shortName,
-            'gender' => $student->gender ?: 'L',
+            'gender' => $gender,
             'rombel' => $schoolClass?->class_name ?? 'Belum Ditempatkan',
-            'unit_label' => $student->unit_placement ?: 'Putra',
+            'unit_label' => $student->unit_placement ?: ($gender === 'P' ? 'Putri' : 'Putra'),
             'jurusan' => $major?->name ?? '-',
             'jurusan_code' => $major?->code ?? 'SMK',
             'rfid_uid' => $rfid?->credential_value ?? 'BELUM-TAUT',
@@ -1119,15 +1139,16 @@ class MobilePortalController extends Controller
             'competency_predicate' => $major?->code ? "Kompetensi {$major->code}" : 'Siswa Aktif',
             'is_present_today' => in_array($todayRecord?->attendance_status, ['PRESENT', 'LATE'], true),
             'birth_place_date' => $birthText,
-            'birth_place' => $profile?->birth_place ?? '',
-            'birth_date' => $profile?->birth_date ? (string) $profile->birth_date : '',
-            'religion' => $profile?->religion ?? 'Islam',
-            'phone' => $profile?->phone ?? '',
-            'address' => $profile?->address ?? '',
-            'guardian_name' => $profile?->guardian_name ?? '',
-            'guardian_relation' => $profile?->guardian_relation ?? 'Ayah Kandung',
-            'guardian_job' => $profile?->guardian_job ?? '',
-            'guardian_phone' => $student->guardian_phone ?? '',
+            'birth_place' => $birthPlace,
+            'birth_date' => $birthDate,
+            'religion' => $religion,
+            'phone' => $phone,
+            'address' => $address,
+            'guardian_name' => $guardianName,
+            'guardian_relation' => $guardianRelation,
+            'guardian_job' => $guardianJob,
+            'guardian_phone' => $guardianPhone,
+            'sso_account' => $ssoAccount,
             'berlaku_sd' => $activeYear?->end_date ? Carbon::parse($activeYear->end_date)->format('m/Y') : '-',
             'institution_name' => $instName,
             'institution_address' => 'Pamekasan, Jawa Timur',
@@ -1385,57 +1406,375 @@ class MobilePortalController extends Controller
     }
 
     /**
+     * Ambil nilai string pertama yang tidak kosong.
+     */
+    private function firstNonEmpty(mixed ...$values): string
+    {
+        foreach ($values as $value) {
+            $trimmed = trim((string) ($value ?? ''));
+            if ($trimmed !== '' && $trimmed !== '-') {
+                return $trimmed;
+            }
+        }
+
+        return '';
+    }
+
+    private function normalizeGender(?string $raw, ?string $unitPlacement = null): string
+    {
+        $clean = strtoupper(trim((string) $raw));
+        if (in_array($clean, ['P', 'FEMALE', 'PEREMPUAN', 'WANITA', 'PUTRI'], true)) {
+            return 'P';
+        }
+        if (in_array($clean, ['L', 'MALE', 'LAKI-LAKI', 'PRIA', 'PUTRA'], true)) {
+            return 'L';
+        }
+
+        return strtolower(trim((string) $unitPlacement)) === 'putri' ? 'P' : 'L';
+    }
+
+    private function normalizeReligion(?string $raw): string
+    {
+        $clean = strtolower(trim((string) $raw));
+
+        return match ($clean) {
+            'kristen', 'protestan' => 'Kristen',
+            'katolik' => 'Katolik',
+            'hindu' => 'Hindu',
+            'buddha', 'budha' => 'Buddha',
+            'konghucu' => 'Konghucu',
+            default => 'Islam',
+        };
+    }
+
+    private function formatIsoDate(mixed $raw): string
+    {
+        $trimmed = trim((string) ($raw ?? ''));
+        if ($trimmed === '' || $trimmed === '-') {
+            return '';
+        }
+
+        try {
+            return $this->parseDateString($trimmed)->toDateString();
+        } catch (\Throwable) {
+            return '';
+        }
+    }
+
+    private function resolveDatacenterPersonId(Person $person): ?int
+    {
+        try {
+            $dc = DB::connection('datacenter');
+            $uuid = (string) ($person->central_user_uuid ?? '');
+            if (preg_match('/^01950000-0000-7000-8000-(\d{12})$/', $uuid, $m) === 1) {
+                $pid = (int) $m[1];
+                $exists = $dc->table('persons')->where('id', $pid)->whereNull('deleted_at')->exists();
+                if ($exists) {
+                    return $pid;
+                }
+            }
+
+            $idNum = trim((string) ($person->identity_number ?? ''));
+            if ($idNum !== '' && $idNum !== '-') {
+                if ($person->person_type === 'STUDENT') {
+                    $pid = $dc->table('students as st')
+                        ->join('persons as p', 'p.id', '=', 'st.person_id')
+                        ->whereNull('st.deleted_at')
+                        ->whereNull('p.deleted_at')
+                        ->where(fn ($q) => $q->where('st.nisn', $idNum)->orWhere('st.nipd', $idNum)->orWhere('p.nik', $idNum))
+                        ->value('p.id');
+                    if ($pid) {
+                        return (int) $pid;
+                    }
+                } else {
+                    $pid = $dc->table('personnels as pr')
+                        ->join('persons as p', 'p.id', '=', 'pr.person_id')
+                        ->whereNull('pr.deleted_at')
+                        ->whereNull('p.deleted_at')
+                        ->where(fn ($q) => $q->where('pr.nip', $idNum)->orWhere('pr.niy', $idNum)->orWhere('pr.nuptk', $idNum)->orWhere('p.nik', $idNum))
+                        ->value('p.id');
+                    if ($pid) {
+                        return (int) $pid;
+                    }
+                }
+            }
+
+            $nameClean = strtolower(trim((string) $person->full_name));
+            if ($nameClean !== '') {
+                $matches = $dc->table('persons')
+                    ->whereNull('deleted_at')
+                    ->whereRaw('LOWER(TRIM(full_name)) = ?', [$nameClean])
+                    ->limit(2)
+                    ->pluck('id');
+                if ($matches->count() === 1) {
+                    return (int) $matches->first();
+                }
+            }
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return null;
+    }
+
+    /**
+     * Ambil fallback biodata lengkap langsung dari datacenter (db_simponi) bila kolom lokal masih kosong.
+     *
+     * @return array<string, ?string>
+     */
+    private function loadDatacenterBiodataFallback(Person $person): array
+    {
+        try {
+            $pid = $this->resolveDatacenterPersonId($person);
+            if (! $pid) {
+                return [];
+            }
+
+            $dc = DB::connection('datacenter');
+            $row = $dc->table('persons as p')
+                ->leftJoin('reference_values as g', 'g.id', '=', 'p.gender_id')
+                ->leftJoin('reference_values as rel', 'rel.id', '=', 'p.religion_id')
+                ->leftJoin('users as u', 'u.id', '=', 'p.user_id')
+                ->where('p.id', $pid)
+                ->whereNull('p.deleted_at')
+                ->first([
+                    'p.full_name',
+                    'p.birth_place',
+                    'p.birth_date',
+                    'g.code as gender_code',
+                    'g.name as gender_name',
+                    'rel.name as religion_name',
+                    'u.email as user_email',
+                ]);
+
+            if (! $row) {
+                return [];
+            }
+
+            $addrRow = $dc->table('person_addresses')
+                ->where('person_id', $pid)
+                ->whereNull('deleted_at')
+                ->orderByDesc('is_main')
+                ->orderBy('id')
+                ->first(['address', 'hamlet', 'rt', 'rw']);
+
+            $address = null;
+            if ($addrRow) {
+                $parts = array_filter([
+                    trim((string) $addrRow->address),
+                    $addrRow->hamlet ? 'Dsn. '.$addrRow->hamlet : null,
+                    ($addrRow->rt || $addrRow->rw) ? 'RT '.($addrRow->rt ?: '-').'/RW '.($addrRow->rw ?: '-') : null,
+                ]);
+                if ($parts !== []) {
+                    $address = implode(', ', $parts);
+                }
+            }
+
+            $contacts = $dc->table('person_contacts as pc')
+                ->join('reference_values as rv', 'rv.id', '=', 'pc.contact_type_id')
+                ->where('pc.person_id', $pid)
+                ->whereNull('pc.deleted_at')
+                ->orderByDesc('pc.is_main')
+                ->orderBy('pc.id')
+                ->get(['rv.code as type_code', 'pc.value'])
+                ->mapWithKeys(fn ($c) => [strtoupper((string) $c->type_code) => trim((string) $c->value)])
+                ->all();
+
+            $guardianRow = $dc->table('person_families as pf')
+                ->leftJoin('reference_values as rel', 'rel.id', '=', 'pf.relation_type_id')
+                ->leftJoin('reference_values as occ', 'occ.id', '=', 'pf.occupation_id')
+                ->where('pf.person_id', $pid)
+                ->whereNull('pf.deleted_at')
+                ->orderByRaw("CASE rel.code WHEN 'GUARDIAN' THEN 1 WHEN 'FATHER' THEN 2 WHEN 'MOTHER' THEN 3 ELSE 4 END")
+                ->first(['pf.name', 'rel.name as relation_name', 'occ.name as job_name']);
+
+            $phone = $contacts['MOBILE'] ?? $contacts['WHATSAPP'] ?? $contacts['PHONE'] ?? null;
+
+            return [
+                'full_name' => $row->full_name ?: null,
+                'gender_code' => $row->gender_code ?: null,
+                'gender_name' => $row->gender_name ?: null,
+                'birth_place' => $row->birth_place ?: null,
+                'birth_date' => $this->formatIsoDate($row->birth_date),
+                'religion' => $row->religion_name ?: null,
+                'phone' => $phone,
+                'guardian_phone' => $phone,
+                'email' => $contacts['EMAIL'] ?? $row->user_email ?: null,
+                'address' => $address,
+                'guardian_name' => $guardianRow?->name ?: null,
+                'guardian_relation' => $guardianRow?->relation_name ?: null,
+                'guardian_job' => $guardianRow?->job_name ?: null,
+            ];
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
+    /**
+     * Sinkronisasi balik (best-effort) saat biodata diubah dari aplikasi mobile agar db_simponi tetap selaras.
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    private function syncBiodataToDatacenter(?Person $person, ?User $user, array $validated, ?string $birthDate): void
+    {
+        if (! $person) {
+            return;
+        }
+
+        try {
+            $pid = $this->resolveDatacenterPersonId($person);
+            if (! $pid) {
+                return;
+            }
+
+            $dc = DB::connection('datacenter');
+            $personUpdates = [
+                'full_name' => trim((string) $validated['full_name']),
+                'updated_at' => now(),
+            ];
+            if (array_key_exists('birth_place', $validated)) {
+                $personUpdates['birth_place'] = $validated['birth_place'];
+            }
+            if (array_key_exists('birth_date', $validated)) {
+                $personUpdates['birth_date'] = $birthDate;
+            }
+
+            if (! empty($validated['gender'])) {
+                $genderCode = $this->normalizeGender((string) $validated['gender']) === 'P' ? 'FEMALE' : 'MALE';
+                $genderId = $dc->table('reference_values')
+                    ->where('code', $genderCode)
+                    ->value('id');
+                if ($genderId) {
+                    $personUpdates['gender_id'] = $genderId;
+                }
+            }
+
+            if (! empty($validated['religion'])) {
+                $religionName = $this->normalizeReligion((string) $validated['religion']);
+                $religionId = $dc->table('reference_values')
+                    ->whereRaw('LOWER(name) = ?', [strtolower($religionName)])
+                    ->value('id');
+                if ($religionId) {
+                    $personUpdates['religion_id'] = $religionId;
+                }
+            }
+
+            $dc->table('persons')->where('id', $pid)->update($personUpdates);
+
+            if (! empty($validated['address'])) {
+                $existingAddrId = $dc->table('person_addresses')
+                    ->where('person_id', $pid)
+                    ->whereNull('deleted_at')
+                    ->orderByDesc('is_main')
+                    ->value('id');
+                if ($existingAddrId) {
+                    $dc->table('person_addresses')
+                        ->where('id', $existingAddrId)
+                        ->update([
+                            'address' => trim((string) $validated['address']),
+                            'updated_at' => now(),
+                        ]);
+                }
+            }
+
+            $phoneValue = $validated['phone'] ?? $validated['guardian_phone'] ?? null;
+            if (! empty($phoneValue)) {
+                $mobileTypeIds = $dc->table('reference_values')
+                    ->whereIn('code', ['MOBILE', 'WHATSAPP', 'PHONE'])
+                    ->pluck('id');
+                if ($mobileTypeIds->isNotEmpty()) {
+                    $existingContactId = $dc->table('person_contacts')
+                        ->where('person_id', $pid)
+                        ->whereIn('contact_type_id', $mobileTypeIds)
+                        ->whereNull('deleted_at')
+                        ->orderByDesc('is_main')
+                        ->orderBy('id')
+                        ->value('id');
+                    if ($existingContactId) {
+                        $dc->table('person_contacts')
+                            ->where('id', $existingContactId)
+                            ->update([
+                                'value' => trim((string) $phoneValue),
+                                'updated_at' => now(),
+                            ]);
+                    }
+                }
+            }
+
+            if ($user) {
+                $dc->table('users')
+                    ->whereRaw('LOWER(email) = ?', [strtolower((string) $user->email)])
+                    ->update([
+                        'name' => trim((string) $validated['full_name']),
+                        'updated_at' => now(),
+                    ]);
+            }
+        } catch (\Throwable) {
+            // Best-effort sync; jangan gagalkan response utama jika datacenter sedang terputus
+        }
+    }
+
+    /**
      * Susun detail lengkap biodata siswa atau guru sesuai web.
      *
      * @return array<string, mixed>
      */
     private function buildDetailedProfile(Person $person, ?User $user): array
     {
+        $dc = $this->loadDatacenterBiodataFallback($person);
+
         if ($person->person_type === 'STUDENT') {
-            $person->loadMissing(['studentProfile', 'activeRfidCredential', 'activeClassEnrollment.schoolClass.major']);
+            $person->load(['studentProfile', 'activeRfidCredential', 'activeClassEnrollment.schoolClass.major']);
             $sp = $person->studentProfile;
+            $dcGender = $this->firstNonEmpty($dc['gender_code'] ?? null, $dc['gender_name'] ?? null);
+            $localGender = trim((string) ($person->gender ?? ''));
+            $gender = ($localGender === '' || (strtolower(trim((string) $person->unit_placement)) === 'putri' && $this->normalizeGender($dcGender) === 'P'))
+                ? $this->normalizeGender($dcGender, $person->unit_placement)
+                : $this->normalizeGender($localGender, $person->unit_placement);
 
             return [
                 'person_type' => 'STUDENT',
-                'full_name' => $person->full_name,
+                'full_name' => $this->firstNonEmpty($person->full_name, $dc['full_name'] ?? null) ?: '-',
                 'identity_number' => $person->identity_number ?? '-',
-                'gender' => $person->gender ?? 'L',
-                'unit_placement' => $person->unit_placement ?? 'Putra',
+                'gender' => $gender,
+                'unit_placement' => $person->unit_placement ?: ($gender === 'P' ? 'Putri' : 'Putra'),
                 'class_name' => $person->activeClassEnrollment?->schoolClass?->class_name ?? '-',
-                'birth_place' => $sp?->birth_place ?? '',
-                'birth_date' => $sp?->birth_date ? (string) $sp->birth_date : '',
-                'religion' => $sp?->religion ?? 'Islam',
-                'phone' => $sp?->phone ?? '',
-                'address' => $sp?->address ?? '',
-                'guardian_name' => $sp?->guardian_name ?? '',
-                'guardian_relation' => $sp?->guardian_relation ?? 'Ayah Kandung',
-                'guardian_job' => $sp?->guardian_job ?? '',
-                'guardian_phone' => $person->guardian_phone ?? '',
-                'sso_account' => $sp?->sso_account ?? $user?->email ?? '',
+                'major_name' => $person->activeClassEnrollment?->schoolClass?->major?->name ?? '-',
+                'birth_place' => $this->firstNonEmpty($sp?->birth_place, $dc['birth_place'] ?? null),
+                'birth_date' => $this->formatIsoDate($sp?->birth_date ?: ($dc['birth_date'] ?? null)),
+                'religion' => $this->normalizeReligion($this->firstNonEmpty($sp?->religion, $dc['religion'] ?? null) ?: 'Islam'),
+                'phone' => $this->firstNonEmpty($sp?->phone, $person->guardian_phone, $dc['phone'] ?? null),
+                'address' => $this->firstNonEmpty($sp?->address, $dc['address'] ?? null),
+                'guardian_name' => $this->firstNonEmpty($sp?->guardian_name, $dc['guardian_name'] ?? null),
+                'guardian_relation' => $this->firstNonEmpty($sp?->guardian_relation, $dc['guardian_relation'] ?? null) ?: 'Ayah Kandung',
+                'guardian_job' => $this->firstNonEmpty($sp?->guardian_job, $dc['guardian_job'] ?? null),
+                'guardian_phone' => $this->firstNonEmpty($person->guardian_phone, $dc['guardian_phone'] ?? null, $sp?->phone),
+                'sso_account' => $this->firstNonEmpty($sp?->sso_account, $user?->email, $dc['email'] ?? null),
                 'rfid_uid' => $person->activeRfidCredential?->credential_value ?? 'BELUM-TAUT',
                 'photo_url' => $this->resolvePhotoUrl($sp?->photo ?? $user?->avatar_path),
             ];
         }
 
-        $person->loadMissing(['teacherProfile', 'activeRfidCredential']);
+        $person->load(['teacherProfile', 'activeRfidCredential']);
         $tp = $person->teacherProfile;
+        $gender = $this->normalizeGender($person->gender ?: ($dc['gender_code'] ?? null), $person->unit_placement);
 
         return [
             'person_type' => $person->person_type,
-            'full_name' => $person->full_name,
+            'full_name' => $this->firstNonEmpty($person->full_name, $dc['full_name'] ?? null) ?: '-',
             'identity_number' => $person->identity_number ?? '-',
-            'gender' => $person->gender ?? 'L',
-            'unit_placement' => $person->unit_placement ?? 'Putra',
-            'birth_place' => $tp?->birth_place ?? '',
-            'birth_date' => $tp?->birth_date ? (string) $tp->birth_date : '',
+            'gender' => $gender,
+            'unit_placement' => $person->unit_placement ?: ($gender === 'P' ? 'Putri' : 'Putra'),
+            'birth_place' => $this->firstNonEmpty($tp?->birth_place, $dc['birth_place'] ?? null),
+            'birth_date' => $this->formatIsoDate($tp?->birth_date ?: ($dc['birth_date'] ?? null)),
             'education' => $tp?->education ?? '',
             'employment_status' => $tp?->employment_status ?? '',
             'main_subject' => $tp?->main_subject ?? '',
             'role_title' => $tp?->role_title ?? '',
-            'phone' => $tp?->phone ?? $user?->phone ?? '',
-            'address' => $tp?->address ?? '',
+            'phone' => $this->firstNonEmpty($tp?->phone, $user?->phone, $dc['phone'] ?? null),
+            'address' => $this->firstNonEmpty($tp?->address, $dc['address'] ?? null),
             'bio' => $user?->bio ?? '',
-            'sso_account' => $tp?->sso_account ?? $user?->email ?? '',
+            'sso_account' => $this->firstNonEmpty($tp?->sso_account, $user?->email, $dc['email'] ?? null),
             'rfid_uid' => $person->activeRfidCredential?->credential_value ?? 'BELUM-TAUT',
             'photo_url' => $this->resolvePhotoUrl($tp?->photo ?? $user?->avatar_path),
         ];
@@ -1448,8 +1787,9 @@ class MobilePortalController extends Controller
      */
     private function buildTeacherPortalPayload(Person $teacher, ?User $user = null): array
     {
-        $teacher->loadMissing(['teacherProfile', 'activeRfidCredential.device']);
+        $teacher->load(['teacherProfile', 'activeRfidCredential.device']);
         $tp = $teacher->teacherProfile;
+        $dc = $this->loadDatacenterBiodataFallback($teacher);
 
         $activeYear = AcademicYear::query()->where('is_active', true)->first()
             ?? AcademicYear::query()->latest('id')->first();
@@ -1521,22 +1861,25 @@ class MobilePortalController extends Controller
 
         $instName = (string) (SystemSetting::query()->where('setting_key', 'app_name')->value('setting_value') ?: 'SMK Al-Mujtama\'');
 
+        $teacherGender = $this->normalizeGender($teacher->gender ?: ($dc['gender_code'] ?? null), $teacher->unit_placement);
+
         return [
             'teacher' => [
                 'id' => $teacher->id,
                 'nip' => $teacher->identity_number ?? '-',
                 'name' => $teacher->full_name,
-                'unit' => $teacher->unit_placement ?? 'Putra',
+                'gender' => $teacherGender,
+                'unit' => $teacher->unit_placement ?: ($teacherGender === 'P' ? 'Putri' : 'Putra'),
                 'status' => $teacher->status,
                 'main_subject' => $tp?->main_subject ?? '-',
                 'role_title' => $tp?->role_title ?? 'Guru Pengampu',
                 'education' => $tp?->education ?? '-',
                 'employment_status' => $tp?->employment_status ?? '-',
-                'phone' => $tp?->phone ?? $user?->phone ?? '',
-                'address' => $tp?->address ?? '',
-                'birth_place' => $tp?->birth_place ?? '',
-                'birth_date' => $tp?->birth_date ? (string) $tp->birth_date : '',
-                'sso_account' => $tp?->sso_account ?? $user?->email ?? '',
+                'phone' => $this->firstNonEmpty($tp?->phone, $user?->phone, $dc['phone'] ?? null),
+                'address' => $this->firstNonEmpty($tp?->address, $dc['address'] ?? null),
+                'birth_place' => $this->firstNonEmpty($tp?->birth_place, $dc['birth_place'] ?? null),
+                'birth_date' => $this->formatIsoDate($tp?->birth_date ?: ($dc['birth_date'] ?? null)),
+                'sso_account' => $this->firstNonEmpty($tp?->sso_account, $user?->email, $dc['email'] ?? null),
                 'rfid_uid' => $teacher->activeRfidCredential?->credential_value ?? 'BELUM-TAUT',
                 'today_status' => $todayStatus,
                 'today_time_wib' => $todayTimeWib,
