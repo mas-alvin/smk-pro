@@ -14,6 +14,7 @@ use App\Models\BkFollowUp;
 use App\Models\HomeroomAssignment;
 use App\Models\JournalAttendance;
 use App\Models\JournalLabel;
+use App\Models\LessonMeeting;
 use App\Models\NotificationLog;
 use App\Models\PermissionType;
 use App\Models\Person;
@@ -26,10 +27,13 @@ use App\Services\LessonJournalService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class MobilePortalController extends Controller
 {
@@ -593,6 +597,7 @@ class MobilePortalController extends Controller
             'end_date' => ['nullable', 'string', 'max:32'],
             'reason' => ['required', 'string', 'min:4', 'max:1000'],
             'attachment_name' => ['nullable', 'string', 'max:255'],
+            'attachment_base64' => ['nullable', 'string'],
         ]);
 
         $type = null;
@@ -643,11 +648,24 @@ class MobilePortalController extends Controller
 
         $attachment = trim((string) ($validated['attachment_name'] ?? ''));
         $reasonText = trim((string) $validated['reason']);
-        if ($attachment !== '') {
-            $reasonText .= ' [Lampiran: '.$attachment.']';
+        $uploadedFile = null;
+        $storedPath = null;
+        $storedName = $attachment !== '' ? $attachment : null;
+
+        if (AttendancePermissionService::hasAttachmentColumns()) {
+            if ($request->hasFile('attachment')) {
+                $uploadedFile = $request->file('attachment');
+            } elseif (! empty($validated['attachment_base64'])) {
+                $savedBase64 = AttendancePermissionService::storeBase64Attachment(
+                    (string) $validated['attachment_base64'],
+                    $attachment,
+                );
+                $storedPath = $savedBase64['path'];
+                $storedName = $savedBase64['name'] ?? $storedName;
+            }
         }
 
-        $this->permissionService->create([
+        $created = $this->permissionService->create([
             'person_ids' => [$student->id],
             'permission_type_id' => $type->id,
             'title' => trim((string) ($validated['type_name'] ?: $type->name)),
@@ -656,7 +674,14 @@ class MobilePortalController extends Controller
             'end_at' => $endAt->toDateTimeString(),
             'scope_type' => 'FULL_DAY',
             'free_gate' => (bool) $type->free_gate,
-        ], $student->full_name.' (Mobile Wali)');
+        ], $student->full_name.' (Mobile Wali)', $uploadedFile);
+
+        if (AttendancePermissionService::hasAttachmentColumns() && $storedPath !== null && isset($created['record'])) {
+            $created['record']->update([
+                'attachment_name' => $storedName,
+                'attachment_path' => $storedPath,
+            ]);
+        }
 
         return response()->json([
             'status' => 'ok',
@@ -664,6 +689,32 @@ class MobilePortalController extends Controller
             'synced_at' => now('Asia/Jakarta')->format('H:i').' WIB',
             'portal' => $this->buildPortalPayload($student->fresh()),
         ], 201);
+    }
+
+    public function permissionAttachment(Request $request, AttendancePermission $permission): BinaryFileResponse
+    {
+        if (! Schema::hasColumn('attendance_permissions', 'attachment_path')) {
+            abort(404, 'Lampiran belum tersedia.');
+        }
+
+        $path = ltrim((string) ($permission->attachment_path ?? ''), '/');
+        if ($path === '' || ! Storage::disk('public')->exists($path)) {
+            abort(404, 'File lampiran tidak ditemukan.');
+        }
+
+        $expectedSig = AttendancePermissionService::signedAttachmentSignature($permission);
+        $providedSig = (string) $request->query('sig', '');
+        if ($providedSig === '' || ! hash_equals($expectedSig, $providedSig)) {
+            abort(403, 'Tanda tangan akses lampiran tidak valid.');
+        }
+
+        $downloadName = trim((string) ($permission->attachment_name ?: basename($path)));
+        $safeFilename = str_replace(['"', "\r", "\n"], '', $downloadName) ?: 'lampiran';
+
+        return response()->file(Storage::disk('public')->path($path), [
+            'Content-Disposition' => 'inline; filename="'.$safeFilename.'"',
+            'Cache-Control' => 'private, max-age=3600',
+        ]);
     }
 
     public function askAgent(Request $request): JsonResponse
@@ -730,11 +781,14 @@ class MobilePortalController extends Controller
                     $bk->update(['notes' => trim($note.' [Dikonfirmasi Wali Mobile]')]);
                 }
             }
-        } elseif (str_starts_with($id, 'notif_')) {
-            $logId = (int) substr($id, 6);
-            $log = NotificationLog::query()->where('person_id', $student->id)->find($logId);
-            if ($log && $log->status !== 'READ') {
-                $log->update(['status' => 'READ']);
+        } elseif (str_starts_with($id, 'notif_') || str_starts_with($id, 'perm_notif_')) {
+            $confirmed = Cache::get('mobile_confirmed_notifs_'.$student->id, []);
+            if (! is_array($confirmed)) {
+                $confirmed = [];
+            }
+            if (! in_array($id, $confirmed, true)) {
+                $confirmed[] = $id;
+                Cache::forever('mobile_confirmed_notifs_'.$student->id, $confirmed);
             }
         }
 
@@ -1041,30 +1095,37 @@ class MobilePortalController extends Controller
 
         $gateName = $rfid?->device?->device_name ?? $defaultDevice?->device_name ?? 'Gerbang Utama Putra #01';
 
+        $nowWib = now('Asia/Jakarta');
+        $todayDateStr = $nowWib->toDateString();
+        $currentMonthKey = $nowWib->format('Y-m');
+
         $attendances = Attendance::query()
             ->with(['firstCheckInEvent.device:id,device_name'])
             ->where('person_id', $student->id)
             ->orderByDesc('attendance_date')
-            ->limit(31)
+            ->orderByDesc('id')
+            ->limit(45)
             ->get();
 
-        $presentCount = $attendances->whereIn('attendance_status', ['PRESENT', 'LATE'])->count();
+        $presentCount = $attendances->whereIn('attendance_status', ['PRESENT', 'LATE', 'AUTO', 'OFFICIAL_DUTY'])->count();
         $lateCount = $attendances->where('attendance_status', 'LATE')->count();
-        $absentCount = $attendances->where('attendance_status', 'ALPHA')->count();
+        $absentCount = $attendances->whereIn('attendance_status', ['ABSENT', 'ALPHA'])->count();
         $effectiveCount = max(1, $attendances->count());
         $attendancePct = $attendances->isEmpty()
             ? '100%'
             : number_format(($presentCount / $effectiveCount) * 100, 1).'%';
 
         $todayRecord = $attendances->first(
-            fn (Attendance $a): bool => $a->attendance_date?->isToday() ?? false,
-        ) ?? $attendances->first();
+            fn (Attendance $a): bool => $a->attendance_date?->toDateString() === $todayDateStr,
+        );
 
-        $todayStatus = match ($todayRecord?->attendance_status) {
-            'PRESENT' => 'Hadir Tepat Waktu',
+        $todayStatus = match (strtoupper((string) ($todayRecord?->attendance_status ?? ''))) {
+            'PRESENT', 'AUTO' => 'Hadir Tepat Waktu',
+            'OFFICIAL_DUTY' => 'Tugas Luar',
             'LATE' => 'Terlambat',
-            'IZIN', 'SAKIT', 'PERMISSION' => 'Izin / Sakit',
-            'ALPHA' => 'Tidak Hadir',
+            'SICK', 'SAKIT' => 'Sakit',
+            'IZIN', 'LEAVE', 'EXCUSED', 'PERMISSION' => 'Izin',
+            'ABSENT', 'ALPHA' => 'Tidak Hadir',
             default => 'Belum Tap Gerbang',
         };
         $todayTimeWib = $todayRecord?->first_check_in_at
@@ -1137,7 +1198,11 @@ class MobilePortalController extends Controller
             'violation_points' => (int) ($points?->violation_points ?? 0),
             'gpa' => '-',
             'competency_predicate' => $major?->code ? "Kompetensi {$major->code}" : 'Siswa Aktif',
-            'is_present_today' => in_array($todayRecord?->attendance_status, ['PRESENT', 'LATE'], true),
+            'is_present_today' => in_array(
+                strtoupper((string) ($todayRecord?->attendance_status ?? '')),
+                ['PRESENT', 'LATE', 'AUTO', 'OFFICIAL_DUTY'],
+                true,
+            ),
             'birth_place_date' => $birthText,
             'birth_place' => $birthPlace,
             'birth_date' => $birthDate,
@@ -1158,21 +1223,36 @@ class MobilePortalController extends Controller
         // 1. Gate logs + Kalender presensi
         $gateLogs = [];
         $calendarStatuses = [];
+        $attendanceByDate = [];
         foreach ($attendances as $att) {
-            $statusKey = match ($att->attendance_status) {
+            $rawStatus = strtoupper((string) $att->attendance_status);
+            $statusKey = match ($rawStatus) {
                 'LATE' => 'terlambat',
-                'IZIN', 'PERMISSION' => 'izin',
-                'SAKIT' => 'sakit',
-                'ALPHA' => 'alpa',
+                'IZIN', 'LEAVE', 'EXCUSED', 'PERMISSION' => 'izin',
+                'SAKIT', 'SICK' => 'sakit',
+                'ALPHA', 'ABSENT' => 'alpa',
                 default => 'hadir',
             };
-            $dayNum = (int) ($att->attendance_date?->day ?? 1);
-            if (! isset($calendarStatuses[(string) $dayNum])) {
-                $calendarStatuses[(string) $dayNum] = $statusKey;
+            $dateObj = $att->attendance_date;
+            if ($dateObj) {
+                $attendanceByDate[$dateObj->toDateString()] = $statusKey;
+                if ($dateObj->format('Y-m') === $currentMonthKey) {
+                    $dayKey = (string) ((int) $dateObj->day);
+                    if (! isset($calendarStatuses[$dayKey])) {
+                        $calendarStatuses[$dayKey] = $statusKey;
+                    }
+                }
             }
+            $defaultNote = match ($statusKey) {
+                'terlambat' => 'Melewati batas jam masuk tepat waktu',
+                'izin' => 'Izin tercatat pada sistem presensi gerbang',
+                'sakit' => 'Keterangan sakit tercatat pada sistem SMK Pro',
+                'alpa' => 'Tidak ada tap masuk / alpha di gerbang',
+                default => 'Tap masuk tepat waktu tercatat di gerbang SMK Pro',
+            };
             $gateLogs[] = [
-                'date_label' => $att->attendance_date?->locale('id')->translatedFormat('l, d M Y') ?? '-',
-                'day_number' => $dayNum,
+                'date_label' => $dateObj?->locale('id')->translatedFormat('l, d M Y') ?? '-',
+                'day_number' => (int) ($dateObj?->day ?? 1),
                 'status' => $statusKey,
                 'tap_in_wib' => $att->first_check_in_at
                     ? $att->first_check_in_at->timezone('Asia/Jakarta')->format('H:i:s').' WIB'
@@ -1181,40 +1261,11 @@ class MobilePortalController extends Controller
                     ? $att->last_check_out_at->timezone('Asia/Jakarta')->format('H:i:s').' WIB'
                     : '-',
                 'gate_name' => $att->firstCheckInEvent?->device?->device_name ?? $gateName,
-                'note' => $att->notes ?: 'Tercatat otomatis oleh sistem gerbang SMK Pro',
+                'note' => trim((string) ($att->notes ?? '')) !== '' ? $att->notes : $defaultNote,
             ];
         }
 
-        // 2. Presensi per Mata Pelajaran (JournalAttendance)
-        $journals = JournalAttendance::query()
-            ->with(['meeting.subject:id,subject_name', 'meeting.teacher:id,full_name', 'meeting.schedule:id,time_range'])
-            ->where('person_id', $student->id)
-            ->orderByDesc('id')
-            ->limit(20)
-            ->get();
-
-        $subjectLogs = [];
-        foreach ($journals as $j) {
-            $meeting = $j->meeting;
-            $statusRaw = strtoupper((string) ($j->final_status ?: $j->recommended_status));
-            $statusKey = match ($statusRaw) {
-                'TERLAMBAT', 'LATE' => 'terlambat',
-                'IZIN' => 'izin',
-                'SAKIT' => 'sakit',
-                'ALPHA', 'ALPA' => 'alpa',
-                default => 'hadir',
-            };
-            $subjectLogs[] = [
-                'subject' => $meeting?->subject?->subject_name ?? 'Mata Pelajaran',
-                'teacher' => $meeting?->teacher?->full_name ?? 'Guru Pengampu',
-                'time_range_wib' => ($meeting?->schedule?->time_range ?? '07:30 - 08:40').' WIB',
-                'topic' => $meeting?->journal_topic ?: 'Materi pembelajaran KBM aktif',
-                'meeting_code' => 'TM-'.str_pad((string) ($meeting?->meeting_number ?? 1), 2, '0', STR_PAD_LEFT),
-                'status' => $statusKey,
-            ];
-        }
-
-        // 3. Jadwal Pelajaran Kelas
+        // 2. Jadwal Pelajaran Kelas (dipakai juga untuk fallback pertemuan mapel)
         $schedules = AcademicSchedule::query()
             ->with('subject:id,subject_name,subject_type')
             ->where('class_id', $schoolClass?->id)
@@ -1222,9 +1273,107 @@ class MobilePortalController extends Controller
             ->orderBy('id')
             ->get();
 
+        $scheduleIds = $schedules->pluck('id')->all();
+
+        // 3. Presensi per Mata Pelajaran (JournalAttendance + LessonMeeting kelas)
+        $journals = JournalAttendance::query()
+            ->with([
+                'meeting.subject:id,subject_name',
+                'meeting.teacher:id,full_name',
+                'meeting.schedule:id,subject_id,teacher_name,time_range,day_name',
+                'meeting.schedule.subject:id,subject_name',
+            ])
+            ->where('person_id', $student->id)
+            ->orderByDesc('id')
+            ->limit(40)
+            ->get();
+
+        $subjectLogs = [];
+        $seenMeetingIds = [];
+        foreach ($journals as $j) {
+            $meeting = $j->meeting;
+            if ($meeting) {
+                $seenMeetingIds[$meeting->id] = true;
+            }
+            $statusRaw = strtoupper((string) ($j->final_status ?: $j->recommended_status));
+            $statusKey = match ($statusRaw) {
+                'TERLAMBAT', 'LATE' => 'terlambat',
+                'IZIN', 'LEAVE', 'EXCUSED', 'PERMISSION' => 'izin',
+                'SAKIT', 'SICK' => 'sakit',
+                'ALPHA', 'ALPA', 'ABSENT' => 'alpa',
+                'TIDAK_TERLAKSANA' => 'izin',
+                default => 'hadir',
+            };
+            $teacherName = ($meeting?->teacher_status ?? '') === 'DIGANTIKAN' && ! empty($meeting?->substitute_teacher_name)
+                ? $meeting->substitute_teacher_name
+                : ($meeting?->teacher?->full_name ?: $meeting?->schedule?->teacher_name ?: 'Guru Pengampu');
+            $subjectName = $meeting?->subject?->subject_name
+                ?: $meeting?->schedule?->subject?->subject_name
+                ?: 'Mata Pelajaran';
+            $subjectLogs[] = [
+                'subject' => $subjectName,
+                'teacher' => $teacherName,
+                'time_range_wib' => ($meeting?->schedule?->time_range ?? '07:30 - 08:40').' WIB',
+                'topic' => $meeting?->journal_topic ?: 'Materi pembelajaran KBM aktif',
+                'meeting_code' => 'TM-'.str_pad((string) ($meeting?->meeting_number ?? 1), 2, '0', STR_PAD_LEFT),
+                'status' => $statusKey,
+            ];
+        }
+
+        if ($schoolClass || $scheduleIds !== []) {
+            $openMeetings = LessonMeeting::query()
+                ->with([
+                    'subject:id,subject_name',
+                    'teacher:id,full_name',
+                    'schedule:id,subject_id,teacher_name,time_range,day_name',
+                    'schedule.subject:id,subject_name',
+                ])
+                ->where(function ($q) use ($schoolClass, $scheduleIds): void {
+                    if ($schoolClass) {
+                        $q->where('class_id', $schoolClass->id);
+                    }
+                    if ($scheduleIds !== []) {
+                        $q->orWhereIn('schedule_id', $scheduleIds);
+                    }
+                })
+                ->when($seenMeetingIds !== [], fn ($q) => $q->whereNotIn('id', array_keys($seenMeetingIds)))
+                ->orderByDesc('meeting_date')
+                ->orderByDesc('meeting_number')
+                ->orderByDesc('id')
+                ->limit(25)
+                ->get();
+
+            foreach ($openMeetings as $meeting) {
+                $dateKey = $meeting->meeting_date?->toDateString();
+                $gateFallback = ($dateKey && isset($attendanceByDate[$dateKey]))
+                    ? $attendanceByDate[$dateKey]
+                    : null;
+                $statusKey = ($meeting->teacher_status ?? '') === 'TIDAK_HADIR'
+                    ? 'izin'
+                    : ($gateFallback ?? 'belum');
+                $teacherName = ($meeting->teacher_status ?? '') === 'DIGANTIKAN' && ! empty($meeting->substitute_teacher_name)
+                    ? $meeting->substitute_teacher_name
+                    : ($meeting->teacher?->full_name ?: $meeting->schedule?->teacher_name ?: 'Guru Pengampu');
+                $subjectName = $meeting->subject?->subject_name
+                    ?: $meeting->schedule?->subject?->subject_name
+                    ?: 'Mata Pelajaran';
+                $topicText = ($meeting->teacher_status ?? '') === 'TIDAK_HADIR'
+                    ? 'Pertemuan tidak terlaksana (guru berhalangan)'
+                    : ($meeting->journal_topic ?: 'Pertemuan terjadwal • Menunggu simpan jurnal');
+
+                $subjectLogs[] = [
+                    'subject' => $subjectName,
+                    'teacher' => $teacherName,
+                    'time_range_wib' => ($meeting->schedule?->time_range ?? '07:30 - 08:40').' WIB',
+                    'topic' => $topicText,
+                    'meeting_code' => 'TM-'.str_pad((string) ($meeting->meeting_number ?? 1), 2, '0', STR_PAD_LEFT),
+                    'status' => $statusKey,
+                ];
+            }
+        }
+
         $weeklySchedule = [];
         $reportGrades = [];
-        $seenSubjects = [];
         foreach ($schedules as $sch) {
             $subjName = $sch->subject?->subject_name ?? 'Mata Pelajaran';
             $weeklySchedule[] = [
@@ -1235,23 +1384,6 @@ class MobilePortalController extends Controller
                 'teacher' => $sch->teacher_name ?: 'Guru Pengampu',
                 'room' => $sch->room_name ?: 'R. Teori',
             ];
-
-            if (! isset($seenSubjects[$subjName])) {
-                $seenSubjects[$subjName] = true;
-                $baseScore = 86 + (count($reportGrades) % 7);
-                $reportGrades[] = [
-                    'subject' => $subjName,
-                    'category' => ($sch->category ?: 'KEJURUAN') === 'UMUM' ? 'Normatif & Umum' : 'Kejuruan',
-                    'teacher' => $sch->teacher_name ?: 'Guru Pengampu',
-                    'final_score' => (float) $baseScore,
-                    'predicate' => $baseScore >= 90 ? 'A' : 'B+',
-                    'formatif' => $baseScore + 1,
-                    'praktik' => $baseScore + 2,
-                    'uts' => $baseScore - 1,
-                    'uas' => $baseScore,
-                    'semester_label' => ($activeYear?->name ?? '2026/2027').' '.ucfirst(strtolower($activeSem?->name ?? 'Ganjil')),
-                ];
-            }
         }
 
         // 4. Kalender Akademik
@@ -1284,6 +1416,7 @@ class MobilePortalController extends Controller
             ->all();
 
         // 5. Riwayat Pengajuan Izin & Tipe Izin
+        $hasAttachmentCols = AttendancePermissionService::hasAttachmentColumns();
         $permissions = AttendancePermission::query()
             ->with(['permissionType:id,name', 'statuses'])
             ->whereHas('persons', fn ($q) => $q->where('people.id', $student->id))
@@ -1291,7 +1424,7 @@ class MobilePortalController extends Controller
             ->orderByDesc('id')
             ->limit(20)
             ->get()
-            ->map(function (AttendancePermission $prm): array {
+            ->map(function (AttendancePermission $prm) use ($hasAttachmentCols): array {
                 $step = match ($prm->status) {
                     'APPROVED' => 2,
                     'REJECTED' => 2,
@@ -1306,13 +1439,18 @@ class MobilePortalController extends Controller
                 };
                 $s = $prm->start_at?->format('d/m/Y') ?? '-';
                 $e = $prm->end_at?->format('d/m/Y') ?? $s;
+                $attName = $hasAttachmentCols ? ($prm->attachment_name ?: null) : null;
+                $attUrl = $hasAttachmentCols ? AttendancePermissionService::mobileAttachmentUrl($prm) : null;
+                $ext = strtolower((string) pathinfo((string) (($prm->attachment_path ?? '') ?: $attName), PATHINFO_EXTENSION));
 
                 return [
                     'id' => 'PRM-'.$prm->id,
                     'type' => $prm->permissionType?->name ?? $prm->title,
                     'date_range' => $s === $e ? $s : "$s - $e",
                     'reason' => $prm->reason ?: '-',
-                    'attachment_name' => 'dokumen_izin.pdf',
+                    'attachment_name' => $attName,
+                    'attachment_url' => $attUrl,
+                    'attachment_is_image' => in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true),
                     'status_label' => $statusLabel,
                     'current_step' => $step,
                 ];
@@ -1331,21 +1469,28 @@ class MobilePortalController extends Controller
             ->all();
 
         // 6. Pesan Sistem Sekolah (NotificationLog + BkFollowUp)
-        $notifications = [];
+        $confirmedIds = Cache::get('mobile_confirmed_notifs_'.$student->id, []);
+        if (! is_array($confirmedIds)) {
+            $confirmedIds = [];
+        }
+
+        $notificationItems = [];
         $bkFollowUps = BkFollowUp::query()
             ->with('counselor:id,full_name')
             ->where('student_person_id', $student->id)
             ->orderByDesc('followed_up_at')
-            ->limit(5)
+            ->limit(8)
             ->get();
 
         foreach ($bkFollowUps as $bk) {
-            $notifications[] = [
+            $ts = $bk->followed_up_at ?? $bk->created_at;
+            $notificationItems[] = [
+                '_sort' => $ts?->getTimestamp() ?? 0,
                 'id' => 'bk_'.$bk->id,
                 'title' => 'Tindak Lanjut BK ('.$bk->risk_level.')',
                 'body' => trim(($bk->action_type ?: 'Pembinaan siswa').'. '.($bk->notes ?: '')),
-                'timestamp_wib' => $bk->followed_up_at
-                    ? $bk->followed_up_at->timezone('Asia/Jakarta')->format('d M • H:i').' WIB'
+                'timestamp_wib' => $ts
+                    ? $ts->timezone('Asia/Jakarta')->format('d M • H:i').' WIB'
                     : 'Hari ini',
                 'category' => 'tidak_hadir',
                 'is_unread' => ! str_contains((string) ($bk->notes ?? ''), '[Dikonfirmasi Wali Mobile]'),
@@ -1359,36 +1504,66 @@ class MobilePortalController extends Controller
             ->where('person_id', $student->id)
             ->orderByDesc('sent_at')
             ->orderByDesc('id')
-            ->limit(12)
+            ->limit(30)
             ->get();
 
         foreach ($logs as $log) {
+            $notifId = 'notif_'.$log->id;
             $mType = strtoupper((string) $log->message_type);
+            $summaryUpper = strtoupper((string) ($log->payload_summary ?? ''));
+            $combined = $mType.' '.$summaryUpper;
+
             $cat = match (true) {
-                str_contains($mType, 'LATE') || str_contains($mType, 'TERLAMBAT') => 'terlambat',
-                str_contains($mType, 'ALPHA') || str_contains($mType, 'ABSENT') => 'tidak_hadir',
-                str_contains($mType, 'IZIN') || str_contains($mType, 'PERMISSION') => 'perizinan',
+                str_contains($combined, 'TERLAMBAT') || str_contains($mType, 'LATE') => 'terlambat',
+                str_contains($combined, 'IZIN')
+                    || str_contains($combined, 'SAKIT')
+                    || str_contains($combined, 'PERMISSION')
+                    || str_contains($combined, 'PERIZINAN')
+                    || str_contains($combined, 'DISPENSASI')
+                    || str_contains($combined, 'LEAVE')
+                    || str_contains($combined, 'SICK') => 'perizinan',
+                str_contains($combined, 'ALPHA')
+                    || str_contains($combined, 'ALPA')
+                    || str_contains($combined, 'ABSENT')
+                    || str_contains($combined, 'TIDAK HADIR')
+                    || str_contains($combined, 'TIDAK_HADIR')
+                    || str_contains($combined, 'CUTOFF')
+                    || str_contains($combined, 'CURFEW')
+                    || str_contains($combined, 'TANPA KETERANGAN') => 'tidak_hadir',
                 default => 'tepat_waktu',
             };
-            $notifications[] = [
-                'id' => 'notif_'.$log->id,
-                'title' => match ($cat) {
-                    'terlambat' => 'Terlambat Masuk Gerbang',
-                    'tidak_hadir' => 'Peringatan Ketidakhadiran',
-                    'perizinan' => 'Pembaruan Status Perizinan',
-                    default => 'Hadir Tepat Waktu',
-                },
+
+            $title = match (true) {
+                $cat === 'terlambat' => 'Terlambat Masuk Gerbang',
+                $cat === 'tidak_hadir' => 'Peringatan Ketidakhadiran',
+                $cat === 'perizinan' => 'Pembaruan Status Perizinan',
+                str_contains($mType, 'OUT') || str_contains($summaryUpper, 'PULANG') => 'Tap Pulang Gerbang',
+                default => 'Hadir Tepat Waktu',
+            };
+
+            $ts = $log->sent_at ?? $log->created_at;
+            $notificationItems[] = [
+                '_sort' => $ts?->getTimestamp() ?? 0,
+                'id' => $notifId,
+                'title' => $title,
                 'body' => $log->payload_summary ?: 'Catatan presensi siswa diperbarui di sistem SMK Pro.',
-                'timestamp_wib' => $log->sent_at
-                    ? $log->sent_at->timezone('Asia/Jakarta')->format('d M • H:i').' WIB'
+                'timestamp_wib' => $ts
+                    ? $ts->timezone('Asia/Jakarta')->format('d M • H:i').' WIB'
                     : 'Hari ini',
                 'category' => $cat,
-                'is_unread' => strtoupper((string) $log->status) !== 'READ',
+                'is_unread' => strtoupper((string) $log->status) !== 'READ' && ! in_array($notifId, $confirmedIds, true),
                 'counselor_name' => null,
                 'meeting_schedule' => null,
                 'is_bk_confirmed' => false,
             ];
         }
+
+        usort($notificationItems, fn (array $a, array $b): int => $b['_sort'] <=> $a['_sort']);
+        $notifications = array_map(function (array $item): array {
+            unset($item['_sort']);
+
+            return $item;
+        }, $notificationItems);
 
         return [
             'student' => $studentPayload,

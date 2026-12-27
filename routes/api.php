@@ -14,6 +14,9 @@ Route::prefix('mobile/v1')->group(function (): void {
     Route::get('/auth/me', [MobilePortalController::class, 'me']);
     Route::get('/portal', [MobilePortalController::class, 'portal']);
     Route::post('/permissions', [MobilePortalController::class, 'storePermission']);
+    Route::get('/permissions/{permission}/attachment', [MobilePortalController::class, 'permissionAttachment'])
+        ->whereNumber('permission')
+        ->name('api.mobile.permissions.attachment');
     Route::post('/agent/ask', [MobilePortalController::class, 'askAgent']);
     Route::post('/notifications/{id}/confirm', [MobilePortalController::class, 'confirmNotification']);
 

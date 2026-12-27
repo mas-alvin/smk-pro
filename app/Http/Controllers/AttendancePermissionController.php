@@ -9,8 +9,11 @@ use App\Models\AttendancePermission;
 use App\Services\AttendancePermissionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class AttendancePermissionController extends Controller
 {
@@ -59,7 +62,11 @@ class AttendancePermissionController extends Controller
 
     public function store(StoreAttendancePermissionRequest $request): JsonResponse
     {
-        $result = $this->service->create($request->validated(), $request->user()?->name);
+        $result = $this->service->create(
+            $request->validated(),
+            $request->user()?->name,
+            $request->file('attachment'),
+        );
 
         return response()->json([
             'message' => 'Pengajuan perizinan siswa berhasil disimpan.',
@@ -67,6 +74,26 @@ class AttendancePermissionController extends Controller
             'detail' => $result['detail'],
             'summary' => $result['summary'],
         ], 201);
+    }
+
+    public function attachment(AttendancePermission $permission): BinaryFileResponse
+    {
+        if (! Schema::hasColumn('attendance_permissions', 'attachment_path')) {
+            abort(404, 'Lampiran belum tersedia.');
+        }
+
+        $path = ltrim((string) ($permission->attachment_path ?? ''), '/');
+        if ($path === '' || ! Storage::disk('public')->exists($path)) {
+            abort(404, 'File lampiran tidak ditemukan.');
+        }
+
+        $downloadName = trim((string) ($permission->attachment_name ?: basename($path)));
+        $safeFilename = str_replace(['"', "\r", "\n"], '', $downloadName) ?: 'lampiran';
+
+        return response()->file(Storage::disk('public')->path($path), [
+            'Content-Disposition' => 'inline; filename="'.$safeFilename.'"',
+            'Cache-Control' => 'private, max-age=3600',
+        ]);
     }
 
     public function decide(DecideAttendancePermissionRequest $request, AttendancePermission $permission): JsonResponse

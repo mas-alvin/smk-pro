@@ -173,6 +173,7 @@ Route::middleware('sso')->group(function () {
         Route::get('/perizinan', [AttendancePermissionController::class, 'index'])->middleware('permission:kesiswaan.perizinan.view')->name('perizinan');
         Route::get('/perizinan/records', [AttendancePermissionController::class, 'records'])->middleware('permission:kesiswaan.perizinan.view')->name('perizinan.records');
         Route::post('/perizinan', [AttendancePermissionController::class, 'store'])->middleware('permission:kesiswaan.perizinan.create')->name('perizinan.store');
+        Route::get('/perizinan/{permission}/attachment', [AttendancePermissionController::class, 'attachment'])->whereNumber('permission')->middleware('permission:kesiswaan.perizinan.view')->name('perizinan.attachment');
         Route::get('/perizinan/{permission}', [AttendancePermissionController::class, 'show'])->whereNumber('permission')->middleware('permission:kesiswaan.perizinan.view')->name('perizinan.show');
         Route::patch('/perizinan/{permission}/decide', [AttendancePermissionController::class, 'decide'])->whereNumber('permission')->middleware('permission:kesiswaan.persetujuan_bk.approve')->name('perizinan.decide');
 

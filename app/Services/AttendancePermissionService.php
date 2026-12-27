@@ -11,13 +11,129 @@ use App\Models\PermissionType;
 use App\Models\Person;
 use App\Models\Semester;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class AttendancePermissionService
 {
+    public static function hasAttachmentColumns(): bool
+    {
+        static $cached = null;
+        if ($cached !== null) {
+            return $cached;
+        }
+
+        return $cached = Schema::hasTable('attendance_permissions')
+            && Schema::hasColumn('attendance_permissions', 'attachment_path')
+            && Schema::hasColumn('attendance_permissions', 'attachment_name');
+    }
+
+    /**
+     * @return array{name: ?string, path: ?string}
+     */
+    public static function storeUploadedAttachment(?UploadedFile $file): array
+    {
+        if (! $file || ! $file->isValid()) {
+            return ['name' => null, 'path' => null];
+        }
+
+        $origName = pathinfo($file->getClientOriginalName(), PATHINFO_BASENAME);
+        $ext = strtolower($file->getClientOriginalExtension() ?: $file->guessExtension() ?: 'jpg');
+        if (! in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'pdf'], true)) {
+            $ext = 'jpg';
+        }
+
+        $filename = 'izin_'.now()->format('YmdHis').'_'.Str::random(10).'.'.$ext;
+        $storedPath = $file->storeAs('permissions', $filename, 'public');
+
+        return [
+            'name' => $origName !== '' ? Str::limit($origName, 240, '') : $filename,
+            'path' => $storedPath ?: null,
+        ];
+    }
+
+    /**
+     * @return array{name: ?string, path: ?string}
+     */
+    public static function storeBase64Attachment(?string $rawBase64, ?string $rawName = null): array
+    {
+        $payload = trim((string) $rawBase64);
+        if ($payload === '') {
+            return ['name' => null, 'path' => null];
+        }
+
+        $detectedExt = null;
+        if (preg_match('/^data:([^;]+);base64,(.+)$/s', $payload, $matches)) {
+            $mime = strtolower(trim($matches[1]));
+            $payload = $matches[2];
+            $detectedExt = match ($mime) {
+                'image/png' => 'png',
+                'image/webp' => 'webp',
+                'application/pdf' => 'pdf',
+                'image/jpeg', 'image/jpg' => 'jpg',
+                default => null,
+            };
+        }
+
+        $binary = base64_decode($payload, true);
+        if ($binary === false || strlen($binary) < 16 || strlen($binary) > 6 * 1024 * 1024) {
+            return ['name' => null, 'path' => null];
+        }
+
+        if ($detectedExt === null) {
+            if (str_starts_with($binary, '%PDF')) {
+                $detectedExt = 'pdf';
+            } elseif (str_starts_with($binary, "\x89PNG\r\n\x1a\n")) {
+                $detectedExt = 'png';
+            } elseif (str_starts_with($binary, 'RIFF') && substr($binary, 8, 4) === 'WEBP') {
+                $detectedExt = 'webp';
+            } elseif (str_starts_with($binary, "\xFF\xD8\xFF")) {
+                $detectedExt = 'jpg';
+            } else {
+                $rawExt = strtolower(pathinfo((string) $rawName, PATHINFO_EXTENSION));
+                $detectedExt = in_array($rawExt, ['jpg', 'jpeg', 'png', 'webp', 'pdf'], true) ? $rawExt : 'jpg';
+            }
+        }
+
+        $filename = 'izin_'.now()->format('YmdHis').'_'.Str::random(10).'.'.$detectedExt;
+        $relativePath = 'permissions/'.$filename;
+        Storage::disk('public')->put($relativePath, $binary);
+
+        $cleanName = basename(trim((string) $rawName));
+        if ($cleanName === '' || $cleanName === '.' || $cleanName === '..') {
+            $cleanName = $filename;
+        }
+
+        return [
+            'name' => Str::limit($cleanName, 240, ''),
+            'path' => $relativePath,
+        ];
+    }
+
+    public static function signedAttachmentSignature(AttendancePermission $permission): string
+    {
+        return hash_hmac(
+            'sha256',
+            $permission->id.'|'.ltrim((string) ($permission->attachment_path ?? ''), '/'),
+            (string) config('app.key'),
+        );
+    }
+
+    public static function mobileAttachmentUrl(AttendancePermission $permission): ?string
+    {
+        $path = ltrim((string) ($permission->attachment_path ?? ''), '/');
+        if ($path === '' || ! Storage::disk('public')->exists($path)) {
+            return null;
+        }
+
+        return url('/api/mobile/v1/permissions/'.$permission->id.'/attachment?sig='.self::signedAttachmentSignature($permission));
+    }
+
     /**
      * Ambil daftar pengajuan perizinan siswa terpaginasi dengan proyeksi kolom minimal.
      *
@@ -35,8 +151,13 @@ class AttendancePermissionService
         $trimmedStatus = trim($status);
         $trimmedSearch = trim($search);
 
+        $columns = AttendancePermission::LIST_COLUMNS;
+        if (self::hasAttachmentColumns()) {
+            $columns = array_merge($columns, ['attachment_name', 'attachment_path']);
+        }
+
         $query = AttendancePermission::query()
-            ->select(AttendancePermission::LIST_COLUMNS)
+            ->select($columns)
             ->with([
                 'permissionType:id,code,name,attendance_impact',
                 'persons:id,full_name,unit_placement',
@@ -108,8 +229,14 @@ class AttendancePermissionService
      */
     public function getLazyDetail(AttendancePermission $permission): array
     {
+        $hasAttachments = self::hasAttachmentColumns();
+        $columns = AttendancePermission::LAZY_DETAIL_COLUMNS;
+        if ($hasAttachments) {
+            $columns = array_merge($columns, ['attachment_name', 'attachment_path']);
+        }
+
         $loaded = AttendancePermission::query()
-            ->select(AttendancePermission::LAZY_DETAIL_COLUMNS)
+            ->select($columns)
             ->with([
                 'persons:id,full_name,identity_number,unit_placement',
                 'persons.activeClassEnrollment:id,person_id,class_id',
@@ -118,9 +245,19 @@ class AttendancePermissionService
             ])
             ->findOrFail($permission->id);
 
+        $attachmentPath = $hasAttachments ? ($loaded->attachment_path ?? null) : null;
+        $attachmentName = $hasAttachments ? ($loaded->attachment_name ?? null) : null;
+        $ext = strtolower((string) pathinfo((string) ($attachmentPath ?: $attachmentName), PATHINFO_EXTENSION));
+
         return [
             'id' => $loaded->id,
             'reason' => $loaded->reason,
+            'attachment_name' => $attachmentName,
+            'has_attachment' => ! empty($attachmentPath),
+            'attachment_url' => ! empty($attachmentPath)
+                ? route('kesiswaan.perizinan.attachment', ['permission' => $loaded->id], false)
+                : null,
+            'attachment_is_image' => in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true),
             'persons' => $loaded->persons->map(fn (Person $p): array => [
                 'id' => $p->id,
                 'full_name' => $p->full_name,
@@ -135,7 +272,7 @@ class AttendancePermissionService
                 'changed_by_name' => $s->changed_by_name,
                 'changed_at' => $s->changed_at?->toIso8601String(),
             ])->all(),
-            'selected_columns' => AttendancePermission::LAZY_DETAIL_COLUMNS,
+            'selected_columns' => $columns,
         ];
     }
 
@@ -145,9 +282,9 @@ class AttendancePermissionService
      * @param  array<string, mixed>  $data
      * @return array{record: AttendancePermission, detail: array<string, mixed>, summary: array<string, int>}
      */
-    public function create(array $data, ?string $actorName = null): array
+    public function create(array $data, ?string $actorName = null, ?UploadedFile $attachmentFile = null): array
     {
-        $created = DB::transaction(function () use ($data, $actorName): AttendancePermission {
+        $created = DB::transaction(function () use ($data, $actorName, $attachmentFile): AttendancePermission {
             $personIds = array_values(array_unique(array_map('intval', (array) $data['person_ids'])));
             $validStudentsCount = Person::query()
                 ->whereIn('id', $personIds)
@@ -169,7 +306,7 @@ class AttendancePermissionService
                 $title = $type->name;
             }
 
-            $permission = AttendancePermission::query()->create([
+            $payload = [
                 'permission_uuid' => (string) Str::uuid(),
                 'permission_code' => $code,
                 'permission_type_id' => $type->id,
@@ -181,7 +318,17 @@ class AttendancePermissionService
                 'free_gate' => (bool) $data['free_gate'],
                 'status' => 'SUBMITTED',
                 'requested_by_person_id' => $personIds[0],
-            ]);
+            ];
+
+            if (self::hasAttachmentColumns() && $attachmentFile !== null) {
+                $stored = self::storeUploadedAttachment($attachmentFile);
+                if ($stored['path'] !== null) {
+                    $payload['attachment_name'] = $stored['name'];
+                    $payload['attachment_path'] = $stored['path'];
+                }
+            }
+
+            $permission = AttendancePermission::query()->create($payload);
 
             foreach ($personIds as $personId) {
                 AttendancePermissionPerson::query()->create([
@@ -375,8 +522,13 @@ class AttendancePermissionService
 
     private function loadProjected(int $id): AttendancePermission
     {
+        $columns = AttendancePermission::LIST_COLUMNS;
+        if (self::hasAttachmentColumns()) {
+            $columns = array_merge($columns, ['attachment_name', 'attachment_path']);
+        }
+
         return AttendancePermission::query()
-            ->select(AttendancePermission::LIST_COLUMNS)
+            ->select($columns)
             ->with([
                 'permissionType:id,code,name,attendance_impact',
                 'persons:id,full_name,unit_placement',
