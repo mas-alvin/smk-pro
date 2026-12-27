@@ -1344,7 +1344,9 @@ class MobilePortalController extends Controller
                 ->get();
 
             foreach ($openMeetings as $meeting) {
-                $dateKey = $meeting->meeting_date?->toDateString();
+                $dateKey = $meeting->meeting_date
+                    ? Carbon::parse($meeting->meeting_date)->toDateString()
+                    : null;
                 $gateFallback = ($dateKey && isset($attendanceByDate[$dateKey]))
                     ? $attendanceByDate[$dateKey]
                     : null;
@@ -2001,13 +2003,15 @@ class MobilePortalController extends Controller
             ->limit(15)
             ->get();
 
-        $todayAtt = $attendances->first(fn (Attendance $a): bool => $a->attendance_date?->isToday() ?? false);
-        $todayStatus = match ($todayAtt?->attendance_status) {
-            'PRESENT' => 'Hadir Tepat Waktu',
+        $todayWibStr = now('Asia/Jakarta')->toDateString();
+        $todayAtt = $attendances->first(fn (Attendance $a): bool => $a->attendance_date?->toDateString() === $todayWibStr);
+        $todayStatus = match (strtoupper((string) ($todayAtt?->attendance_status ?? ''))) {
+            'PRESENT', 'AUTO' => 'Hadir Tepat Waktu',
+            'OFFICIAL_DUTY' => 'Tugas Luar',
             'LATE' => 'Terlambat',
-            'IZIN', 'PERMISSION' => 'Izin',
-            'SAKIT' => 'Sakit',
-            'ALPHA' => 'Tidak Hadir',
+            'IZIN', 'LEAVE', 'EXCUSED', 'PERMISSION' => 'Izin',
+            'SAKIT', 'SICK' => 'Sakit',
+            'ALPHA', 'ABSENT' => 'Tidak Hadir',
             default => 'Belum Tap Gerbang',
         };
         $todayTimeWib = $todayAtt?->first_check_in_at
