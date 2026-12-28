@@ -26,9 +26,11 @@ class StudentResource extends JsonResource
                 'major_name' => $this->resource->major_name,
                 'homeroom_teacher_name' => $this->resource->homeroom_teacher_name,
                 'rfid_uid' => $this->resource->rfid_uid ?? 'BELUM-TAUT',
+                'photo' => $this->resource->photo ?? null,
             ];
         }
 
+        $profile = $this->relationLoaded('studentProfile') ? $this->studentProfile : null;
         $enrollment = $this->relationLoaded('activeClassEnrollment') ? $this->activeClassEnrollment : null;
         $schoolClass = $enrollment && $enrollment->relationLoaded('schoolClass') ? $enrollment->schoolClass : null;
         $major = $schoolClass && $schoolClass->relationLoaded('major') ? $schoolClass->major : null;
@@ -47,6 +49,7 @@ class StudentResource extends JsonResource
             'major_name' => $major?->name,
             'homeroom_teacher_name' => $schoolClass?->homeroom_teacher_name,
             'rfid_uid' => $rfid?->credential_value ?? 'BELUM-TAUT',
+            'photo' => $profile?->photo,
         ];
     }
 }

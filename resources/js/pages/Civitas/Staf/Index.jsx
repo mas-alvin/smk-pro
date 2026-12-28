@@ -20,7 +20,7 @@ import {
     setStaffDetailCache,
     setStaffPageCache,
 } from '../../../store/slices/civitasSlice';
-import { clampNumber, sanitizeCode, sanitizeText, useActionLock } from '../../../utils/security';
+import { clampNumber, resolveCachedAvatarPhoto, sanitizeCode, sanitizeText, useActionLock } from '../../../utils/security';
 
 function getCsrfToken() {
     return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
@@ -326,10 +326,12 @@ export default function CivitasStafIndex() {
                 cell: ({ row }) => (
                     <div className="flex items-center gap-3">
                         <img
-                            src={detailsCache[String(row.original.id)]?.photo || '/images/default-avatar.svg'}
+                            src={resolveCachedAvatarPhoto(row.original, detailsCache)}
                             alt={row.original.full_name}
                             onError={(e) => {
-                                e.currentTarget.src = '/images/default-avatar.svg';
+                                if (!e.currentTarget.src.endsWith('/images/default-avatar.svg')) {
+                                    e.currentTarget.src = '/images/default-avatar.svg';
+                                }
                             }}
                             className="w-8 h-8 rounded-full object-cover bg-slate-100 border border-emerald-200/70 shrink-0"
                         />

@@ -80,6 +80,17 @@ export function isSafeImageDataUrl(src) {
 }
 
 /**
+ * Resolve avatar photo URL/dataURI from Redux detail cache (if loaded) or paginated row data.
+ */
+export function resolveCachedAvatarPhoto(row, detailsCache, fallback = '/images/default-avatar.svg') {
+    if (!row || row.id === undefined || row.id === null) return fallback;
+    const key = String(row.id);
+    const detailEntry = detailsCache && Object.hasOwn(detailsCache, key) ? detailsCache[key] : null;
+    const raw = detailEntry && Object.hasOwn(detailEntry, 'photo') ? detailEntry.photo : row.photo;
+    return typeof raw === 'string' && raw.trim() !== '' ? raw.trim() : fallback;
+}
+
+/**
  * Validate client-side image upload before reading via FileReader (blocks SVG XSS and oversized files).
  */
 export function validateImageFile(file, { maxSizeBytes = 2 * 1024 * 1024 } = {}) {

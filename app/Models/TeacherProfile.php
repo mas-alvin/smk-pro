@@ -16,6 +16,7 @@ class TeacherProfile extends Model
         'phone',
         'sso_account',
         'cross_campus',
+        'photo',
     ];
 
     public const LAZY_DETAIL_COLUMNS = [

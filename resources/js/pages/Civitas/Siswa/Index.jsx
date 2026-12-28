@@ -18,6 +18,7 @@ import {
 import {
     clampNumber,
     isSafeImageDataUrl,
+    resolveCachedAvatarPhoto,
     sanitizeCode,
     sanitizeText,
     useActionLock,
@@ -191,6 +192,7 @@ export default function CivitasSiswaIndex() {
             class_id: student.class_id ? String(student.class_id) : '',
             status: student.status || 'ACTIVE',
             rfid_uid: student.rfid_uid === 'BELUM-TAUT' ? '' : student.rfid_uid || '',
+            photo: student.photo || null,
         };
 
         if (Object.hasOwn(detailsCache, key)) {
@@ -359,10 +361,12 @@ export default function CivitasSiswaIndex() {
                 cell: ({ row }) => (
                     <div className="flex items-center gap-3">
                         <img
-                            src={detailsCache[String(row.original.id)]?.photo || '/images/default-avatar.svg'}
+                            src={resolveCachedAvatarPhoto(row.original, detailsCache)}
                             alt={row.original.full_name}
                             onError={(e) => {
-                                e.currentTarget.src = '/images/default-avatar.svg';
+                                if (!e.currentTarget.src.endsWith('/images/default-avatar.svg')) {
+                                    e.currentTarget.src = '/images/default-avatar.svg';
+                                }
                             }}
                             className="w-8 h-8 rounded-full object-cover bg-slate-100 border border-slate-200 shrink-0"
                         />
@@ -470,7 +474,7 @@ export default function CivitasSiswaIndex() {
                 ),
             },
         ],
-        [labelStudent],
+        [labelStudent, detailsCache],
     );
 
     const showKpiSkeleton = isTableLoading && !summary;

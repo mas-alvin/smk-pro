@@ -945,8 +945,14 @@ const civitasSlice = createSlice({
             if (summary) state.staffCache.summary = summary;
         },
         setStaffDetailCache(state, action) {
-            const { id, detail } = action.payload;
-            state.staffCache.details[String(id)] = detail;
+            const { id, key, detail } = action.payload;
+            const resolvedKey = key ?? id;
+            if (resolvedKey !== undefined && resolvedKey !== null) {
+                state.staffCache.details[String(resolvedKey)] = detail;
+            }
+            if (detail?.id) {
+                state.staffCache.details[String(detail.id)] = detail;
+            }
         },
         patchStaffAfterMutation(state, action) {
             const { summary, detail, deletedId } = action.payload;

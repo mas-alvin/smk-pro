@@ -27,6 +27,23 @@ class StaffService
         $clampedPerPage = max(10, min(200, $perPage));
         $trimmedSearch = trim($search);
 
+        $selectColumns = [
+            'p.id',
+            'p.full_name',
+            'p.identity_number',
+            'p.unit_placement',
+            'p.status',
+            'sp.position_title',
+            'sp.work_unit',
+            'sp.sso_role',
+            'sp.campus_location',
+            'sp.duty_status',
+            'pc.credential_value as rfid_uid',
+        ];
+        if ($this->hasExtendedProfileColumns()) {
+            $selectColumns[] = 'sp.photo';
+        }
+
         $query = DB::table('people as p')
             ->leftJoin('staff_profiles as sp', 'sp.person_id', '=', 'p.id')
             ->leftJoin('person_credentials as pc', function ($join): void {
@@ -34,19 +51,7 @@ class StaffService
                     ->where('pc.credential_type', '=', 'RFID')
                     ->where('pc.is_active', '=', true);
             })
-            ->select([
-                'p.id',
-                'p.full_name',
-                'p.identity_number',
-                'p.unit_placement',
-                'p.status',
-                'sp.position_title',
-                'sp.work_unit',
-                'sp.sso_role',
-                'sp.campus_location',
-                'sp.duty_status',
-                'pc.credential_value as rfid_uid',
-            ])
+            ->select($selectColumns)
             ->where('p.person_type', 'STAFF')
             ->orderByRaw("CASE WHEN p.status = 'ACTIVE' THEN 0 ELSE 1 END")
             ->orderBy('p.full_name');
@@ -278,8 +283,10 @@ class StaffService
                     'employment_status' => $data['employment_status'] ?? 'Pegawai Tetap Yayasan',
                     'join_year' => $data['join_year'] ?? null,
                     'sso_account' => $data['sso_account'] ?? null,
-                    'photo' => $data['photo'] ?? null,
                 ]);
+                if (array_key_exists('photo', $data)) {
+                    $profilePayload['photo'] = $data['photo'];
+                }
             }
 
             StaffProfile::query()->updateOrCreate(
@@ -354,10 +361,14 @@ class StaffService
 
     private function loadProjected(int $id): Person
     {
+        $profileColumns = $this->hasExtendedProfileColumns()
+            ? array_values(array_unique([...StaffProfile::LIST_COLUMNS, 'photo']))
+            : StaffProfile::LIST_COLUMNS;
+
         return Person::query()
             ->select(Person::STAFF_LIST_COLUMNS)
             ->with([
-                'staffProfile:'.implode(',', StaffProfile::LIST_COLUMNS),
+                'staffProfile:'.implode(',', $profileColumns),
                 'activeRfidCredential:id,person_id,credential_value',
             ])
             ->findOrFail($id);
