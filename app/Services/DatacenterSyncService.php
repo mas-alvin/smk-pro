@@ -328,16 +328,22 @@ class DatacenterSyncService
 
     private function syncStaffProfile(Person $person, array $payload, string $unitPlacement): void
     {
+        $staffData = [
+            'position_title' => $this->nullableLimit($payload['role_title'] ?? 'Staf Kependidikan', 140) ?? 'Staf Kependidikan',
+            'work_unit' => 'Tata Usaha & Operasional SMK',
+            'sso_role' => null,
+            'campus_location' => 'Unit SMK '.$unitPlacement,
+            'duty_status' => $person->status === 'ACTIVE' ? 'Aktif' : 'Nonaktif',
+            'phone' => $this->nullableLimit($payload['phone'] ?? ($payload['guardian_phone'] ?? null), 30),
+        ];
+
+        if (Schema::hasColumn('staff_profiles', 'sso_account')) {
+            $staffData['sso_account'] = $this->nullableLimit($payload['email'] ?? null, 160);
+        }
+
         StaffProfile::query()->updateOrCreate(
             ['person_id' => $person->id],
-            [
-                'position_title' => $this->nullableLimit($payload['role_title'] ?? 'Staf Kependidikan', 140) ?? 'Staf Kependidikan',
-                'work_unit' => 'Tata Usaha & Operasional SMK',
-                'sso_role' => null,
-                'campus_location' => 'Unit SMK '.$unitPlacement,
-                'duty_status' => $person->status === 'ACTIVE' ? 'Aktif' : 'Nonaktif',
-                'phone' => $this->nullableLimit($payload['phone'] ?? ($payload['guardian_phone'] ?? null), 30),
-            ],
+            $staffData,
         );
     }
 
