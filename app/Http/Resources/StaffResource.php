@@ -25,6 +25,7 @@ class StaffResource extends JsonResource
                 'campus_location' => $this->resource->campus_location,
                 'duty_status' => $this->resource->duty_status ?? 'Aktif',
                 'rfid_uid' => $this->resource->rfid_uid ?? '-',
+                'photo' => $this->resource->photo ?? null,
             ];
         }
 
@@ -43,6 +44,7 @@ class StaffResource extends JsonResource
             'campus_location' => $profile?->campus_location,
             'duty_status' => $profile?->duty_status ?? 'Aktif',
             'rfid_uid' => $rfid?->credential_value ?? '-',
+            'photo' => $profile?->photo,
         ];
     }
 }

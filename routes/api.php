@@ -14,13 +14,18 @@ Route::prefix('mobile/v1')->group(function (): void {
     Route::get('/auth/me', [MobilePortalController::class, 'me']);
     Route::get('/portal', [MobilePortalController::class, 'portal']);
     Route::post('/permissions', [MobilePortalController::class, 'storePermission']);
+    Route::post('/permissions/{permission}/decide', [MobilePortalController::class, 'decidePermission'])
+        ->whereNumber('permission');
     Route::get('/permissions/{permission}/attachment', [MobilePortalController::class, 'permissionAttachment'])
         ->whereNumber('permission')
         ->name('api.mobile.permissions.attachment');
     Route::post('/agent/ask', [MobilePortalController::class, 'askAgent']);
     Route::post('/notifications/{id}/confirm', [MobilePortalController::class, 'confirmNotification']);
 
-    // Profil & Edit Biodata (Siswa & Guru)
+    // Ringkasan Operasional & Monitoring Sekolah (Staf / Admin / Guru Struktural)
+    Route::get('/operations/overview', [MobilePortalController::class, 'operationsOverview']);
+
+    // Profil & Edit Biodata (Semua Peran)
     Route::get('/profile', [MobilePortalController::class, 'profile']);
     Route::post('/profile', [MobilePortalController::class, 'updateProfile']);
     Route::put('/profile/password', [MobilePortalController::class, 'updatePassword']);

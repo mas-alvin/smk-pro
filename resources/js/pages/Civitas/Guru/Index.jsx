@@ -19,6 +19,7 @@ import {
 import {
     clampNumber,
     isSafeImageDataUrl,
+    resolveCachedAvatarPhoto,
     sanitizeCode,
     sanitizeText,
     useActionLock,
@@ -180,6 +181,7 @@ export default function CivitasGuruIndex() {
             sso_account: teacher.sso_account || '',
             status: teacher.status || 'ACTIVE',
             cross_campus: Boolean(teacher.cross_campus),
+            photo: teacher.photo || null,
         };
 
         if (Object.hasOwn(detailsCache, key)) {
@@ -344,10 +346,12 @@ export default function CivitasGuruIndex() {
                 cell: ({ row }) => (
                     <div className="flex items-center gap-3">
                         <img
-                            src={detailsCache[String(row.original.id)]?.photo || '/images/default-avatar.svg'}
+                            src={resolveCachedAvatarPhoto(row.original, detailsCache)}
                             alt={row.original.full_name}
                             onError={(e) => {
-                                e.currentTarget.src = '/images/default-avatar.svg';
+                                if (!e.currentTarget.src.endsWith('/images/default-avatar.svg')) {
+                                    e.currentTarget.src = '/images/default-avatar.svg';
+                                }
                             }}
                             className="w-8 h-8 rounded-full object-cover bg-slate-100 border border-emerald-200/70 shrink-0"
                         />
@@ -451,7 +455,7 @@ export default function CivitasGuruIndex() {
                 ),
             },
         ],
-        [],
+        [detailsCache],
     );
 
     const showKpiSkeleton = isTableLoading && !summary;

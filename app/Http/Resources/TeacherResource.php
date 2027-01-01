@@ -26,6 +26,7 @@ class TeacherResource extends JsonResource
                 'phone' => $this->resource->phone,
                 'sso_account' => $this->resource->sso_account,
                 'cross_campus' => (bool) ($this->resource->cross_campus ?? false),
+                'photo' => $this->resource->photo ?? null,
             ];
         }
 
@@ -44,6 +45,7 @@ class TeacherResource extends JsonResource
             'phone' => $profile?->phone,
             'sso_account' => $profile?->sso_account,
             'cross_campus' => (bool) ($profile?->cross_campus ?? false),
+            'photo' => $profile?->photo,
         ];
     }
 }

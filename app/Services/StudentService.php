@@ -48,6 +48,7 @@ class StudentService
                     ->where('pc.credential_type', '=', 'RFID')
                     ->where('pc.is_active', '=', true);
             })
+            ->leftJoin('student_profiles as sp', 'sp.person_id', '=', 'p.id')
             ->select([
                 'p.id',
                 'p.full_name',
@@ -61,6 +62,7 @@ class StudentService
                 'm.name as major_name',
                 'sc.homeroom_teacher_name',
                 'pc.credential_value as rfid_uid',
+                'sp.photo',
             ])
             ->where('p.person_type', 'STUDENT')
             ->orderByRaw("CASE WHEN p.status = 'ACTIVE' THEN 0 ELSE 1 END")
@@ -91,7 +93,7 @@ class StudentService
             'paginator' => $query->paginate($clampedPerPage),
             'summary' => $this->getSummary(),
             'class_options' => $classOptions,
-            'selected_columns' => Person::STUDENT_LIST_COLUMNS,
+            'selected_columns' => [...Person::STUDENT_LIST_COLUMNS, 'student_profiles.photo'],
         ];
     }
 
@@ -502,6 +504,7 @@ class StudentService
         return Person::query()
             ->select(Person::STUDENT_LIST_COLUMNS)
             ->with([
+                'studentProfile:id,person_id,photo',
                 'activeClassEnrollment:id,person_id,class_id,enrollment_status',
                 'activeClassEnrollment.schoolClass:id,class_name,major_id,homeroom_teacher_name',
                 'activeClassEnrollment.schoolClass.major:id,code,name',

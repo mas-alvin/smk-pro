@@ -8,6 +8,7 @@ use App\Models\AcademicSchedule;
 use App\Models\AcademicYear;
 use App\Models\Attendance;
 use App\Models\AttendanceDevice;
+use App\Models\AttendanceEvent;
 use App\Models\AttendancePermission;
 use App\Models\AttendanceRule;
 use App\Models\BkFollowUp;
@@ -15,9 +16,13 @@ use App\Models\HomeroomAssignment;
 use App\Models\JournalAttendance;
 use App\Models\JournalLabel;
 use App\Models\LessonMeeting;
+use App\Models\Major;
 use App\Models\NotificationLog;
 use App\Models\PermissionType;
 use App\Models\Person;
+use App\Models\RbacRole;
+use App\Models\RbacUserRole;
+use App\Models\SchoolClass;
 use App\Models\Semester;
 use App\Models\StudentPoint;
 use App\Models\SystemSetting;
@@ -32,6 +37,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
@@ -50,38 +56,25 @@ class MobilePortalController extends Controller
         $email = trim((string) $request->input('email', ''));
 
         if ($provider === 'google') {
-            $student = $this->resolveStudentForGoogle($email);
-            if ($student) {
+            $resolved = $this->resolveGoogleAccount($email);
+            if (! $resolved) {
                 return response()->json([
-                    'status' => 'ok',
-                    'role' => 'student',
-                    'token' => $this->issueToken($student, 'student'),
-                    'synced_at' => now('Asia/Jakarta')->format('H:i').' WIB',
-                    'portal' => $this->buildPortalPayload($student),
-                ]);
+                    'message' => 'Akun Google tidak terdaftar sebagai civitas maupun operator aktif di SMK Pro.',
+                ], 404);
             }
 
-            $teacher = $this->resolveTeacherForGoogle($email);
-            if ($teacher) {
-                $user = $this->resolveUserForPerson($teacher);
-
-                return response()->json([
-                    'status' => 'ok',
-                    'role' => 'teacher',
-                    'token' => $this->issueToken($teacher, 'teacher', $user?->id),
-                    'synced_at' => now('Asia/Jakarta')->format('H:i').' WIB',
-                    'portal' => $this->buildTeacherPortalPayload($teacher, $user),
-                ]);
-            }
-
-            return response()->json([
-                'message' => 'Akun Google tidak terdaftar sebagai siswa maupun guru aktif di SMK Pro.',
-            ], 404);
+            return $this->buildAuthSuccessResponse(
+                $resolved['person'],
+                $resolved['user'],
+                $resolved['role'],
+                $resolved['dc_user'] ?? null,
+                true,
+            );
         }
 
         if ($identifier === '') {
             return response()->json([
-                'message' => 'NISN, NIP, atau email wajib diisi.',
+                'message' => 'Email, username, NISN, atau NIP wajib diisi.',
             ], 422);
         }
 
@@ -91,35 +84,20 @@ class MobilePortalController extends Controller
             ], 422);
         }
 
-        $student = $this->resolveStudentByCredentials($identifier, $password);
-        if ($student) {
-            $user = $this->resolveUserForPerson($student);
-
+        $account = $this->authenticateSingleDoorCredentials($identifier, $password);
+        if (! $account) {
             return response()->json([
-                'status' => 'ok',
-                'role' => 'student',
-                'token' => $this->issueToken($student, 'student', $user?->id),
-                'synced_at' => now('Asia/Jakarta')->format('H:i').' WIB',
-                'portal' => $this->buildPortalPayload($student),
-            ]);
+                'message' => 'Email / username / NISN / NIP atau kata sandi tidak sesuai.',
+            ], 401);
         }
 
-        $teacher = $this->resolveTeacherByCredentials($identifier, $password);
-        if ($teacher) {
-            $user = $this->resolveUserForPerson($teacher);
-
-            return response()->json([
-                'status' => 'ok',
-                'role' => 'teacher',
-                'token' => $this->issueToken($teacher, 'teacher', $user?->id),
-                'synced_at' => now('Asia/Jakarta')->format('H:i').' WIB',
-                'portal' => $this->buildTeacherPortalPayload($teacher, $user),
-            ]);
-        }
-
-        return response()->json([
-            'message' => 'NISN/NIP/Email atau kata sandi tidak sesuai.',
-        ], 401);
+        return $this->buildAuthSuccessResponse(
+            $account['person'],
+            $account['user'],
+            $account['role'],
+            $account['dc_user'] ?? null,
+            true,
+        );
     }
 
     public function me(Request $request): JsonResponse
@@ -129,18 +107,13 @@ class MobilePortalController extends Controller
             return response()->json(['message' => 'Sesi token mobile tidak valid atau kedaluwarsa.'], 401);
         }
 
-        $person = $ctx['person'];
-        $role = $ctx['role'];
-        $user = $ctx['user'];
-
-        return response()->json([
-            'status' => 'ok',
-            'role' => $role,
-            'synced_at' => now('Asia/Jakarta')->format('H:i').' WIB',
-            'portal' => $role === 'teacher'
-                ? $this->buildTeacherPortalPayload($person, $user)
-                : $this->buildPortalPayload($person),
-        ]);
+        return $this->buildAuthSuccessResponse(
+            $ctx['person'],
+            $ctx['user'],
+            $ctx['role'],
+            null,
+            false,
+        );
     }
 
     public function portal(Request $request): JsonResponse
@@ -150,20 +123,72 @@ class MobilePortalController extends Controller
             return response()->json(['message' => 'Sesi token mobile tidak valid atau kedaluwarsa.'], 401);
         }
 
-        if ($ctx['role'] === 'teacher') {
-            return response()->json([
-                'status' => 'ok',
-                'role' => 'teacher',
-                'synced_at' => now('Asia/Jakarta')->format('H:i').' WIB',
-                'portal' => $this->buildTeacherPortalPayload($ctx['person'], $ctx['user']),
-            ]);
+        return $this->buildAuthSuccessResponse(
+            $ctx['person'],
+            $ctx['user'],
+            $ctx['role'],
+            null,
+            false,
+        );
+    }
+
+    public function operationsOverview(Request $request): JsonResponse
+    {
+        $ctx = $this->authenticateContext($request, ['teacher', 'staff', 'admin']);
+        if (! $ctx) {
+            return response()->json(['message' => 'Sesi operasional tidak valid.'], 401);
         }
+
+        $caps = $this->resolvePortalCapabilities($ctx['person'], $ctx['user'], $ctx['role']);
+        if (
+            ! ($caps['can_view_school_analytics'] ?? false)
+            && ! ($caps['can_view_live_gate_feed'] ?? false)
+            && ! ($caps['can_manage_permits'] ?? false)
+        ) {
+            return response()->json(['message' => 'Akun ini tidak memiliki akses pemantauan sekolah.'], 403);
+        }
+
+        $payload = $this->buildOperationsPortalPayload($ctx['person'], $ctx['user'], $ctx['role'], $caps);
 
         return response()->json([
             'status' => 'ok',
-            'role' => 'student',
+            'role' => $ctx['role'],
+            'capabilities' => $caps,
             'synced_at' => now('Asia/Jakarta')->format('H:i').' WIB',
-            'portal' => $this->buildPortalPayload($ctx['person']),
+            'operations' => $payload,
+        ]);
+    }
+
+    public function decidePermission(Request $request, AttendancePermission $permission): JsonResponse
+    {
+        $ctx = $this->authenticateContext($request, ['teacher', 'staff', 'admin']);
+        if (! $ctx) {
+            return response()->json(['message' => 'Sesi token mobile tidak valid.'], 401);
+        }
+
+        $caps = $this->resolvePortalCapabilities($ctx['person'], $ctx['user'], $ctx['role']);
+        if (! ($caps['can_manage_permits'] ?? false)) {
+            return response()->json(['message' => 'Anda tidak memiliki izin untuk memverifikasi perizinan siswa.'], 403);
+        }
+
+        $validated = $request->validate([
+            'status' => ['required', Rule::in(['APPROVED', 'REJECTED'])],
+            'notes' => ['nullable', 'string', 'max:500'],
+            'free_gate' => ['nullable', 'boolean'],
+        ]);
+
+        $actorName = $ctx['person']?->full_name ?? $ctx['user']?->name ?? 'Operator Mobile';
+        $this->permissionService->decide($permission, $validated, $actorName);
+
+        $operations = $this->buildOperationsPortalPayload($ctx['person'], $ctx['user'], $ctx['role'], $caps);
+
+        return response()->json([
+            'status' => 'ok',
+            'message' => $validated['status'] === 'APPROVED'
+                ? 'Pengajuan izin disetujui dan disinkronkan ke presensi.'
+                : 'Pengajuan izin ditolak.',
+            'synced_at' => now('Asia/Jakarta')->format('H:i').' WIB',
+            'operations' => $operations,
         ]);
     }
 
@@ -174,10 +199,13 @@ class MobilePortalController extends Controller
             return response()->json(['message' => 'Sesi token mobile tidak valid.'], 401);
         }
 
+        $caps = $this->resolvePortalCapabilities($ctx['person'], $ctx['user'], $ctx['role']);
+
         return response()->json([
             'status' => 'ok',
             'role' => $ctx['role'],
-            'profile' => $this->buildDetailedProfile($ctx['person'], $ctx['user']),
+            'capabilities' => $caps,
+            'profile' => $this->buildDetailedProfile($ctx['person'], $ctx['user'], $caps),
         ]);
     }
 
@@ -188,7 +216,7 @@ class MobilePortalController extends Controller
             return response()->json(['message' => 'Sesi token mobile tidak valid.'], 401);
         }
 
-        /** @var Person $person */
+        /** @var Person|null $person */
         $person = $ctx['person'];
         /** @var User|null $user */
         $user = $ctx['user'];
@@ -228,44 +256,60 @@ class MobilePortalController extends Controller
         }
 
         DB::transaction(function () use ($person, $user, $validated, $photoValue, $birthDate): void {
-            $personUpdates = [
-                'full_name' => trim($validated['full_name']),
-            ];
-            if (! empty($validated['gender'])) {
-                $personUpdates['gender'] = $this->normalizeGender((string) $validated['gender']);
-            }
-            if (array_key_exists('guardian_phone', $validated)) {
-                $personUpdates['guardian_phone'] = $validated['guardian_phone'];
-            }
-            $person->update($personUpdates);
+            if ($person) {
+                $personUpdates = [
+                    'full_name' => trim($validated['full_name']),
+                ];
+                if (! empty($validated['gender'])) {
+                    $personUpdates['gender'] = $this->normalizeGender((string) $validated['gender']);
+                }
+                if (array_key_exists('guardian_phone', $validated)) {
+                    $personUpdates['guardian_phone'] = $validated['guardian_phone'];
+                }
+                $person->update($personUpdates);
 
-            if ($person->person_type === 'STUDENT') {
-                $studentPayload = [
-                    'birth_place' => $validated['birth_place'] ?? null,
-                    'birth_date' => $birthDate,
-                    'religion' => $this->normalizeReligion($validated['religion'] ?? 'Islam'),
-                    'phone' => $validated['phone'] ?? null,
-                    'address' => $validated['address'] ?? null,
-                    'guardian_name' => $validated['guardian_name'] ?? null,
-                    'guardian_relation' => $validated['guardian_relation'] ?? null,
-                    'guardian_job' => $validated['guardian_job'] ?? null,
-                ];
-                if ($photoValue !== null) {
-                    $studentPayload['photo'] = $photoValue;
+                if ($person->person_type === 'STUDENT') {
+                    $studentPayload = [
+                        'birth_place' => $validated['birth_place'] ?? null,
+                        'birth_date' => $birthDate,
+                        'religion' => $this->normalizeReligion($validated['religion'] ?? 'Islam'),
+                        'phone' => $validated['phone'] ?? null,
+                        'address' => $validated['address'] ?? null,
+                        'guardian_name' => $validated['guardian_name'] ?? null,
+                        'guardian_relation' => $validated['guardian_relation'] ?? null,
+                        'guardian_job' => $validated['guardian_job'] ?? null,
+                    ];
+                    if ($photoValue !== null) {
+                        $studentPayload['photo'] = $photoValue;
+                    }
+                    $person->studentProfile()->updateOrCreate(['person_id' => $person->id], $studentPayload);
+                } elseif ($person->person_type === 'TEACHER') {
+                    $teacherPayload = [
+                        'phone' => $validated['phone'] ?? null,
+                        'birth_place' => $validated['birth_place'] ?? null,
+                        'birth_date' => $birthDate,
+                        'education' => $validated['education'] ?? null,
+                        'address' => $validated['address'] ?? null,
+                    ];
+                    if ($photoValue !== null) {
+                        $teacherPayload['photo'] = $photoValue;
+                    }
+                    $person->teacherProfile()->updateOrCreate(['person_id' => $person->id], $teacherPayload);
+                } else {
+                    $staffPayload = [
+                        'phone' => $validated['phone'] ?? null,
+                    ];
+                    if (Schema::hasColumn('staff_profiles', 'photo')) {
+                        $staffPayload['birth_place'] = $validated['birth_place'] ?? null;
+                        $staffPayload['birth_date'] = $birthDate;
+                        $staffPayload['education'] = $validated['education'] ?? null;
+                        $staffPayload['address'] = $validated['address'] ?? null;
+                        if ($photoValue !== null) {
+                            $staffPayload['photo'] = $photoValue;
+                        }
+                    }
+                    $person->staffProfile()->updateOrCreate(['person_id' => $person->id], $staffPayload);
                 }
-                $person->studentProfile()->updateOrCreate(['person_id' => $person->id], $studentPayload);
-            } else {
-                $teacherPayload = [
-                    'phone' => $validated['phone'] ?? null,
-                    'birth_place' => $validated['birth_place'] ?? null,
-                    'birth_date' => $birthDate,
-                    'education' => $validated['education'] ?? null,
-                    'address' => $validated['address'] ?? null,
-                ];
-                if ($photoValue !== null) {
-                    $teacherPayload['photo'] = $photoValue;
-                }
-                $person->teacherProfile()->updateOrCreate(['person_id' => $person->id], $teacherPayload);
             }
 
             if ($user) {
@@ -281,19 +325,34 @@ class MobilePortalController extends Controller
             }
         });
 
-        $freshPerson = $person->fresh();
+        $freshPerson = $person?->fresh();
         $freshUser = $user?->fresh();
 
-        $this->syncBiodataToDatacenter($freshPerson, $freshUser, $validated, $birthDate);
+        if ($freshPerson) {
+            $this->syncBiodataToDatacenter($freshPerson, $freshUser, $validated, $birthDate);
+        } elseif ($freshUser) {
+            try {
+                DB::connection('datacenter')
+                    ->table('users')
+                    ->whereRaw('LOWER(email) = ?', [strtolower((string) $freshUser->email)])
+                    ->update([
+                        'name' => trim((string) $validated['full_name']),
+                        'updated_at' => now(),
+                    ]);
+            } catch (\Throwable) {
+            }
+        }
+
+        $caps = $this->resolvePortalCapabilities($freshPerson, $freshUser, $ctx['role']);
 
         return response()->json([
             'status' => 'ok',
+            'role' => $ctx['role'],
+            'capabilities' => $caps,
             'message' => 'Biodata & profil berhasil diperbarui.',
             'synced_at' => now('Asia/Jakarta')->format('H:i').' WIB',
-            'profile' => $this->buildDetailedProfile($freshPerson, $freshUser),
-            'portal' => $ctx['role'] === 'teacher'
-                ? $this->buildTeacherPortalPayload($freshPerson, $freshUser)
-                : $this->buildPortalPayload($freshPerson),
+            'profile' => $this->buildDetailedProfile($freshPerson, $freshUser, $caps),
+            'portal' => $this->buildDynamicPortalPayload($freshPerson, $freshUser, $ctx['role'], $caps),
         ]);
     }
 
@@ -313,11 +372,23 @@ class MobilePortalController extends Controller
 
         /** @var User $user */
         $user = $ctx['user'];
-        if (! Hash::check($validated['current_password'], $user->password)) {
+        if (! $this->verifyPasswordAgainstUserOrDatacenter($validated['current_password'], $user)) {
             return response()->json(['message' => 'Kata sandi saat ini tidak sesuai.'], 422);
         }
 
-        $user->update(['password' => Hash::make($validated['password'])]);
+        $newHash = Hash::make($validated['password']);
+        $user->update(['password' => $newHash]);
+
+        try {
+            DB::connection('datacenter')
+                ->table('users')
+                ->whereRaw('LOWER(email) = ?', [strtolower((string) $user->email)])
+                ->update([
+                    'password' => $newHash,
+                    'updated_at' => now(),
+                ]);
+        } catch (\Throwable) {
+        }
 
         return response()->json([
             'status' => 'ok',
@@ -327,24 +398,27 @@ class MobilePortalController extends Controller
 
     public function teacherPortal(Request $request): JsonResponse
     {
-        $ctx = $this->authenticateContext($request, 'teacher');
+        $ctx = $this->authenticateContext($request, ['teacher', 'admin']);
         if (! $ctx) {
-            return response()->json(['message' => 'Sesi guru tidak valid.'], 401);
+            return response()->json(['message' => 'Sesi pendidik tidak valid.'], 401);
         }
+
+        $caps = $this->resolvePortalCapabilities($ctx['person'], $ctx['user'], $ctx['role']);
 
         return response()->json([
             'status' => 'ok',
-            'role' => 'teacher',
+            'role' => $ctx['role'],
+            'capabilities' => $caps,
             'synced_at' => now('Asia/Jakarta')->format('H:i').' WIB',
-            'portal' => $this->buildTeacherPortalPayload($ctx['person'], $ctx['user']),
+            'portal' => $this->buildTeacherPortalPayload($ctx['person'], $ctx['user'], $caps),
         ]);
     }
 
     public function teacherSchedules(Request $request): JsonResponse
     {
-        $ctx = $this->authenticateContext($request, 'teacher');
+        $ctx = $this->authenticateContext($request, ['teacher', 'admin']);
         if (! $ctx) {
-            return response()->json(['message' => 'Sesi guru tidak valid.'], 401);
+            return response()->json(['message' => 'Sesi pendidik tidak valid.'], 401);
         }
 
         $result = $this->journalService->getSchedules(
@@ -379,9 +453,9 @@ class MobilePortalController extends Controller
 
     public function teacherSubjectMatrix(Request $request, string $code): JsonResponse
     {
-        $ctx = $this->authenticateContext($request, 'teacher');
+        $ctx = $this->authenticateContext($request, ['teacher', 'admin']);
         if (! $ctx) {
-            return response()->json(['message' => 'Sesi guru tidak valid.'], 401);
+            return response()->json(['message' => 'Sesi pendidik tidak valid.'], 401);
         }
 
         $scheduleId = $request->filled('schedule_id') ? (int) $request->integer('schedule_id') : null;
@@ -389,7 +463,7 @@ class MobilePortalController extends Controller
         return response()->json($this->journalService->getSubjectMatrix(
             $code,
             $scheduleId,
-            $ctx['user']?->id ?? $ctx['person']->id,
+            $ctx['user']?->id ?? $ctx['person']?->id ?? 1,
             $ctx['user'],
             [],
         ));
@@ -397,9 +471,9 @@ class MobilePortalController extends Controller
 
     public function teacherMeetingDetail(Request $request, string $code, int $meeting): JsonResponse
     {
-        $ctx = $this->authenticateContext($request, 'teacher');
+        $ctx = $this->authenticateContext($request, ['teacher', 'admin']);
         if (! $ctx) {
-            return response()->json(['message' => 'Sesi guru tidak valid.'], 401);
+            return response()->json(['message' => 'Sesi pendidik tidak valid.'], 401);
         }
 
         $scheduleId = $request->filled('schedule_id') ? (int) $request->integer('schedule_id') : null;
@@ -408,15 +482,15 @@ class MobilePortalController extends Controller
             $code,
             $meeting,
             $scheduleId,
-            $ctx['user']?->id ?? $ctx['person']->id,
+            $ctx['user']?->id ?? $ctx['person']?->id ?? 1,
         ));
     }
 
     public function teacherSaveMeeting(Request $request, string $code, int $meeting): JsonResponse
     {
-        $ctx = $this->authenticateContext($request, 'teacher');
+        $ctx = $this->authenticateContext($request, ['teacher', 'admin']);
         if (! $ctx) {
-            return response()->json(['message' => 'Sesi guru tidak valid.'], 401);
+            return response()->json(['message' => 'Sesi pendidik tidak valid.'], 401);
         }
 
         $validated = $request->validate([
@@ -435,7 +509,7 @@ class MobilePortalController extends Controller
             $code,
             $meeting,
             $validated,
-            $ctx['user']?->id ?? $ctx['person']->id,
+            $ctx['user']?->id ?? $ctx['person']?->id ?? 1,
         );
 
         return response()->json([
@@ -448,9 +522,9 @@ class MobilePortalController extends Controller
 
     public function teacherResetMeeting(Request $request, string $code, int $meeting): JsonResponse
     {
-        $ctx = $this->authenticateContext($request, 'teacher');
+        $ctx = $this->authenticateContext($request, ['teacher', 'admin']);
         if (! $ctx) {
-            return response()->json(['message' => 'Sesi guru tidak valid.'], 401);
+            return response()->json(['message' => 'Sesi pendidik tidak valid.'], 401);
         }
 
         $scheduleId = $request->filled('schedule_id') ? (int) $request->integer('schedule_id') : null;
@@ -465,9 +539,9 @@ class MobilePortalController extends Controller
 
     public function teacherStoreLabel(Request $request): JsonResponse
     {
-        $ctx = $this->authenticateContext($request, 'teacher');
+        $ctx = $this->authenticateContext($request, ['teacher', 'admin']);
         if (! $ctx) {
-            return response()->json(['message' => 'Sesi guru tidak valid.'], 401);
+            return response()->json(['message' => 'Sesi pendidik tidak valid.'], 401);
         }
 
         $validated = $request->validate([
@@ -477,7 +551,7 @@ class MobilePortalController extends Controller
         ]);
 
         $label = $this->journalService->createLabel(
-            $ctx['user']?->id ?? $ctx['person']->id,
+            $ctx['user']?->id ?? $ctx['person']?->id ?? 1,
             (int) $validated['schedule_id'],
             $validated['name'],
             $validated['severity'],
@@ -492,21 +566,21 @@ class MobilePortalController extends Controller
 
     public function teacherDestroyLabel(Request $request, JournalLabel $label): JsonResponse
     {
-        $ctx = $this->authenticateContext($request, 'teacher');
+        $ctx = $this->authenticateContext($request, ['teacher', 'admin']);
         if (! $ctx) {
-            return response()->json(['message' => 'Sesi guru tidak valid.'], 401);
+            return response()->json(['message' => 'Sesi pendidik tidak valid.'], 401);
         }
 
-        $this->journalService->deleteLabel($ctx['user']?->id ?? $ctx['person']->id, $label);
+        $this->journalService->deleteLabel($ctx['user']?->id ?? $ctx['person']?->id ?? 1, $label);
 
         return response()->json(['status' => 'ok', 'message' => 'Label berhasil dihapus.']);
     }
 
     public function teacherSyncLabels(Request $request, string $code, int $meeting): JsonResponse
     {
-        $ctx = $this->authenticateContext($request, 'teacher');
+        $ctx = $this->authenticateContext($request, ['teacher', 'admin']);
         if (! $ctx) {
-            return response()->json(['message' => 'Sesi guru tidak valid.'], 401);
+            return response()->json(['message' => 'Sesi pendidik tidak valid.'], 401);
         }
 
         $validated = $request->validate([
@@ -522,7 +596,7 @@ class MobilePortalController extends Controller
             isset($validated['schedule_id']) ? (int) $validated['schedule_id'] : null,
             (int) $validated['person_id'],
             $validated['label_ids'],
-            $ctx['user']?->id ?? $ctx['person']->id,
+            $ctx['user']?->id ?? $ctx['person']?->id ?? 1,
         );
 
         return response()->json([
@@ -534,9 +608,9 @@ class MobilePortalController extends Controller
 
     public function teacherLabelRecap(Request $request): JsonResponse
     {
-        $ctx = $this->authenticateContext($request, 'teacher');
+        $ctx = $this->authenticateContext($request, ['teacher', 'admin']);
         if (! $ctx) {
-            return response()->json(['message' => 'Sesi guru tidak valid.'], 401);
+            return response()->json(['message' => 'Sesi pendidik tidak valid.'], 401);
         }
 
         return response()->json($this->journalService->getLabelRecap(
@@ -548,9 +622,13 @@ class MobilePortalController extends Controller
 
     public function teacherDailyAttendance(Request $request): JsonResponse
     {
-        $ctx = $this->authenticateContext($request, 'teacher');
+        $ctx = $this->authenticateContext($request, ['teacher', 'staff', 'admin']);
         if (! $ctx) {
-            return response()->json(['message' => 'Sesi guru tidak valid.'], 401);
+            return response()->json(['message' => 'Sesi akun tidak valid.'], 401);
+        }
+
+        if (! $ctx['person']) {
+            return response()->json(['status' => 'ok', 'data' => []]);
         }
 
         $logs = Attendance::query()
@@ -815,88 +893,331 @@ class MobilePortalController extends Controller
         return asset('storage/'.ltrim($raw, '/'));
     }
 
-    private function resolveStudentByCredentials(string $identifier, string $password): ?Person
+    private function authenticateSingleDoorCredentials(string $identifier, string $password): ?array
     {
         $clean = strtolower(trim($identifier));
-        $student = Person::query()
-            ->with('studentProfile')
-            ->where('person_type', 'STUDENT')
-            ->where('status', 'ACTIVE')
-            ->where(function ($q) use ($identifier, $clean): void {
-                $q->where('identity_number', $identifier)
-                    ->orWhereHas('studentProfile', fn ($sp) => $sp->whereRaw('LOWER(sso_account) = ?', [$clean]));
-            })
+        if ($clean === '') {
+            return null;
+        }
+
+        $dcUser = $this->findDatacenterUserByIdentifier($clean);
+        $localUser = User::query()
+            ->whereRaw('LOWER(email) = ?', [$clean])
+            ->orWhereRaw('LOWER(TRIM(name)) = ?', [$clean])
             ->first();
 
-        if (! $student) {
+        $person = $this->resolvePersonForLogin($identifier, $clean, $dcUser);
+
+        if ($person && ! $dcUser) {
+            $dcUser = $this->resolveDatacenterUserForPerson($person);
+        }
+
+        if (! $localUser && $dcUser) {
+            $localUser = User::query()
+                ->whereRaw('LOWER(email) = ?', [strtolower(trim((string) $dcUser->email))])
+                ->first();
+        }
+        if (! $localUser && $person) {
+            $localUser = $this->resolveUserForPerson($person, $dcUser?->email ?? $clean);
+        }
+
+        $hasUserAccount = $localUser !== null || $dcUser !== null;
+        if ($hasUserAccount) {
+            $localMatch = $localUser && $localUser->password && Hash::check($password, (string) $localUser->password);
+            $dcMatch = $dcUser && ! empty($dcUser->password) && Hash::check($password, (string) $dcUser->password);
+
+            if (! $localMatch && ! $dcMatch) {
+                return null;
+            }
+
+            if ($dcUser && ($localUser === null || ($dcMatch && ! $localMatch))) {
+                $localUser = $this->syncLocalUserFromDatacenter($dcUser, $person);
+            }
+        } elseif (! $person || $person->person_type !== 'STUDENT') {
             return null;
         }
 
-        $user = $this->resolveUserForPerson($student);
-        if ($user && ! $this->verifyPasswordAgainstUserOrDatacenter($password, $user)) {
+        $role = match ($person?->person_type) {
+            'STUDENT' => 'student',
+            'TEACHER' => 'teacher',
+            'STAFF' => 'staff',
+            default => $localUser ? 'admin' : null,
+        };
+
+        if ($role === null) {
             return null;
         }
 
-        return $student;
+        return [
+            'person' => $person,
+            'user' => $localUser,
+            'dc_user' => $dcUser,
+            'role' => $role,
+        ];
     }
 
-    private function resolveStudentForGoogle(string $email): ?Person
+    private function resolveGoogleAccount(string $email): ?array
     {
         $clean = strtolower(trim($email));
         if ($clean === '') {
             return null;
         }
 
-        return Person::query()
-            ->where('person_type', 'STUDENT')
-            ->where('status', 'ACTIVE')
-            ->whereHas('studentProfile', fn ($sp) => $sp->whereRaw('LOWER(sso_account) = ?', [$clean]))
-            ->first();
+        $dcUser = $this->findDatacenterUserByIdentifier($clean);
+        $person = $this->resolvePersonForLogin($email, $clean, $dcUser);
+        $localUser = User::query()->whereRaw('LOWER(email) = ?', [$clean])->first();
+
+        if (! $localUser && $dcUser) {
+            $localUser = $this->syncLocalUserFromDatacenter($dcUser, $person);
+        }
+        if (! $localUser && $person) {
+            $localUser = $this->resolveUserForPerson($person, $clean);
+        }
+
+        $role = match ($person?->person_type) {
+            'STUDENT' => 'student',
+            'TEACHER' => 'teacher',
+            'STAFF' => 'staff',
+            default => $localUser ? 'admin' : null,
+        };
+
+        if ($role === null) {
+            return null;
+        }
+
+        return [
+            'person' => $person,
+            'user' => $localUser,
+            'dc_user' => $dcUser,
+            'role' => $role,
+        ];
     }
 
-    private function resolveTeacherForGoogle(string $email): ?Person
+    private function findDatacenterUserByIdentifier(string $clean): ?object
     {
-        $clean = strtolower(trim($email));
         if ($clean === '') {
             return null;
         }
 
-        return Person::query()
-            ->where('person_type', 'TEACHER')
-            ->where('status', 'ACTIVE')
-            ->whereHas('teacherProfile', fn ($q) => $q->whereRaw('LOWER(sso_account) = ?', [$clean]))
-            ->first();
+        try {
+            $dc = DB::connection('datacenter');
+
+            return $dc->table('users')
+                ->whereNull('deleted_at')
+                ->where('is_active', true)
+                ->where(function ($q) use ($clean): void {
+                    $q->whereRaw('LOWER(email) = ?', [$clean])
+                        ->orWhereRaw('LOWER(username) = ?', [$clean]);
+                })
+                ->first();
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
-    private function resolveTeacherByCredentials(string $identifier, string $password): ?Person
+    private function resolveDatacenterUserForPerson(Person $person): ?object
     {
-        $clean = strtolower(trim($identifier));
-        $teacher = Person::query()
-            ->with('teacherProfile')
-            ->where('person_type', 'TEACHER')
+        try {
+            $dc = DB::connection('datacenter');
+            $person->loadMissing(['studentProfile', 'teacherProfile', 'staffProfile']);
+
+            $email = strtolower(trim((string) (
+                $person->teacherProfile?->sso_account
+                ?? $person->studentProfile?->sso_account
+                ?? ($person->staffProfile?->sso_account ?? '')
+            )));
+
+            if ($email !== '') {
+                $byEmail = $dc->table('users')
+                    ->whereNull('deleted_at')
+                    ->where('is_active', true)
+                    ->whereRaw('LOWER(email) = ?', [$email])
+                    ->first();
+                if ($byEmail) {
+                    return $byEmail;
+                }
+            }
+
+            $dcPersonId = $this->resolveDatacenterPersonId($person);
+            if ($dcPersonId) {
+                $byPerson = $dc->table('users')
+                    ->whereNull('deleted_at')
+                    ->where('is_active', true)
+                    ->where('person_id', $dcPersonId)
+                    ->first();
+                if ($byPerson) {
+                    return $byPerson;
+                }
+            }
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return null;
+    }
+
+    private function resolvePersonForLogin(string $rawIdentifier, string $clean, ?object $dcUser = null): ?Person
+    {
+        $hasStaffSso = Schema::hasColumn('staff_profiles', 'sso_account');
+        $emailNeedle = strtolower(trim((string) ($dcUser?->email ?? $clean)));
+
+        $candidate = Person::query()
+            ->with(['studentProfile', 'teacherProfile', 'staffProfile'])
             ->where('status', 'ACTIVE')
-            ->where(function ($q) use ($identifier, $clean): void {
-                $q->where('identity_number', $identifier)
+            ->where(function ($q) use ($rawIdentifier, $clean, $emailNeedle, $hasStaffSso): void {
+                $q->where('identity_number', $rawIdentifier)
                     ->orWhereRaw('LOWER(TRIM(full_name)) = ?', [$clean])
-                    ->orWhereHas('teacherProfile', fn ($tp) => $tp->whereRaw('LOWER(sso_account) = ?', [$clean]));
+                    ->orWhereHas('studentProfile', fn ($sp) => $sp->whereRaw('LOWER(sso_account) = ?', [$emailNeedle]))
+                    ->orWhereHas('teacherProfile', fn ($tp) => $tp->whereRaw('LOWER(sso_account) = ?', [$emailNeedle]));
+                if ($hasStaffSso) {
+                    $q->orWhereHas('staffProfile', fn ($sf) => $sf->whereRaw('LOWER(sso_account) = ?', [$emailNeedle]));
+                }
             })
+            ->orderByRaw("CASE person_type WHEN 'STUDENT' THEN 1 WHEN 'TEACHER' THEN 2 ELSE 3 END")
             ->first();
 
-        if (! $teacher) {
-            return null;
+        if ($candidate) {
+            return $candidate;
         }
 
-        $user = $this->resolveUserForPerson($teacher, $clean);
+        if ($dcUser && ! empty($dcUser->person_id)) {
+            $detUuid = sprintf('01950000-0000-7000-8000-%012d', (int) $dcUser->person_id);
+            $byUuid = Person::query()
+                ->with(['studentProfile', 'teacherProfile', 'staffProfile'])
+                ->where('status', 'ACTIVE')
+                ->where('central_user_uuid', $detUuid)
+                ->first();
+            if ($byUuid) {
+                return $byUuid;
+            }
+
+            try {
+                $dc = DB::connection('datacenter');
+                $dcPerson = $dc->table('persons')
+                    ->where('id', (int) $dcUser->person_id)
+                    ->whereNull('deleted_at')
+                    ->first(['full_name', 'nik']);
+                $dcIds = array_values(array_filter([
+                    $dc->table('personnels')->where('person_id', (int) $dcUser->person_id)->whereNull('deleted_at')->value('niy'),
+                    $dc->table('personnels')->where('person_id', (int) $dcUser->person_id)->whereNull('deleted_at')->value('nip'),
+                    $dc->table('students')->where('person_id', (int) $dcUser->person_id)->whereNull('deleted_at')->value('nisn'),
+                    $dcPerson?->nik,
+                ]));
+                $dcName = strtolower(trim((string) ($dcPerson?->full_name ?? $dcUser->name ?? '')));
+
+                $fallbackPerson = Person::query()
+                    ->with(['studentProfile', 'teacherProfile', 'staffProfile'])
+                    ->where('status', 'ACTIVE')
+                    ->where(function ($q) use ($dcIds, $dcName): void {
+                        if ($dcIds !== []) {
+                            $q->whereIn('identity_number', $dcIds);
+                        }
+                        if ($dcName !== '') {
+                            $dcIds !== []
+                                ? $q->orWhereRaw('LOWER(TRIM(full_name)) = ?', [$dcName])
+                                : $q->whereRaw('LOWER(TRIM(full_name)) = ?', [$dcName]);
+                        }
+                    })
+                    ->first();
+
+                if ($fallbackPerson) {
+                    if ($fallbackPerson->person_type === 'STAFF' && $hasStaffSso && ! empty($dcUser->email)) {
+                        $fallbackPerson->staffProfile()->updateOrCreate(
+                            ['person_id' => $fallbackPerson->id],
+                            ['sso_account' => $dcUser->email],
+                        );
+                    }
+
+                    return $fallbackPerson;
+                }
+            } catch (\Throwable) {
+            }
+        }
+
+        return null;
+    }
+
+    private function syncLocalUserFromDatacenter(object $dcUser, ?Person $person = null): User
+    {
+        $email = trim((string) ($dcUser->email ?? ''));
+        $name = trim((string) ($person?->full_name ?? $dcUser->name ?? $dcUser->username ?? 'Pengguna SMK'));
+
+        $user = User::query()->whereRaw('LOWER(email) = ?', [strtolower($email)])->first();
         if (! $user) {
-            return null;
+            $user = User::query()->create([
+                'name' => $name,
+                'email' => $email,
+                'password' => (string) ($dcUser->password ?: Hash::make(Str::random(32))),
+            ]);
+        } else {
+            $updates = [];
+            if ($user->name !== $name && $name !== '') {
+                $updates['name'] = $name;
+            }
+            if (! empty($dcUser->password) && $user->password !== $dcUser->password) {
+                $updates['password'] = (string) $dcUser->password;
+            }
+            if ($updates !== []) {
+                $user->update($updates);
+            }
         }
 
-        return $this->verifyPasswordAgainstUserOrDatacenter($password, $user) ? $teacher : null;
+        $hasRole = RbacUserRole::query()->where('user_id', $user->id)->where('status', 'ACTIVE')->exists();
+        if (! $hasRole) {
+            $targetCode = 'GURU_PENGAMPU';
+            if ((bool) ($dcUser->is_admin ?? false)) {
+                $targetCode = 'SUPER_ADMIN';
+            } else {
+                $roleNames = $this->fetchDatacenterRoleNames((int) $dcUser->id);
+                if (collect($roleNames)->contains(fn (string $r): bool => str_contains($r, 'admin') || str_contains($r, 'operator'))) {
+                    $targetCode = 'SUPER_ADMIN';
+                } elseif (collect($roleNames)->contains(fn (string $r): bool => str_contains($r, 'kesiswaan') || str_contains($r, 'bk'))) {
+                    $targetCode = 'WAKA_KESISWAAN';
+                }
+            }
+
+            $rbacRole = RbacRole::query()->where('role_code', $targetCode)->first()
+                ?? RbacRole::query()->first();
+
+            if ($rbacRole) {
+                RbacUserRole::query()->firstOrCreate(
+                    ['user_id' => $user->id, 'rbac_role_id' => $rbacRole->id],
+                    ['unit_scope' => 'Semua Unit', 'status' => 'ACTIVE'],
+                );
+            }
+        }
+
+        return $user->fresh();
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function fetchDatacenterRoleNames(int $dcUserId): array
+    {
+        try {
+            $dc = DB::connection('datacenter');
+            $names = $dc->table('sys_auth_model_has_roles as mhr')
+                ->join('sys_auth_roles as r', 'r.id', '=', 'mhr.role_id')
+                ->where('mhr.model_id', $dcUserId)
+                ->pluck('r.name')
+                ->map(fn ($v) => strtolower((string) $v))
+                ->all();
+
+            return $names;
+        } catch (\Throwable) {
+            return [];
+        }
     }
 
     private function resolveUserForPerson(Person $person, ?string $fallbackEmail = null): ?User
     {
-        $ssoAccount = strtolower(trim((string) ($person->teacherProfile?->sso_account ?? $person->studentProfile?->sso_account ?? '')));
+        $person->loadMissing(['studentProfile', 'teacherProfile', 'staffProfile']);
+        $ssoAccount = strtolower(trim((string) (
+            $person->teacherProfile?->sso_account
+            ?? $person->studentProfile?->sso_account
+            ?? ($person->staffProfile?->sso_account ?? '')
+        )));
         $emailCandidate = $ssoAccount !== '' ? $ssoAccount : strtolower(trim((string) ($fallbackEmail ?? '')));
         $nameClean = strtolower(trim((string) $person->full_name));
 
@@ -940,9 +1261,10 @@ class MobilePortalController extends Controller
     }
 
     /**
-     * @return array{person: Person, user: ?User, role: string}|null
+     * @param  string|list<string>|null  $requiredRole
+     * @return array{person: ?Person, user: ?User, role: string}|null
      */
-    private function authenticateContext(Request $request, ?string $requiredRole = null): ?array
+    private function authenticateContext(Request $request, array|string|null $requiredRole = null): ?array
     {
         $auth = (string) $request->header('Authorization', '');
         if (! str_starts_with($auth, 'Bearer ')) {
@@ -965,7 +1287,11 @@ class MobilePortalController extends Controller
         }
 
         $decoded = json_decode((string) $this->base64UrlDecode($encodedPayload), true);
-        if (! is_array($decoded) || empty($decoded['person_id']) || empty($decoded['exp'])) {
+        if (! is_array($decoded) || empty($decoded['exp'])) {
+            return null;
+        }
+
+        if (empty($decoded['person_id']) && empty($decoded['user_id'])) {
             return null;
         }
 
@@ -974,23 +1300,40 @@ class MobilePortalController extends Controller
         }
 
         $role = strtolower((string) ($decoded['role'] ?? 'student'));
-        if ($requiredRole !== null && $role !== strtolower($requiredRole)) {
-            return null;
+        if ($requiredRole !== null) {
+            $allowed = is_array($requiredRole)
+                ? array_map('strtolower', $requiredRole)
+                : [strtolower($requiredRole)];
+            if (! in_array($role, $allowed, true)) {
+                return null;
+            }
         }
 
-        $personType = $decoded['person_type'] ?? ($role === 'teacher' ? 'TEACHER' : 'STUDENT');
-        $person = Person::query()
-            ->where('person_type', $personType)
-            ->where('status', 'ACTIVE')
-            ->find((int) $decoded['person_id']);
+        $person = null;
+        if (! empty($decoded['person_id'])) {
+            $defaultType = match ($role) {
+                'teacher' => 'TEACHER',
+                'staff' => 'STAFF',
+                default => 'STUDENT',
+            };
+            $personType = $decoded['person_type'] ?? $defaultType;
+            $person = Person::query()
+                ->where('person_type', $personType)
+                ->where('status', 'ACTIVE')
+                ->find((int) $decoded['person_id']);
 
-        if (! $person) {
-            return null;
+            if (! $person) {
+                return null;
+            }
         }
 
         $user = ! empty($decoded['user_id'])
             ? User::query()->find((int) $decoded['user_id'])
-            : $this->resolveUserForPerson($person);
+            : ($person ? $this->resolveUserForPerson($person) : null);
+
+        if (! $person && ! $user) {
+            return null;
+        }
 
         return [
             'person' => $person,
@@ -1004,14 +1347,14 @@ class MobilePortalController extends Controller
         return $this->authenticateContext($request, 'student')['person'] ?? null;
     }
 
-    private function issueToken(Person $person, string $role = 'student', ?int $userId = null): string
+    private function issueToken(?Person $person, string $role = 'student', ?int $userId = null): string
     {
         $payload = [
-            'person_id' => $person->id,
+            'person_id' => $person?->id,
             'user_id' => $userId,
-            'identity_number' => $person->identity_number,
+            'identity_number' => $person?->identity_number ?? 'USER-'.$userId,
             'role' => $role,
-            'person_type' => $person->person_type,
+            'person_type' => $person?->person_type ?? strtoupper($role),
             'exp' => now()->addDays(30)->timestamp,
         ];
         $encoded = $this->base64UrlEncode((string) json_encode($payload));
@@ -1020,6 +1363,180 @@ class MobilePortalController extends Controller
         );
 
         return $encoded.'.'.$sig;
+    }
+
+    private function buildAuthSuccessResponse(
+        ?Person $person,
+        ?User $user,
+        string $role,
+        ?object $dcUser = null,
+        bool $includeToken = true,
+    ): JsonResponse {
+        $caps = $this->resolvePortalCapabilities($person, $user, $role, $dcUser);
+        $portal = $this->buildDynamicPortalPayload($person, $user, $role, $caps);
+
+        $response = [
+            'status' => 'ok',
+            'role' => $role,
+            'capabilities' => $caps,
+            'synced_at' => now('Asia/Jakarta')->format('H:i').' WIB',
+            'portal' => $portal,
+        ];
+
+        if ($includeToken) {
+            $response['token'] = $this->issueToken($person, $role, $user?->id);
+        }
+
+        return response()->json($response);
+    }
+
+    /**
+     * Susun hak akses & tampilan dinamis berdasarkan peran RBAC, posisi jabatan, dan jenis civitas.
+     *
+     * @return array<string, mixed>
+     */
+    private function resolvePortalCapabilities(
+        ?Person $person,
+        ?User $user,
+        string $role,
+        ?object $dcUser = null,
+    ): array {
+        $roleCodes = [];
+        $roleNames = [];
+        $permissions = [];
+
+        if ($user) {
+            $assignments = RbacUserRole::query()
+                ->with('role:id,role_code,role_name,permissions_json')
+                ->where('user_id', $user->id)
+                ->where('status', 'ACTIVE')
+                ->get();
+
+            foreach ($assignments as $asg) {
+                if (! $asg->role) {
+                    continue;
+                }
+                if ($asg->role->role_code) {
+                    $roleCodes[] = strtoupper(trim((string) $asg->role->role_code));
+                }
+                if ($asg->role->role_name) {
+                    $roleNames[] = trim((string) $asg->role->role_name);
+                }
+                foreach ((array) ($asg->role->permissions_json ?? []) as $perm) {
+                    $permissions[] = strtolower(trim((string) $perm));
+                }
+            }
+        }
+
+        $isAdmin = $role === 'admin'
+            || (bool) ($dcUser?->is_admin ?? false)
+            || in_array('SUPER_ADMIN', $roleCodes, true)
+            || in_array('SYS_ADMIN', $roleCodes, true)
+            || in_array('ADMIN_PUSAT', $roleCodes, true);
+
+        $teacherTitle = strtolower(trim((string) ($person?->teacherProfile?->role_title ?? '')));
+        $teacherSubject = strtolower(trim((string) ($person?->teacherProfile?->main_subject ?? '')));
+        $staffPosition = strtolower(trim((string) ($person?->staffProfile?->position_title ?? '')));
+        $staffUnit = strtolower(trim((string) ($person?->staffProfile?->work_unit ?? '')));
+
+        $isBk = str_contains($teacherTitle, 'bk')
+            || str_contains($teacherTitle, 'konselor')
+            || str_contains($teacherSubject, 'bimbingan konseling')
+            || in_array('WAKA_KESISWAAN', $roleCodes, true);
+
+        $isLeader = str_contains($teacherTitle, 'kepala')
+            || str_contains($teacherTitle, 'waka')
+            || str_contains($teacherTitle, 'kaprog');
+
+        $isTuOrOps = str_contains($staffPosition, 'tata usaha')
+            || str_contains($staffPosition, 'operator')
+            || str_contains($staffUnit, 'tata usaha')
+            || str_contains($staffUnit, 'sistem informasi');
+
+        $hasPermPrefix = static fn (string $prefix): bool => collect($permissions)
+            ->contains(fn (string $p): bool => str_starts_with($p, $prefix));
+
+        $badges = [];
+        if ($role === 'student') {
+            $badges[] = 'Siswa / Wali';
+        } elseif ($role === 'teacher') {
+            $badges[] = $person?->teacherProfile?->role_title ?: 'Guru Pengampu';
+            if ($isBk) {
+                $badges[] = 'Konselor BK';
+            }
+            if ($isAdmin) {
+                $badges[] = 'Admin Sistem';
+            }
+        } elseif ($role === 'staff') {
+            $badges[] = $person?->staffProfile?->position_title ?: 'Staf Tendik';
+            if ($isAdmin) {
+                $badges[] = 'Operator / Admin';
+            }
+        } else {
+            $badges[] = $roleNames[0] ?? 'Administrator Pusat';
+        }
+
+        $roleLabel = match ($role) {
+            'student' => 'Siswa / Wali Santri',
+            'teacher' => $person?->teacherProfile?->role_title ?: ($roleNames[0] ?? 'Guru & Pendidik'),
+            'staff' => $person?->staffProfile?->position_title ?: ($roleNames[0] ?? 'Staf & Tendik'),
+            default => $roleNames[0] ?? 'Administrator Pusat',
+        };
+
+        return [
+            'role' => $role,
+            'role_label' => $roleLabel,
+            'role_badges' => array_values(array_unique(array_filter($badges))),
+            'is_student' => $role === 'student',
+            'is_teacher' => $role === 'teacher',
+            'is_staff' => $role === 'staff',
+            'is_admin' => $isAdmin,
+            'can_view_teaching_journals' => $role === 'teacher' || $isAdmin || $hasPermPrefix('presensi.mapel'),
+            'can_view_label_recap' => $role === 'teacher' || $isAdmin || $isBk || $hasPermPrefix('presensi.mapel'),
+            'can_view_gate_attendance' => $person !== null,
+            'can_view_school_analytics' => $role === 'admin' || $role === 'staff' || $isAdmin || $isLeader || $isBk,
+            'can_view_live_gate_feed' => $role === 'admin' || $role === 'staff' || $isAdmin || $isBk || $isLeader || $hasPermPrefix('presensi.monitoring'),
+            'can_manage_permits' => $role === 'admin' || $isAdmin || $isBk || $isLeader || $hasPermPrefix('kesiswaan.persetujuan_bk') || ($role === 'staff' && $isTuOrOps),
+            'can_edit_biodata' => true,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $caps
+     * @return array<string, mixed>
+     */
+    private function buildDynamicPortalPayload(
+        ?Person $person,
+        ?User $user,
+        string $role,
+        array $caps,
+    ): array {
+        if ($role === 'student' && $person) {
+            $payload = $this->buildPortalPayload($person);
+            $payload['capabilities'] = $caps;
+
+            return $payload;
+        }
+
+        if ($role === 'teacher' && $person) {
+            $payload = $this->buildTeacherPortalPayload($person, $user, $caps);
+            if (
+                ($caps['can_view_school_analytics'] ?? false)
+                || ($caps['can_view_live_gate_feed'] ?? false)
+                || ($caps['can_manage_permits'] ?? false)
+            ) {
+                $ops = $this->buildOperationsPortalPayload($person, $user, $role, $caps);
+                $payload['operations'] = [
+                    'school_summary' => $ops['school_summary'],
+                    'live_gate_feed' => $ops['live_gate_feed'],
+                    'pending_permissions' => $ops['pending_permissions'],
+                ];
+            }
+
+            return $payload;
+        }
+
+        return $this->buildOperationsPortalPayload($person, $user, $role, $caps);
     }
 
     private function signingKey(): string
@@ -1892,12 +2409,36 @@ class MobilePortalController extends Controller
     }
 
     /**
-     * Susun detail lengkap biodata siswa atau guru sesuai web.
+     * Susun detail lengkap biodata siswa, guru, staf, atau admin sesuai web.
      *
+     * @param  array<string, mixed>|null  $caps
      * @return array<string, mixed>
      */
-    private function buildDetailedProfile(Person $person, ?User $user): array
+    private function buildDetailedProfile(?Person $person, ?User $user, ?array $caps = null): array
     {
+        if (! $person) {
+            return [
+                'person_type' => 'ADMIN',
+                'full_name' => $user?->name ?? 'Administrator',
+                'identity_number' => 'ADMIN-SSO',
+                'gender' => 'L',
+                'unit_placement' => 'Semua Unit',
+                'role_label' => $caps['role_label'] ?? 'Administrator Pusat',
+                'birth_place' => '',
+                'birth_date' => '',
+                'education' => '',
+                'employment_status' => 'Administrator Sistem',
+                'main_subject' => '',
+                'role_title' => $caps['role_label'] ?? 'Administrator Pusat',
+                'phone' => $user?->phone ?? '',
+                'address' => 'SMK Al-Mujtama\' Pamekasan',
+                'bio' => $user?->bio ?? '',
+                'sso_account' => $user?->email ?? '',
+                'rfid_uid' => 'TIDAK-TERIKAT',
+                'photo_url' => $this->resolvePhotoUrl($user?->avatar_path),
+            ];
+        }
+
         $dc = $this->loadDatacenterBiodataFallback($person);
 
         if ($person->person_type === 'STUDENT') {
@@ -1932,6 +2473,33 @@ class MobilePortalController extends Controller
             ];
         }
 
+        if ($person->person_type === 'STAFF') {
+            $person->load(['staffProfile', 'activeRfidCredential']);
+            $sf = $person->staffProfile;
+            $hasExt = Schema::hasColumn('staff_profiles', 'photo');
+            $gender = $this->normalizeGender($person->gender ?: ($dc['gender_code'] ?? null), $person->unit_placement);
+
+            return [
+                'person_type' => 'STAFF',
+                'full_name' => $this->firstNonEmpty($person->full_name, $dc['full_name'] ?? null) ?: '-',
+                'identity_number' => $person->identity_number ?? '-',
+                'gender' => $gender,
+                'unit_placement' => $person->unit_placement ?: ($gender === 'P' ? 'Putri' : 'Putra'),
+                'birth_place' => $this->firstNonEmpty($hasExt ? ($sf?->birth_place ?? null) : null, $dc['birth_place'] ?? null),
+                'birth_date' => $this->formatIsoDate(($hasExt ? ($sf?->birth_date ?? null) : null) ?: ($dc['birth_date'] ?? null)),
+                'education' => $hasExt ? ($sf?->education ?? '') : '',
+                'employment_status' => $hasExt ? ($sf?->employment_status ?? 'Staf Yayasan') : 'Staf Yayasan',
+                'main_subject' => $sf?->work_unit ?? 'Tata Usaha & Operasional SMK',
+                'role_title' => $sf?->position_title ?? 'Staf Kependidikan',
+                'phone' => $this->firstNonEmpty($sf?->phone, $user?->phone, $dc['phone'] ?? null),
+                'address' => $this->firstNonEmpty($hasExt ? ($sf?->address ?? null) : null, $dc['address'] ?? null),
+                'bio' => $user?->bio ?? '',
+                'sso_account' => $this->firstNonEmpty($hasExt ? ($sf?->sso_account ?? null) : null, $user?->email, $dc['email'] ?? null),
+                'rfid_uid' => $person->activeRfidCredential?->credential_value ?? 'BELUM-TAUT',
+                'photo_url' => $this->resolvePhotoUrl(($hasExt ? ($sf?->photo ?? null) : null) ?? $user?->avatar_path),
+            ];
+        }
+
         $person->load(['teacherProfile', 'activeRfidCredential']);
         $tp = $person->teacherProfile;
         $gender = $this->normalizeGender($person->gender ?: ($dc['gender_code'] ?? null), $person->unit_placement);
@@ -1960,10 +2528,15 @@ class MobilePortalController extends Controller
     /**
      * Bangun payload portal nyata untuk guru langsung dari database SMK Pro.
      *
+     * @param  array<string, mixed>  $caps
      * @return array<string, mixed>
      */
-    private function buildTeacherPortalPayload(Person $teacher, ?User $user = null): array
+    private function buildTeacherPortalPayload(?Person $teacher, ?User $user = null, array $caps = []): array
     {
+        if (! $teacher) {
+            return $this->buildOperationsPortalPayload(null, $user, 'admin', $caps);
+        }
+
         $teacher->load(['teacherProfile', 'activeRfidCredential.device']);
         $tp = $teacher->teacherProfile;
         $dc = $this->loadDatacenterBiodataFallback($teacher);
@@ -2043,6 +2616,7 @@ class MobilePortalController extends Controller
         $teacherGender = $this->normalizeGender($teacher->gender ?: ($dc['gender_code'] ?? null), $teacher->unit_placement);
 
         return [
+            'capabilities' => $caps,
             'teacher' => [
                 'id' => $teacher->id,
                 'nip' => $teacher->identity_number ?? '-',
@@ -2067,6 +2641,254 @@ class MobilePortalController extends Controller
             'weekly_schedule' => $formattedSchedules,
             'gate_logs' => $gateLogs,
             'total_classes' => $schedules->count(),
+            'academic_year' => $activeYear?->name ?? '2026/2027',
+            'semester' => ucfirst(strtolower($activeSem?->name ?? 'Ganjil')),
+            'institution_name' => $instName,
+            'institution_address' => 'Pamekasan, Jawa Timur',
+        ];
+    }
+
+    /**
+     * Bangun payload dinamis untuk peran Staf/Tendik & Admin/Pimpinan dari database SMK Pro.
+     *
+     * @param  array<string, mixed>  $caps
+     * @return array<string, mixed>
+     */
+    private function buildOperationsPortalPayload(
+        ?Person $person,
+        ?User $user,
+        string $role,
+        array $caps = [],
+    ): array {
+        $activeYear = AcademicYear::query()->where('is_active', true)->first()
+            ?? AcademicYear::query()->latest('id')->first();
+        $activeSem = Semester::query()->where('is_active', true)->first()
+            ?? Semester::query()->latest('id')->first();
+        $instName = (string) (SystemSetting::query()->where('setting_key', 'app_name')->value('setting_value') ?: 'SMK Al-Mujtama\'');
+
+        $todayWibStr = now('Asia/Jakarta')->toDateString();
+
+        $totalStudents = Person::query()->where('person_type', 'STUDENT')->where('status', 'ACTIVE')->count();
+        $totalTeachers = Person::query()->where('person_type', 'TEACHER')->where('status', 'ACTIVE')->count();
+        $totalStaff = Person::query()->where('person_type', 'STAFF')->where('status', 'ACTIVE')->count();
+        $activeClasses = SchoolClass::query()->where('status', 'ACTIVE')->count();
+        $activeGates = AttendanceDevice::query()->where('status', 'ACTIVE')->count();
+
+        $todayAttendances = Attendance::query()
+            ->join('people as p', 'p.id', '=', 'attendances.person_id')
+            ->whereDate('attendances.attendance_date', $todayWibStr)
+            ->get(['p.person_type', 'attendances.attendance_status']);
+
+        $presentStudentsToday = $todayAttendances
+            ->where('person_type', 'STUDENT')
+            ->whereIn('attendance_status', ['PRESENT', 'LATE', 'AUTO', 'OFFICIAL_DUTY'])
+            ->count();
+        $lateStudentsToday = $todayAttendances
+            ->where('person_type', 'STUDENT')
+            ->where('attendance_status', 'LATE')
+            ->count();
+        $presentTeachersToday = $todayAttendances
+            ->where('person_type', 'TEACHER')
+            ->whereIn('attendance_status', ['PRESENT', 'LATE', 'AUTO', 'OFFICIAL_DUTY'])
+            ->count();
+
+        $totalTapsToday = AttendanceEvent::query()
+            ->whereDate('event_time', $todayWibStr)
+            ->count();
+
+        $pendingPermitsCount = AttendancePermission::query()->where('status', 'SUBMITTED')->count();
+        $approvedPermitsCount = AttendancePermission::query()->where('status', 'APPROVED')->count();
+
+        $studentRule = AttendanceRule::query()
+            ->where('person_type', 'STUDENT')
+            ->where('status', 'ACTIVE')
+            ->first();
+        $checkInWindow = $studentRule
+            ? substr((string) $studentRule->min_check_in, 0, 5).' – '.substr((string) ($studentRule->tolerance_end ?: $studentRule->on_time_end), 0, 5).' WIB'
+            : '06:30 – 07:15 WIB';
+
+        $liveGateFeed = [];
+        if ($caps['can_view_live_gate_feed'] ?? true) {
+            $liveGateFeed = AttendanceEvent::query()
+                ->with([
+                    'person:id,full_name,person_type,unit_placement',
+                    'person.activeClassEnrollment:id,person_id,class_id',
+                    'person.activeClassEnrollment.schoolClass:id,class_name',
+                    'device:id,device_name',
+                ])
+                ->orderByDesc('event_time')
+                ->orderByDesc('id')
+                ->limit(25)
+                ->get()
+                ->map(function (AttendanceEvent $ev): array {
+                    $p = $ev->person;
+                    $typeLabel = match ($p?->person_type) {
+                        'STUDENT' => 'Siswa',
+                        'TEACHER' => 'Guru',
+                        'STAFF' => 'Staf',
+                        default => 'Civitas',
+                    };
+                    $unitOrClass = $p?->activeClassEnrollment?->schoolClass?->class_name
+                        ?: ('Unit '.($p?->unit_placement ?? 'SMK'));
+
+                    return [
+                        'id' => $ev->id,
+                        'person_name' => $p?->full_name ?? 'Civitas SMK',
+                        'person_type_label' => $typeLabel,
+                        'unit_or_class' => $unitOrClass,
+                        'device_name' => $ev->device?->device_name ?? 'Gerbang Utama',
+                        'event_type' => $ev->event_type === 'CHECK_OUT' ? 'Pulang' : 'Masuk',
+                        'validation_status' => $ev->validation_status ?: 'VALID',
+                        'time_wib' => $ev->event_time
+                            ? $ev->event_time->timezone('Asia/Jakarta')->format('H:i:s').' WIB'
+                            : '-',
+                        'date_label' => $ev->event_time
+                            ? $ev->event_time->timezone('Asia/Jakarta')->locale('id')->translatedFormat('d M Y')
+                            : '-',
+                    ];
+                })
+                ->values()
+                ->all();
+        }
+
+        $hasAttachmentCols = AttendancePermissionService::hasAttachmentColumns();
+        $pendingPermissions = [];
+        if ($caps['can_manage_permits'] ?? false) {
+            $pendingPermissions = AttendancePermission::query()
+                ->with([
+                    'permissionType:id,name',
+                    'persons:id,full_name',
+                    'persons.activeClassEnrollment:id,person_id,class_id',
+                    'persons.activeClassEnrollment.schoolClass:id,class_name',
+                ])
+                ->orderByRaw("CASE status WHEN 'SUBMITTED' THEN 0 WHEN 'DRAFT' THEN 1 ELSE 2 END")
+                ->orderByDesc('start_at')
+                ->orderByDesc('id')
+                ->limit(25)
+                ->get()
+                ->map(function (AttendancePermission $prm) use ($hasAttachmentCols): array {
+                    $firstStudent = $prm->persons->first();
+                    $s = $prm->start_at?->format('d/m/Y') ?? '-';
+                    $e = $prm->end_at?->format('d/m/Y') ?? $s;
+                    $attName = $hasAttachmentCols ? ($prm->attachment_name ?: null) : null;
+                    $attUrl = $hasAttachmentCols ? AttendancePermissionService::mobileAttachmentUrl($prm) : null;
+                    $ext = strtolower((string) pathinfo((string) (($prm->attachment_path ?? '') ?: $attName), PATHINFO_EXTENSION));
+
+                    return [
+                        'id' => $prm->id,
+                        'code' => $prm->permission_code ?? ('PRZ-'.$prm->id),
+                        'student_name' => $firstStudent?->full_name ?? 'Siswa',
+                        'class_name' => $firstStudent?->activeClassEnrollment?->schoolClass?->class_name ?? '-',
+                        'type_name' => $prm->permissionType?->name ?? $prm->title,
+                        'date_range' => $s === $e ? $s : "$s - $e",
+                        'reason' => $prm->reason ?: '-',
+                        'status' => $prm->status ?: 'SUBMITTED',
+                        'attachment_name' => $attName,
+                        'attachment_url' => $attUrl,
+                        'attachment_is_image' => in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true),
+                    ];
+                })
+                ->values()
+                ->all();
+        }
+
+        $personalGateLogs = [];
+        $todayStatus = $role === 'admin' ? 'Administrator Sistem' : 'Belum Tap Gerbang';
+        $todayTimeWib = $role === 'admin' ? 'Aktif Online' : '--:--:-- WIB';
+
+        if ($person) {
+            $person->load(['staffProfile', 'teacherProfile', 'activeRfidCredential']);
+            $ownAttendances = Attendance::query()
+                ->with(['firstCheckInEvent.device:id,device_name'])
+                ->where('person_id', $person->id)
+                ->orderByDesc('attendance_date')
+                ->limit(15)
+                ->get();
+
+            $todayOwn = $ownAttendances->first(fn (Attendance $a): bool => $a->attendance_date?->toDateString() === $todayWibStr);
+            $todayStatus = match (strtoupper((string) ($todayOwn?->attendance_status ?? ''))) {
+                'PRESENT', 'AUTO' => 'Hadir Tepat Waktu',
+                'OFFICIAL_DUTY' => 'Tugas Luar',
+                'LATE' => 'Terlambat',
+                'IZIN', 'LEAVE', 'EXCUSED', 'PERMISSION' => 'Izin',
+                'SAKIT', 'SICK' => 'Sakit',
+                'ALPHA', 'ABSENT' => 'Tidak Hadir',
+                default => 'Belum Tap Gerbang',
+            };
+            $todayTimeWib = $todayOwn?->first_check_in_at
+                ? $todayOwn->first_check_in_at->timezone('Asia/Jakarta')->format('H:i:s').' WIB'
+                : '--:--:-- WIB';
+
+            $personalGateLogs = $ownAttendances->map(fn (Attendance $att): array => [
+                'date_label' => $att->attendance_date?->locale('id')->translatedFormat('l, d M Y') ?? '-',
+                'day_number' => (int) ($att->attendance_date?->day ?? 1),
+                'status' => match ($att->attendance_status) {
+                    'LATE' => 'terlambat',
+                    'IZIN', 'LEAVE', 'EXCUSED' => 'izin',
+                    'SAKIT', 'SICK' => 'sakit',
+                    'ALPHA', 'ABSENT' => 'alpa',
+                    default => 'hadir',
+                },
+                'tap_in_wib' => $att->first_check_in_at
+                    ? $att->first_check_in_at->timezone('Asia/Jakarta')->format('H:i:s').' WIB'
+                    : '-',
+                'tap_out_wib' => $att->last_check_out_at
+                    ? $att->last_check_out_at->timezone('Asia/Jakarta')->format('H:i:s').' WIB'
+                    : '-',
+                'gate_name' => $att->firstCheckInEvent?->device?->device_name ?? 'Gerbang Utama',
+                'note' => $att->notes ?: 'Tercatat otomatis oleh sistem gerbang SMK Pro',
+            ])->values()->all();
+        }
+
+        $detailed = $this->buildDetailedProfile($person, $user, $caps);
+        $sf = $person?->staffProfile;
+        $hasStaffExt = $person && $person->person_type === 'STAFF' && Schema::hasColumn('staff_profiles', 'photo');
+
+        return [
+            'capabilities' => $caps,
+            'profile' => [
+                'id' => $person?->id ?? ($user?->id ?? 0),
+                'name' => $detailed['full_name'],
+                'nip' => $detailed['identity_number'],
+                'email' => $detailed['sso_account'],
+                'username' => $user?->name ?? '',
+                'gender' => $detailed['gender'],
+                'unit' => $detailed['unit_placement'],
+                'role_label' => $caps['role_label'] ?? 'Operasional Sekolah',
+                'position_title' => $sf?->position_title ?? ($detailed['role_title'] ?? 'Administrator'),
+                'work_unit' => $sf?->work_unit ?? ($detailed['main_subject'] ?: 'Manajemen Pusat'),
+                'campus_location' => $sf?->campus_location ?? ($person ? 'Unit SMK '.$person->unit_placement : 'Semua Unit SMK'),
+                'phone' => $detailed['phone'],
+                'address' => $detailed['address'],
+                'birth_place' => $detailed['birth_place'],
+                'birth_date' => $detailed['birth_date'],
+                'education' => $hasStaffExt ? ($sf?->education ?? '') : ($detailed['education'] ?? ''),
+                'rfid_uid' => $detailed['rfid_uid'],
+                'today_status' => $todayStatus,
+                'today_time_wib' => $todayTimeWib,
+                'photo_url' => $detailed['photo_url'],
+                'has_person_record' => $person !== null,
+            ],
+            'school_summary' => [
+                'total_students' => $totalStudents,
+                'present_students_today' => $presentStudentsToday,
+                'late_students_today' => $lateStudentsToday,
+                'total_teachers' => $totalTeachers,
+                'present_teachers_today' => $presentTeachersToday,
+                'total_staff' => $totalStaff,
+                'active_classes' => $activeClasses,
+                'pending_permits' => $pendingPermitsCount,
+                'approved_permits' => $approvedPermitsCount,
+                'total_taps_today' => $totalTapsToday,
+                'active_gates' => $activeGates,
+                'check_in_window' => $checkInWindow,
+                'academic_year' => $activeYear?->name ?? '2026/2027',
+                'semester' => ucfirst(strtolower($activeSem?->name ?? 'Ganjil')),
+                'institution_name' => $instName,
+            ],
+            'gate_logs' => $personalGateLogs,
+            'live_gate_feed' => $liveGateFeed,
+            'pending_permissions' => $pendingPermissions,
             'academic_year' => $activeYear?->name ?? '2026/2027',
             'semester' => ucfirst(strtolower($activeSem?->name ?? 'Ganjil')),
             'institution_name' => $instName,

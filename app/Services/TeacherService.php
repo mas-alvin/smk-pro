@@ -44,6 +44,7 @@ class TeacherService
                 'tp.phone',
                 'tp.sso_account',
                 'tp.cross_campus',
+                'tp.photo',
             ])
             ->where('p.person_type', 'TEACHER')
             ->orderByRaw("CASE WHEN p.status = 'ACTIVE' THEN 0 ELSE 1 END")
@@ -66,7 +67,7 @@ class TeacherService
         return [
             'paginator' => $query->paginate($clampedPerPage),
             'summary' => $this->getSummary(),
-            'selected_columns' => Person::TEACHER_LIST_COLUMNS,
+            'selected_columns' => [...Person::TEACHER_LIST_COLUMNS, 'teacher_profiles.photo'],
         ];
     }
 
