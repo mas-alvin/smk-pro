@@ -1,39 +1,18 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Head } from '@inertiajs/react';
 import {
-    AlertTriangle,
-    ArrowLeft,
-    Calendar,
-    CheckCircle2,
-    ChevronLeft,
-    ChevronRight,
-    Clock,
-    CreditCard,
-    FileText,
-    LogIn,
-    LogOut,
-    Maximize2,
-    Megaphone,
-    Minimize2,
-    Radio,
-    Sparkles,
-    Timer,
-    UserCheck,
-    Users,
-    UserX,
+    AlertTriangle, Calendar, ChevronLeft, ChevronRight, Clock, FileText, Info, LogIn, LogOut,
+    Megaphone, Radio, ScanLine, ShieldCheck, Timer, UserCheck, Users, UserX,
 } from 'lucide-react';
-import { Badge, Button } from '../../components/ui';
+import { createTapQueue, sendGateTap } from '../../utils/tapQueue';
+import '../../../css/scan-timeline.css';
 
 function pad2(n) {
     return String(Math.max(0, Math.floor(n))).padStart(2, '0');
 }
 
 function getInitials(name) {
-    const parts = String(name || 'S').trim().split(/\s+/);
-    if (parts.length >= 2) {
-        return (parts[0][0] + parts[1][0]).toUpperCase();
-    }
-    return String(name || 'S').slice(0, 2).toUpperCase();
+    return String(name || 'S').trim().charAt(0).toUpperCase();
 }
 
 function formatIndoDate(date) {
@@ -172,37 +151,21 @@ function computeCountdown(now, schedule) {
         };
     }
 
-    if (maxIn && now <= maxIn) {
+    if (minOut ? now < minOut : maxIn && now <= maxIn) {
         const startLate = hasTolerance ? tolEnd : onTimeEnd;
         const startLateStr = hasTolerance ? tolEndStr : onTimeEndStr;
-        const diff = maxIn - now;
+        const end = minOut || maxIn;
         return {
             phaseKey: 'CHECK_IN_LATE',
             tone: 'amber',
             title: 'CHECK IN TERLAMBAT',
-            target: `${shortTime(startLateStr)} – ${shortTime(maxInStr)}`,
-            hms: formatDiffHMS(diff),
-            progress: computePhaseProgress(startLate, maxIn, now),
-            note: `Tap masuk lewat pukul ${shortTime(startLateStr)} tercatat Terlambat hingga batas akhir ${shortTime(maxInStr)} WIB.`,
-            nextLabel: `Menunggu Check-Out (Buka ${shortTime(minOutStr)})`,
+            target: `${shortTime(startLateStr)} – ${shortTime(minOutStr)}`,
+            hms: formatDiffHMS(end - now),
+            progress: computePhaseProgress(startLate, end, now),
+            note: `Tap masuk lewat pukul ${shortTime(startLateStr)} tercatat Terlambat. Masih diterima sampai check-out dibuka pukul ${shortTime(minOutStr)} WIB.`,
+            nextLabel: `Waktu Check-Out (${shortTime(minOutStr)}–${shortTime(maxOutStr)})`,
             timelineCaption: 'Status saat ini: Check-In Terlambat — menampilkan siswa yang tap terlambat.',
             badge: 'TERLAMBAT',
-        };
-    }
-
-    if (minOut && now < minOut) {
-        const floor = maxIn || tolEnd || onTimeEnd || minIn;
-        return {
-            phaseKey: 'WAIT_CHECK_OUT',
-            tone: 'blue',
-            title: 'MENUNGGU CHECK OUT',
-            target: `Buka ${shortTime(minOutStr)}`,
-            hms: formatDiffHMS(minOut - now),
-            progress: computePhaseProgress(floor, minOut, now),
-            note: `Check-in ditutup pukul ${shortTime(maxInStr)} • Check-out dibuka pukul ${shortTime(minOutStr)}–${shortTime(maxOutStr)} WIB.`,
-            nextLabel: `Waktu Check-Out (${shortTime(minOutStr)}–${shortTime(maxOutStr)})`,
-            timelineCaption: `Status saat ini: Menunggu Check-Out (${shortTime(minOutStr)} WIB) — menampilkan siswa hadir hari ini.`,
-            badge: 'MENUNGGU OUT',
         };
     }
 
@@ -236,213 +199,197 @@ function computeCountdown(now, schedule) {
     };
 }
 
-const COUNTDOWN_STYLES = {
-    emerald: { accent: 'bg-emerald-500', text: 'text-emerald-700', iconBg: 'bg-emerald-50 text-emerald-600', bar: 'bg-emerald-500' },
-    blue: { accent: 'bg-blue-500', text: 'text-blue-700', iconBg: 'bg-blue-50 text-blue-600', bar: 'bg-blue-500' },
-    amber: { accent: 'bg-amber-500', text: 'text-amber-700', iconBg: 'bg-amber-50 text-amber-600', bar: 'bg-amber-500' },
-    rose: { accent: 'bg-rose-500', text: 'text-rose-700', iconBg: 'bg-rose-50 text-rose-600', bar: 'bg-rose-500' },
-    slate: { accent: 'bg-slate-400', text: 'text-slate-700', iconBg: 'bg-slate-100 text-slate-600', bar: 'bg-slate-400' },
-};
+const CD_TONES = { emerald: 'ok', blue: 'info', amber: 'warn', rose: 'closed', slate: 'idle' };
 
-function VsStatCard({
-    leftTag,
-    leftTone = 'slate',
-    leftValue,
-    leftLabel,
-    rightTag,
-    rightTone = 'slate',
-    rightValue,
-    rightLabel,
-    accentColor = 'bg-slate-400',
-    icon: Icon,
-    iconBg = 'bg-slate-100 text-slate-600',
-}) {
+function Num({ value }) {
+    // key = value supaya animasi "bump" diputar ulang saat angka berubah
+    return <div key={value} className="num bump">{value ?? 0}</div>;
+}
+
+function VsStat({ variant, icon: Icon, left, right }) {
+    const side = ([tag, tone, value, caption]) => (
+        <div className="side">
+            <span className={`tag tag-${tone}`}>{tag}</span>
+            <Num value={value} />
+            <div className="cap">{caption}</div>
+        </div>
+    );
+
     return (
-        <div className="bg-white rounded-sm border border-slate-200/90 shadow-2xs flex overflow-hidden">
-            <div className={`w-[3px] shrink-0 ${accentColor}`} />
-            <div className="p-3 flex-1 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-                <div className="text-center min-w-0">
-                    <Badge tone={leftTone} className="text-[9px] px-1.5 py-0">{leftTag}</Badge>
-                    <p className="text-xl font-bold font-mono text-slate-900 mt-1 leading-none">{leftValue}</p>
-                    <p className="text-[10px] font-medium text-slate-500 mt-1 truncate">{leftLabel}</p>
-                </div>
-                <div className={`w-8 h-8 rounded-sm ${iconBg} flex items-center justify-center shrink-0`}>
-                    {Icon ? <Icon className="w-4 h-4" /> : null}
-                </div>
-                <div className="text-center min-w-0">
-                    <Badge tone={rightTone} className="text-[9px] px-1.5 py-0">{rightTag}</Badge>
-                    <p className="text-xl font-bold font-mono text-slate-900 mt-1 leading-none">{rightValue}</p>
-                    <p className="text-[10px] font-medium text-slate-500 mt-1 truncate">{rightLabel}</p>
-                </div>
-            </div>
+        <div className={`sc-stat sc-vs ${variant}`}>
+            {side(left)}
+            <span className="sc-bubble"><Icon size={26} /></span>
+            {side(right)}
         </div>
     );
 }
 
-function TimelineItemCard({ item, mode }) {
-    const initials = getInitials(item.name);
-
-    if (mode === 'single') {
-        const isAbsent = item.status === 'ABSENT';
-        const label = item.badge || (isAbsent ? 'ALPA' : item.status);
-        return (
-            <div className="p-2.5 mb-2 rounded-sm border border-slate-200/90 bg-slate-50/70 space-y-2">
-                <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-7 h-7 rounded-sm bg-slate-200 text-slate-700 font-bold text-[11px] flex items-center justify-center shrink-0">
-                        {initials}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                        <p className="text-xs font-semibold text-slate-900 truncate">{item.name}</p>
-                        <p className="text-[10px] font-mono text-slate-500 truncate">{item.class_name}</p>
-                    </div>
-                    <Badge tone={isAbsent ? 'rose' : 'amber'}>{label}</Badge>
-                </div>
-                <div className="flex items-center justify-between text-[11px] font-mono text-slate-600 bg-white border border-slate-200/80 rounded-sm px-2.5 py-1">
-                    <span className="text-slate-400">TERCATAT</span>
-                    <span className="font-semibold text-slate-800">{item.time || '--:--:--'}</span>
-                </div>
-            </div>
-        );
-    }
-
-    const isAuto = Boolean(item.is_auto || String(item.badge || '').startsWith('OTOMATIS'));
-    const isLate = !isAuto && (mode === 'late' || item.badge === 'TERLAMBAT');
-    const isTolerance = !isAuto && !isLate && (mode === 'tolerance' || item.badge === 'TOLERANSI');
-    const isCheckout = mode === 'checkout' && !isAuto;
+function Item({ item, type, index, isNew }) {
+    const isLate = item.status === 'LATE';
+    const isAlpa = type === 'alpa';
 
     return (
-        <div className="p-2.5 mb-2 rounded-sm border border-slate-200/90 bg-slate-50/70 space-y-2">
-            <div className="flex items-center gap-2.5 min-w-0">
-                <div className={`w-7 h-7 rounded-sm font-bold text-[11px] flex items-center justify-center shrink-0 ${
-                    isAuto
-                        ? 'bg-purple-100 text-purple-800'
-                        : isCheckout
-                            ? 'bg-blue-100 text-blue-800'
-                            : isLate
-                                ? 'bg-amber-100 text-amber-800'
-                                : isTolerance
-                                    ? 'bg-blue-100 text-blue-800'
-                                    : 'bg-emerald-100 text-emerald-800'
-                }`}>
-                    {initials}
-                </div>
-                <div className="min-w-0 flex-1">
-                    <p className="text-xs font-semibold text-slate-900 truncate">{item.name}</p>
-                    <p className="text-[10px] font-mono text-slate-500 truncate">
-                        {item.class_name}{isAuto && item.activity ? ` • ${item.activity}` : ''}
-                    </p>
-                </div>
-                {item.badge && (
-                    <Badge tone={isAuto ? 'purple' : isCheckout ? (item.badge === 'PULANG AWAL' ? 'amber' : 'emerald') : isLate ? 'amber' : isTolerance ? 'blue' : 'emerald'}>
-                        {item.badge}
-                    </Badge>
-                )}
+        <div className={`sc-li${isNew ? ' is-new' : ''}`} style={{ '--i': Math.min(index, 8) }}>
+            <span className="sc-av">{getInitials(item.name)}</span>
+            <div className="sc-li-main">
+                <div className="sc-li-name">{item.name}</div>
+                <div className="sc-li-sub">{[item.class_name, item.period].filter(Boolean).join(' · ')}</div>
             </div>
-            {isAuto ? (
-                <div className="flex items-center justify-between text-[11px] font-mono bg-white border border-purple-200/80 rounded-sm px-2.5 py-1">
-                    <span className="text-purple-700 font-semibold truncate">{item.activity || 'Presensi Otomatis'}</span>
-                    <span className="text-slate-500 shrink-0 ml-2">{item.time || 'AUTO'}</span>
+            {isAlpa || type === 'izin' || item.is_auto ? (
+                <div className="sc-li-note">
+                    <b className={isAlpa ? 't-late' : item.is_auto ? 't-ok' : 't-warn'}>
+                        {isAlpa ? 'ALPA' : item.badge || 'IZIN'}
+                    </b>
+                    <span>{(item.is_auto ? item.activity : item.notes) || (isAlpa ? 'Tidak melakukan presensi' : 'Perizinan disetujui')}</span>
                 </div>
             ) : (
-                <div className="grid grid-cols-2 divide-x divide-slate-200 bg-white border border-slate-200/80 rounded-sm text-[11px] font-mono">
-                    <div className="px-2 py-1 flex items-center gap-1.5">
-                        <LogIn className={`w-3 h-3 shrink-0 ${isLate ? 'text-amber-600' : isTolerance ? 'text-blue-600' : 'text-emerald-600'}`} />
-                        <span className={`font-semibold ${isLate ? 'text-amber-700' : isTolerance ? 'text-blue-700' : 'text-emerald-700'}`}>
-                            {item.check_in || '--:--:--'}
-                        </span>
-                    </div>
-                    <div className="px-2 py-1 flex items-center gap-1.5">
-                        <LogOut className={`w-3 h-3 shrink-0 ${item.check_out ? 'text-blue-600' : 'text-slate-300'}`} />
-                        <span className={`font-semibold ${item.check_out ? 'text-slate-800' : 'text-slate-400'}`}>
-                            {item.check_out || '--:--:--'}
-                        </span>
-                    </div>
+                <div className="sc-times">
+                    <span className={isLate ? 't-late' : 't-ok'}><LogIn size={13} />{item.check_in || '--:--:--'}</span>
+                    <span className={item.check_out ? 't-ok' : 't-none'}><LogOut size={13} />{item.check_out || '--:--:--'}</span>
                 </div>
             )}
         </div>
     );
 }
 
-const TIMELINE_PALETTES = {
-    slate: {
-        accent: 'bg-slate-400',
-        headerBg: 'bg-slate-50 border-slate-200',
-        iconBg: 'bg-slate-100 text-slate-700',
-        titleColor: 'text-slate-800',
-        badgeTone: 'slate',
-    },
-    rose: {
-        accent: 'bg-rose-500',
-        headerBg: 'bg-rose-50/70 border-rose-100',
-        iconBg: 'bg-rose-100 text-rose-700',
-        titleColor: 'text-rose-900',
-        badgeTone: 'rose',
-    },
-    blue: {
-        accent: 'bg-blue-500',
-        headerBg: 'bg-blue-50/70 border-blue-100',
-        iconBg: 'bg-blue-100 text-blue-700',
-        titleColor: 'text-blue-900',
-        badgeTone: 'blue',
-    },
-    emerald: {
-        accent: 'bg-emerald-500',
-        headerBg: 'bg-emerald-50/70 border-emerald-100',
-        iconBg: 'bg-emerald-100 text-emerald-700',
-        titleColor: 'text-emerald-900',
-        badgeTone: 'emerald',
-    },
-    amber: {
-        accent: 'bg-amber-500',
-        headerBg: 'bg-amber-50/70 border-amber-100',
-        iconBg: 'bg-amber-100 text-amber-700',
-        titleColor: 'text-amber-900',
-        badgeTone: 'amber',
-    },
-};
+/** Kartu timeline. Jika data >= 5 (dan autoScroll aktif), daftar bergulir otomatis tanpa putus. */
+function TimelineCard({ color, title, items, type, emoji, emptyText, autoScroll = true }) {
+    const bodyRef = useRef(null);
+    const setRef = useRef(null);
+    const seenRef = useRef(null);
+    const [size, setSize] = useState({ min: 0, dur: 30 });
+    const marquee = autoScroll && items.length >= 5;
 
-function TimelineColumn({ tone, title, countText, items, mode, icon: Icon, emptyText, headerActions = null }) {
-    const palette = TIMELINE_PALETTES[tone] || TIMELINE_PALETTES.emerald;
+    const keys = items.map((item) => `${item.id}-${item.check_in}-${item.check_out}`);
+    const fresh = new Set(seenRef.current ? keys.filter((k) => !seenRef.current.has(k)) : []);
+
+    useEffect(() => {
+        seenRef.current = new Set(keys);
+    });
+
+    useLayoutEffect(() => {
+        if (!marquee || !bodyRef.current || !setRef.current) return undefined;
+        const measure = () => {
+            const min = bodyRef.current.clientHeight;
+            const height = Math.max(setRef.current.scrollHeight, min);
+            setSize({ min, dur: Math.max(12, Math.round(height / 32)) });
+        };
+        measure();
+        window.addEventListener('resize', measure);
+        return () => window.removeEventListener('resize', measure);
+    }, [marquee, items.length]);
+
+    const list = (copy) => (
+        <div
+            className="sc-marq-set"
+            ref={copy ? undefined : setRef}
+            style={marquee ? { minHeight: size.min } : undefined}
+            aria-hidden={copy || undefined}
+        >
+            {items.map((item, i) => (
+                <Item key={item.id} item={item} type={type} index={i} isNew={fresh.has(keys[i])} />
+            ))}
+        </div>
+    );
 
     return (
-        <div className="bg-white rounded-sm border border-slate-200/90 shadow-2xs flex flex-col overflow-hidden min-h-[280px]">
-            <div className={`h-[3px] w-full ${palette.accent}`} />
-            <div className={`px-3.5 py-2.5 border-b flex flex-wrap items-center justify-between gap-2 ${palette.headerBg}`}>
-                <div className="flex items-center gap-2.5 min-w-0">
-                    <div className={`w-7 h-7 rounded-sm flex items-center justify-center shrink-0 ${palette.iconBg}`}>
-                        {Icon ? <Icon className="w-4 h-4" /> : null}
-                    </div>
-                    <div className="min-w-0">
-                        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 leading-none">
-                            TIMELINE
-                        </p>
-                        <h3 className={`text-xs font-bold truncate mt-0.5 ${palette.titleColor}`}>
-                            {title}
-                        </h3>
-                    </div>
-                </div>
-                <div className="flex items-center gap-2 flex-wrap">
-                    {headerActions}
-                    <Badge tone={palette.badgeTone}>{countText}</Badge>
+        <div className={`sc-card sc-tl ${color}`}>
+            <div className="sc-tl-head">
+                <span className="bubble"><Megaphone size={28} /></span>
+                <div>
+                    <small><i /> TIMELINE</small>
+                    <h2>{title}</h2>
                 </div>
             </div>
-
             {items.length === 0 ? (
-                <div className="flex-1 p-5 flex flex-col items-center justify-center text-center">
-                    <div className={`w-10 h-10 rounded-sm flex items-center justify-center mb-2.5 ${palette.iconBg}`}>
-                        {Icon ? <Icon className="w-5 h-5" /> : null}
-                    </div>
-                    <p className="text-xs italic text-slate-500 leading-relaxed max-w-[28ch]">{emptyText}</p>
+                <div className="sc-tl-body">
+                    <div className="emo">{emoji}</div>
+                    <p>{emptyText}</p>
                 </div>
             ) : (
-                <div className="flex-1 min-h-0 max-h-[380px] overflow-y-auto p-2.5">
-                    {items.map((item) => (
-                        <TimelineItemCard key={item.id} item={item} mode={mode} />
-                    ))}
+                <div ref={bodyRef} className={`sc-tl-body has-list${marquee ? ' is-marquee' : ''}`}>
+                    <div className={marquee ? 'sc-marq' : undefined} style={{ width: '100%', '--dur': `${size.dur}s` }}>
+                        {list(false)}
+                        {marquee && list(true)}
+                    </div>
                 </div>
             )}
         </div>
     );
+}
+
+const GRID_SIZE = 16;
+const STATUS_LABEL = { processing: 'Diproses', ok: 'Berhasil', rejected: 'Ditolak', failed: 'Gagal kirim' };
+const STATUS_MARK = { processing: '…', ok: '✓', rejected: '✕', failed: '!' };
+
+function Avatar({ person }) {
+    return (
+        <>
+            {person?.full_name ? getInitials(person.full_name) : '?'}
+            {person?.photo_url && (
+                <img key={person.photo_url} src={person.photo_url} alt="" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+            )}
+        </>
+    );
+}
+
+/** Grid 4x4 tap terbaru: antrean di perangkat ini digabung dengan log tap dari server. */
+function TapGrid({ taps }) {
+    return (
+        <div className="sc-card sc-tl violet sc-taps">
+            <div className="sc-tl-head">
+                <span className="bubble"><Megaphone size={28} /></span>
+                <div>
+                    <small><i /> TIMELINE</small>
+                    <h2>{GRID_SIZE} TERBARU</h2>
+                </div>
+            </div>
+            {taps.length === 0 ? (
+                <div className="sc-tl-body">
+                    <div className="emo">✨</div>
+                    <p>Bismillah, menunggu tap kartu pertama hari ini.</p>
+                </div>
+            ) : (
+                <ul className="sc-grid">
+                    {taps.map((tap) => {
+                        const name = tap.person?.short_name
+                            || (tap.status === 'processing' ? 'Diproses' : tap.status === 'failed' ? 'Tap ulang' : 'Tak dikenal');
+                        const detail = [tap.person?.full_name || `UID ${tap.uid}`, STATUS_LABEL[tap.status], tap.message].filter(Boolean).join(' · ');
+
+                        return (
+                            <li key={tap.key} className={`sc-tap is-${tap.status}`} title={detail} aria-label={detail}>
+                                <span className="sc-tap-face">
+                                    <span className="sc-tap-av"><Avatar person={tap.person} /></span>
+                                    <i>{STATUS_MARK[tap.status]}</i>
+                                </span>
+                                <span className="sc-tap-name">{name}</span>
+                            </li>
+                        );
+                    })}
+                </ul>
+            )}
+        </div>
+    );
+}
+
+function toScanResult(tap) {
+    const base = {
+        key: `${tap.id}-${tap.status}`,
+        person: tap.person,
+        name: tap.person?.full_name || 'Kartu dipindai',
+        meta: [tap.person?.class_name, `UID ${tap.uid}`].filter(Boolean).join(' • '),
+        checkIn: tap.attendance?.first_check_in_at || '--:--:--',
+        checkOut: tap.attendance?.last_check_out_at || '--:--:--',
+        message: tap.message,
+    };
+    const dir = tap.eventType === 'CHECK_OUT' ? 'KELUAR' : 'MASUK';
+
+    if (tap.status === 'processing') return { ...base, tone: 'info', badge: `${dir} • DIPROSES`, message: 'Menunggu jawaban server…' };
+    if (tap.status === 'rejected') return { ...base, tone: 'bad', badge: 'DITOLAK' };
+    if (tap.status === 'failed') return { ...base, tone: 'bad', badge: 'GAGAL KIRIM' };
+
+    const late = tap.eventType === 'CHECK_IN' && tap.attendance?.attendance_status === 'LATE';
+    return { ...base, tone: late ? 'warn' : 'ok', badge: `BERHASIL • ${dir}${late ? ' • TERLAMBAT' : ''}` };
 }
 
 export default function PresensiTimeline({ initialData }) {
@@ -453,40 +400,24 @@ export default function PresensiTimeline({ initialData }) {
 
     const [tapMode, setTapMode] = useState('AUTO');
     const [uidInput, setUidInput] = useState('');
-    const [submitting, setSubmitting] = useState(false);
-    const [scanResult, setScanResult] = useState(null);
+    const [taps, setTaps] = useState([]);
 
     const [annIndex, setAnnIndex] = useState(0);
     const [annProgress, setAnnProgress] = useState(0);
-    const [timelineView, setTimelineView] = useState('current');
 
     const serverOffsetRef = useRef(
         initialData?.server_time ? new Date(initialData.server_time).getTime() - Date.now() : 0,
     );
     const pageRef = useRef(null);
     const rfidInputRef = useRef(null);
-    const resetTimerRef = useRef(null);
+    const refreshRef = useRef({ timer: null, busy: false, again: false });
+    const queueRef = useRef(null);
 
     const school = data.school || { name: 'SMK PRO', address: 'Sistem Presensi Digital Terpadu' };
     const schedule = data.schedule || {};
     const stats = data.stats || {};
     const timelines = data.timelines || { alpa: [], izin_sakit: [], tepat: [], toleransi: [], terlambat: [], checked_in: [], checked_out: [] };
-    const announcements = useMemo(() => {
-        if (Array.isArray(data.announcements) && data.announcements.length > 0) {
-            return data.announcements;
-        }
-        return [
-            {
-                id: 'default',
-                badge: 'INFO',
-                title: 'Stand Presensi RFID Aktif',
-                description: 'Tempelkan kartu RFID pada scanner untuk mencatat kehadiran masuk dan pulang secara real-time.',
-                date_label: formatIndoDate(now),
-            },
-        ];
-    }, [data.announcements, now]);
-
-    const hasSpecial = Boolean(schedule.special_event);
+    const announcements = useMemo(() => (Array.isArray(data.announcements) ? data.announcements : []), [data.announcements]);
 
     useEffect(() => {
         const timer = setInterval(() => {
@@ -503,6 +434,15 @@ export default function PresensiTimeline({ initialData }) {
 
     useEffect(() => {
         focusScanner();
+    }, [focusScanner]);
+
+    useEffect(() => {
+        const onKeyDown = (e) => {
+            if (e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1 || e.key === ' ') return;
+            focusScanner();
+        };
+        window.addEventListener('keydown', onKeyDown, true);
+        return () => window.removeEventListener('keydown', onKeyDown, true);
     }, [focusScanner]);
 
     useEffect(() => {
@@ -546,10 +486,55 @@ export default function PresensiTimeline({ initialData }) {
         }
     }, []);
 
-    useEffect(() => {
-        const poller = setInterval(fetchTimelineData, 10000);
-        return () => clearInterval(poller);
+    // Banyak tap beruntun cukup memicu satu refresh, dan respons lama tidak bisa menimpa yang baru
+    const requestRefresh = useCallback(() => {
+        const state = refreshRef.current;
+        if (state.busy) {
+            state.again = true;
+            return;
+        }
+        if (state.timer) return;
+        state.timer = setTimeout(async () => {
+            state.timer = null;
+            state.busy = true;
+            await fetchTimelineData();
+            state.busy = false;
+            if (state.again) {
+                state.again = false;
+                requestRefresh();
+            }
+        }, 800);
     }, [fetchTimelineData]);
+
+    useEffect(() => {
+        const poller = setInterval(requestRefresh, 10000);
+        return () => clearInterval(poller);
+    }, [requestRefresh]);
+
+    if (!queueRef.current) {
+        queueRef.current = createTapQueue({
+            concurrency: 5,
+            keep: GRID_SIZE,
+            onChange: setTaps,
+            send: async (job) => {
+                const result = await sendGateTap(job);
+                if (result.status !== 'failed') requestRefresh();
+                return result;
+            },
+        });
+    }
+
+    const pendingCount = taps.filter((tap) => tap.status === 'processing').length;
+
+    useEffect(() => {
+        if (!pendingCount) return undefined;
+        const warn = (e) => {
+            e.preventDefault();
+            e.returnValue = '';
+        };
+        window.addEventListener('beforeunload', warn);
+        return () => window.removeEventListener('beforeunload', warn);
+    }, [pendingCount]);
 
     useEffect(() => {
         if (announcements.length <= 1) {
@@ -569,8 +554,12 @@ export default function PresensiTimeline({ initialData }) {
         return () => clearInterval(ticker);
     }, [announcements.length]);
 
-    const safeAnnIndex = annIndex % announcements.length;
-    const currentAnn = announcements[safeAnnIndex];
+    const safeAnnIndex = announcements.length ? annIndex % announcements.length : 0;
+    const currentAnn = announcements[safeAnnIndex] || {
+        badge: 'NOT FOUND',
+        date_label: formatIndoDate(now),
+        description: 'Belum ada pengumuman baru yang diterbitkan oleh pihak sekolah.',
+    };
 
     const resolveEffectiveEventType = () => {
         if (tapMode !== 'AUTO') return tapMode;
@@ -579,90 +568,20 @@ export default function PresensiTimeline({ initialData }) {
         return 'CHECK_IN';
     };
 
-    const handleTapSubmit = async (e) => {
+    const handleTapSubmit = (e) => {
         e.preventDefault();
-        const cardUid = uidInput.trim();
-        if (!cardUid || submitting) return;
+        // Baca langsung dari DOM dan kosongkan seketika, supaya siap untuk tap berikutnya
+        const input = rfidInputRef.current;
+        const uid = input.value.trim();
+        input.value = '';
+        if (!uid) return;
 
-        setSubmitting(true);
-        setUidInput('');
-        if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
-
-        const eventType = resolveEffectiveEventType();
-        const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
-
-        try {
-            const res = await fetch('/presensi/gate/tap', {
-                method: 'POST',
-                headers: {
-                    Accept: 'application/json',
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': csrf,
-                },
-                body: JSON.stringify({
-                    card_uid: cardUid,
-                    event_type: eventType,
-                    source: 'RFID',
-                }),
-            });
-            const json = await res.json();
-
-            if (!res.ok) {
-                setScanResult({
-                    tone: 'rose',
-                    initials: '!',
-                    name: 'Tap Ditolak / Gagal',
-                    meta: `UID ${cardUid}`,
-                    badge: 'GAGAL',
-                    checkIn: '--:--:--',
-                    checkOut: '--:--:--',
-                    message: json.message || 'Kartu RFID tidak valid atau ditolak sistem.',
-                });
-            } else {
-                const person = json.event?.person;
-                const className = person?.active_class_enrollment?.school_class?.class_name || person?.person_type || 'Siswa';
-                const attStatus = json.attendance?.attendance_status || 'PRESENT';
-                const isLate = attStatus === 'LATE';
-                const onTimeLimit = parseTodayTime(schedule?.on_time_end || '07:00:00', now);
-                const tolLimit = parseTodayTime(schedule?.tolerance_end || schedule?.on_time_end || '07:15:00', now);
-                const isTol = !isLate && eventType === 'CHECK_IN' && onTimeLimit && tolLimit && tolLimit > onTimeLimit && now > onTimeLimit;
-                const dirLabel = eventType === 'CHECK_OUT' ? 'KELUAR' : 'MASUK';
-
-                setScanResult({
-                    tone: isLate ? 'amber' : 'emerald',
-                    initials: getInitials(person?.full_name || 'S'),
-                    name: person?.full_name || 'Berhasil',
-                    meta: `${className} • UID ${cardUid}`,
-                    badge: isLate ? `${dirLabel} • TERLAMBAT` : isTol ? `${dirLabel} • TOLERANSI` : `${dirLabel} • TEPAT WAKTU`,
-                    checkIn: json.attendance?.first_check_in_at || '--:--:--',
-                    checkOut: json.attendance?.last_check_out_at || '--:--:--',
-                    message: json.message || 'Presensi berhasil disimpan.',
-                });
-                fetchTimelineData();
-            }
-        } catch {
-            setScanResult({
-                tone: 'rose',
-                initials: '!',
-                name: 'Koneksi Bermasalah',
-                meta: `UID ${cardUid}`,
-                badge: 'OFFLINE',
-                checkIn: '--:--:--',
-                checkOut: '--:--:--',
-                message: 'Tidak dapat menghubungi server presensi.',
-            });
-        } finally {
-            setSubmitting(false);
-            focusScanner();
-            resetTimerRef.current = setTimeout(() => {
-                setScanResult(null);
-            }, 6000);
-        }
+        queueRef.current.push({ uid, eventType: resolveEffectiveEventType(), at: Date.now() + serverOffsetRef.current });
+        focusScanner();
     };
 
     const cd = computeCountdown(now, schedule);
-    const cdPalette = COUNTDOWN_STYLES[cd.tone] || COUNTDOWN_STYLES.slate;
-
+    
     const clockStr = formatWibClock(now);
     const dateStr = formatIndoDate(now);
 
@@ -671,605 +590,205 @@ export default function PresensiTimeline({ initialData }) {
         focusScanner();
     };
 
+    const closed = cd.phaseKey === 'COMPLETED' || cd.phaseKey === 'HOLIDAY';
+    const [hh, mm, ss] = closed ? ['--', '--', '--'] : cd.hms.split(':');
+    const specialTitle = schedule.special_event?.title;
+    const effectiveType = resolveEffectiveEventType();
+
+    const withPeriod = (list) => (list || []).map((item) => ({ ...item, period: data.period }));
+    const alpa = withPeriod(timelines.alpa);
+    const izin = withPeriod(timelines.izin_sakit);
+    const tepat = withPeriod([...(timelines.tepat || []), ...(timelines.toleransi || [])]);
+    const late = withPeriod(timelines.terlambat);
+
+    const localEventIds = new Set(taps.map((tap) => tap.eventId).filter(Boolean));
+    const gridTaps = [
+        ...taps.map((tap) => ({ ...tap, key: tap.id })),
+        ...(timelines.recent || [])
+            .filter((row) => !localEventIds.has(row.event_id))
+            .map((row) => ({
+                key: `ev-${row.event_id}`,
+                at: new Date(row.event_time).getTime(),
+                status: row.status,
+                message: row.message,
+                person: row.person,
+            })),
+    ].sort((a, b) => b.at - a.at).slice(0, GRID_SIZE);
+
+    const latest = taps[0];
+    const scanResult = latest && (latest.status === 'processing' || Date.now() - latest.doneAt < 6000)
+        ? toScanResult(latest)
+        : null;
+
+    const moveAnn = (step) => {
+        if (announcements.length) setAnnIndex((i) => (i + step + announcements.length) % announcements.length);
+    };
+
     return (
         <>
             <Head title={`Stand Absen - ${school.name}`} />
 
             <div
                 ref={pageRef}
+                className="scan-page"
                 onClick={(e) => {
-                    if (!e.target.closest('button')) focusScanner();
+                    if (!e.target.closest('button, a')) focusScanner();
                 }}
-                className="min-h-screen overflow-y-auto bg-slate-50 text-slate-900 flex flex-col p-3 sm:p-4 lg:p-5 gap-4"
             >
-                {/* ================= HEADER ================= */}
-                <header className="bg-white rounded-sm border border-slate-200/90 shadow-2xs px-4 py-3 flex flex-wrap items-center justify-between gap-3 shrink-0">
-                    <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-11 h-11 p-1.5 flex items-center justify-center shrink-0">
-                            <img
-                                src="/images/logo-almujtama.png"
-                                alt={`Logo ${school.name}`}
-                                className="w-full h-full object-contain"
-                            />
+                <div className="scan-wrap">
+                    <header className="sc-head">
+                        <div className="sc-brand">
+                            <a className="sc-logo-link" href="/admin/dashboard" title="Kembali ke Dashboard Admin">
+                                <img className="sc-logo" src="/images/logo-almujtama.png" alt={`Logo ${school.name}`} />
+                            </a>
+                            <div>
+                                <h1 className="sc-title">DASHBOARD {String(school.name).toUpperCase()}</h1>
+                                <p className="sc-sub">{school.address}</p>
+                            </div>
                         </div>
-                        <div className="min-w-0">
-                            <h1 className="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 truncate">
-                                DASHBOARD {String(school.name).toUpperCase()}
-                            </h1>
-                            <p className="text-[11px] font-medium text-slate-500 truncate">{school.address}</p>
+                        <div className="sc-head-right">
+                            <button type="button" className="sc-fs" onClick={toggleFullscreen}>
+                                {isFullscreen ? 'KELUAR' : 'FULLSCREEN'}
+                            </button>
+                            <div className="sc-date">
+                                <strong>{dateStr}</strong>
+                                <span className={`sc-online${syncState === 'online' ? '' : ` ${syncState}`}`}>
+                                    <i />
+                                    <span>{syncState === 'off' ? 'Server Offline' : 'System Online'}</span>
+                                </span>
+                            </div>
+                            <div className="sc-clock">{clockStr}</div>
                         </div>
-                    </div>
+                    </header>
 
-                    <div className="flex items-center flex-wrap gap-2.5">
-                        {!isFullscreen && (
-                            <Button
-                                href="/admin/dashboard"
-                                variant="secondary"
-                                size="sm"
-                                leftIcon={ArrowLeft}
-                                title="Kembali ke Dashboard Admin"
+                    <section className="sc-row sc-row-top">
+                        <form className="sc-card sc-scan" onSubmit={handleTapSubmit}>
+                            <div className="sc-chip">
+                                <span className="ico"><Radio size={20} /></span>
+                                RFID Card Scanner
+                            </div>
+                            <div className="sc-input-wrap">
+                                <input
+                                    ref={rfidInputRef}
+                                    id="rfid"
+                                    name="rfid"
+                                    type="text"
+                                    className="sc-input"
+                                    placeholder="[ TAP KARTU ANDA ]"
+                                    autoComplete="off"
+                                    autoFocus
+                                />
+                                <ScanLine className="sc-input-ico" size={30} />
+                            </div>
+                            <button type="button" className="sc-ready" onClick={cycleTapMode} title="Klik untuk ubah mode scan">
+                                <i />
+                                {tapMode === 'AUTO' ? 'READER READY & ACTIVE' : `MODE ${tapMode === 'CHECK_IN' ? 'MASUK' : 'PULANG'}`}
+                                {pendingCount > 0 && ` (${pendingCount} diproses)`}
+                            </button>
+                        </form>
+
+                        {scanResult ? (
+                            <div
+                                key={scanResult.key}
+                                className={`sc-card sc-wait is-result tone-${scanResult.tone}`}
+                                aria-live="polite"
                             >
-                                Dashboard
-                            </Button>
-                        )}
-                        <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={cycleTapMode}
-                            title="Klik untuk ubah mode scan"
-                        >
-                            MODE: {tapMode === 'AUTO' ? `AUTO (${resolveEffectiveEventType() === 'CHECK_OUT' ? 'PULANG' : 'MASUK'})` : tapMode === 'CHECK_IN' ? 'MASUK' : 'PULANG'}
-                        </Button>
-
-                        <Button
-                            variant="primary"
-                            size="sm"
-                            leftIcon={isFullscreen ? Minimize2 : Maximize2}
-                            onClick={toggleFullscreen}
-                        >
-                            {isFullscreen ? 'Keluar' : 'Layar Penuh'}
-                        </Button>
-
-                        <div className="text-right px-2 hidden sm:block">
-                            <p className="text-xs font-bold text-slate-800">{dateStr}</p>
-                            <div className="mt-0.5 flex justify-end">
-                                <Badge
-                                    tone={syncState === 'off' ? 'rose' : syncState === 'syncing' ? 'blue' : 'emerald'}
-                                    dot
-                                >
-                                    {syncState === 'off' ? 'Server Offline' : syncState === 'syncing' ? 'Syncing...' : 'System Online'}
-                                </Badge>
-                            </div>
-                        </div>
-
-                        <div className="rounded-sm bg-slate-900 text-emerald-400 px-3.5 py-2 font-mono text-xl sm:text-2xl font-bold tracking-wider leading-none">
-                            {clockStr}
-                        </div>
-                    </div>
-                </header>
-
-                {/* ================= BARIS 1: Scanner | Hasil Scan | 1 Card Countdown Proses ================= */}
-                <section className="grid grid-cols-1 lg:grid-cols-3 gap-3.5 shrink-0">
-                    {/* Card 1: Input RFID */}
-                    <form
-                        onSubmit={handleTapSubmit}
-                        className="bg-white rounded-sm border border-slate-200/90 shadow-2xs p-4 flex flex-col justify-between gap-3"
-                    >
-                        <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2">
-                                <div className="w-8 h-8 rounded-sm bg-emerald-50 text-emerald-700 flex items-center justify-center">
-                                    <Radio className="w-4 h-4" />
-                                </div>
-                                <div>
-                                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-700">RFID Card Scanner</p>
-                                    <p className="text-[10px] text-slate-400">Tempelkan kartu pada reader USB</p>
-                                </div>
-                            </div>
-                            <Badge tone="emerald" dot>
-                                {submitting ? 'PROSES' : 'SIAP'}
-                            </Badge>
-                        </div>
-
-                        <div className="relative">
-                            <CreditCard className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                            <input
-                                ref={rfidInputRef}
-                                type="text"
-                                id="rfid"
-                                name="rfid"
-                                value={uidInput}
-                                onChange={(e) => setUidInput(e.target.value)}
-                                placeholder="[ TAP KARTU ANDA ]"
-                                autoComplete="off"
-                                autoFocus
-                                disabled={submitting}
-                                className="w-full h-12 pl-9 pr-3 text-center font-mono text-base font-bold tracking-widest rounded-sm border-2 border-emerald-600/40 bg-slate-50 focus:bg-white focus:border-emerald-600 focus:outline-none text-slate-900 placeholder:text-slate-400"
-                            />
-                        </div>
-
-                        <p className="text-[10px] font-mono text-slate-400 flex items-center justify-between gap-2">
-                            <span>Buka: {shortTime(schedule?.min_check_in || '06:30')}</span>
-                            <span>Tepat: {shortTime(schedule?.on_time_end || '07:00')}</span>
-                            <span>Tol: {shortTime(schedule?.tolerance_end || schedule?.on_time_end || '07:15')}</span>
-                        </p>
-                    </form>
-
-                    {/* Card 2: Hasil Scan Real-Time */}
-                    <div className="bg-white rounded-sm border border-slate-200/90 shadow-2xs overflow-hidden flex flex-col">
-                        {!scanResult ? (
-                            <div className="p-4 flex-1 flex flex-col items-center justify-center text-center gap-2">
-                                <div className="w-10 h-10 rounded-sm bg-slate-100 text-slate-400 flex items-center justify-center">
-                                    <Clock className="w-5 h-5" />
-                                </div>
-                                <div>
-                                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">MENUNGGU SCAN KARTU</h3>
-                                    <p className="text-[11px] text-slate-500 mt-0.5">
-                                        Hasil absensi siswa tampil di sini secara real-time.
-                                    </p>
+                                <div className="sc-res">
+                                    <div className="sc-res-top">
+                                        <span className="sc-av"><Avatar person={scanResult.person} /></span>
+                                        <div className="sc-res-id">
+                                            <div className="sc-res-name">{scanResult.name}</div>
+                                            <div className="sc-res-class">{scanResult.meta}</div>
+                                        </div>
+                                    </div>
+                                    <span className="sc-res-badge">{scanResult.badge}</span>
+                                    <div className="sc-res-times">
+                                        <div><b>MASUK</b>{scanResult.checkIn}</div>
+                                        <div><b>KELUAR</b>{scanResult.checkOut}</div>
+                                    </div>
+                                    <div className="sc-res-msg">{scanResult.message}</div>
                                 </div>
                             </div>
                         ) : (
-                            <>
-                                <div
-                                    className={`px-4 py-2 text-white flex items-center justify-between gap-2 ${scanResult.tone === 'emerald'
-                                        ? 'bg-emerald-700'
-                                        : scanResult.tone === 'amber'
-                                            ? 'bg-amber-600'
-                                            : 'bg-rose-600'
-                                        }`}
-                                >
-                                    <span className="text-[10px] font-bold uppercase tracking-wider">HASIL TAP TERBARU</span>
-                                    <span className="text-[10px] font-mono font-bold bg-white/20 px-2 py-0.5 rounded-sm">
-                                        {scanResult.badge}
-                                    </span>
-                                </div>
-                                <div className="p-3.5 flex-1 flex flex-col justify-between gap-2">
-                                    <div className="flex items-center gap-3 min-w-0">
-                                        <div className="w-10 h-10 rounded-sm bg-slate-100 text-slate-800 font-bold text-sm flex items-center justify-center shrink-0">
-                                            {scanResult.initials}
-                                        </div>
-                                        <div className="min-w-0 flex-1">
-                                            <p className="text-sm font-bold text-slate-900 truncate">{scanResult.name}</p>
-                                            <p className="text-[11px] font-mono text-slate-500 truncate">{scanResult.meta}</p>
-                                        </div>
-                                    </div>
-                                    <div className="grid grid-cols-2 gap-2 text-[11px] font-mono bg-slate-50 border border-slate-200/80 rounded-sm px-2.5 py-1.5">
-                                        <div>
-                                            <span className="text-[9px] text-slate-400 block">MASUK</span>
-                                            <strong className="text-slate-800">{scanResult.checkIn}</strong>
-                                        </div>
-                                        <div>
-                                            <span className="text-[9px] text-slate-400 block">KELUAR</span>
-                                            <strong className="text-slate-800">{scanResult.checkOut}</strong>
-                                        </div>
-                                    </div>
-                                    <p className="text-[11px] text-slate-500 truncate">{scanResult.message}</p>
-                                </div>
-                            </>
-                        )}
-                    </div>
-
-                    {/* Card 3: 1 Proses Countdown Jadwal Aktif */}
-                    <div className="bg-white rounded-sm border border-slate-200/90 shadow-2xs flex overflow-hidden">
-                        <div className={`w-[3px] shrink-0 ${cdPalette.accent}`} />
-                        <div className="p-4 flex-1 flex flex-col justify-between gap-2.5">
-                            <div className="flex items-center justify-between gap-2">
-                                <div className="flex items-center gap-2 min-w-0">
-                                    <div className={`w-8 h-8 rounded-sm flex items-center justify-center shrink-0 ${cdPalette.iconBg}`}>
-                                        <Timer className="w-4 h-4" />
-                                    </div>
-                                    <div className="min-w-0">
-                                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700 truncate block">
-                                            {cd.title}
-                                        </span>
-                                        {hasSpecial && (
-                                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-blue-700 truncate">
-                                                <Sparkles className="w-2.5 h-2.5 shrink-0" />
-                                                {schedule.special_event?.title}
-                                            </span>
-                                        )}
-                                    </div>
-                                </div>
-                                <Badge tone={cd.tone}>{cd.target}</Badge>
-                            </div>
-
-                            <div className="space-y-1.5">
-                                <div className="flex items-baseline justify-between gap-2">
-                                    <p className={`text-3xl sm:text-4xl font-mono font-extrabold tracking-wider leading-none ${cdPalette.text}`}>
-                                        {cd.hms}
-                                    </p>
-                                    <span className="text-[10px] font-mono font-bold text-slate-400 uppercase shrink-0">
-                                        {cd.badge}
-                                    </span>
-                                </div>
-                                <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                                    <div
-                                        className={`h-full transition-all duration-500 rounded-full ${cdPalette.bar}`}
-                                        style={{ width: `${cd.progress ?? 0}%` }}
-                                    />
-                                </div>
-                            </div>
-
-                            <div className="space-y-0.5">
-                                <p className="text-[11px] text-slate-500 truncate">{cd.note}</p>
-                                {cd.nextLabel && (
-                                    <p className="text-[10px] font-mono text-slate-400 truncate">
-                                        Berikutnya: {cd.nextLabel}
-                                    </p>
-                                )}
-                            </div>
-                        </div>
-                    </div>
-                </section>
-
-                {/* ================= BARIS 2: Statistik Harian | Pengumuman Sekolah ================= */}
-                <section className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 shrink-0">
-                    <div className={`grid grid-cols-1 sm:grid-cols-2 gap-3 ${hasSpecial ? 'lg:col-span-8 xl:grid-cols-4' : 'lg:col-span-7 xl:grid-cols-3'}`}>
-                        <VsStatCard
-                            leftTag="SISWA"
-                            leftTone="blue"
-                            leftValue={stats.total ?? 0}
-                            leftLabel="Total Siswa"
-                            rightTag="ALPA"
-                            rightTone="rose"
-                            rightValue={stats.alpa ?? 0}
-                            rightLabel="Total Alpa"
-                            accentColor="bg-blue-500"
-                            icon={Users}
-                            iconBg="bg-blue-50 text-blue-600"
-                        />
-                        <VsStatCard
-                            leftTag="IZIN"
-                            leftTone="amber"
-                            leftValue={stats.izin ?? 0}
-                            leftLabel="Total Izin"
-                            rightTag="SAKIT"
-                            rightTone="purple"
-                            rightValue={stats.sakit ?? 0}
-                            rightLabel="Total Sakit"
-                            accentColor="bg-amber-500"
-                            icon={FileText}
-                            iconBg="bg-amber-50 text-amber-600"
-                        />
-                        <VsStatCard
-                            leftTag="IN"
-                            leftTone="emerald"
-                            leftValue={stats.hadir ?? 0}
-                            leftLabel="Telah Hadir"
-                            rightTag="OUT"
-                            rightTone="rose"
-                            rightValue={stats.keluar ?? 0}
-                            rightLabel="Telah Keluar"
-                            accentColor="bg-emerald-500"
-                            icon={UserCheck}
-                            iconBg="bg-emerald-50 text-emerald-600"
-                        />
-                        <VsStatCard
-                            leftTag="IN"
-                            leftTone="slate"
-                            leftValue={stats.belum_hadir ?? 0}
-                            leftLabel="Belum Hadir"
-                            rightTag="OUT"
-                            rightTone="slate"
-                            rightValue={stats.belum_keluar ?? 0}
-                            rightLabel="Belum Keluar"
-                            accentColor="bg-slate-400"
-                            icon={UserX}
-                            iconBg="bg-slate-100 text-slate-600"
-                        />
-                        <VsStatCard
-                            leftTag="IN"
-                            leftTone="emerald"
-                            leftValue={stats.tepat_in ?? 0}
-                            leftLabel="Tepat Waktu"
-                            rightTag="OUT"
-                            rightTone="emerald"
-                            rightValue={stats.tepat_out ?? 0}
-                            rightLabel="Tepat Waktu"
-                            accentColor="bg-emerald-500"
-                            icon={CheckCircle2}
-                            iconBg="bg-emerald-50 text-emerald-600"
-                        />
-                        <VsStatCard
-                            leftTag="IN"
-                            leftTone="rose"
-                            leftValue={stats.terlambat ?? 0}
-                            leftLabel="Terlambat"
-                            rightTag="OUT"
-                            rightTone="amber"
-                            rightValue={stats.lebih_awal ?? 0}
-                            rightLabel="Lebih Awal"
-                            accentColor="bg-rose-500"
-                            icon={AlertTriangle}
-                            iconBg="bg-rose-50 text-rose-600"
-                        />
-                        {hasSpecial && (
-                            <div className="sm:col-span-2 bg-white rounded-sm border border-slate-200/90 shadow-2xs flex overflow-hidden">
-                                <div className="w-[3px] shrink-0 bg-blue-500" />
-                                <div className="p-3 flex-1 flex items-center justify-between gap-3">
-                                    <div className="flex items-center gap-2.5 min-w-0">
-                                        <div className="w-8 h-8 rounded-sm bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-                                            <Sparkles className="w-4 h-4" />
-                                        </div>
-                                        <div className="min-w-0">
-                                            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-700 truncate">Presensi Khusus</p>
-                                            <p className="text-[10px] text-slate-400 truncate">Jadwal khusus aktif</p>
-                                        </div>
-                                    </div>
-                                    <div className="grid grid-cols-4 gap-3 text-center">
-                                        <div><p className="text-base font-bold font-mono text-blue-700 leading-none">{stats.sp_total ?? 0}</p><p className="text-[9px] text-slate-400 mt-1">TOTAL</p></div>
-                                        <div><p className="text-base font-bold font-mono text-emerald-700 leading-none">{stats.sp_hadir ?? 0}</p><p className="text-[9px] text-slate-400 mt-1">HADIR</p></div>
-                                        <div><p className="text-base font-bold font-mono text-slate-700 leading-none">{stats.sp_belum ?? 0}</p><p className="text-[9px] text-slate-400 mt-1">BELUM</p></div>
-                                        <div><p className="text-base font-bold font-mono text-slate-700 leading-none">{stats.sp_keluar ?? 0}</p><p className="text-[9px] text-slate-400 mt-1">KELUAR</p></div>
-                                    </div>
-                                </div>
+                            <div className="sc-card sc-wait">
+                                <span className="big"><Clock size={28} /></span>
+                                <h3>MENUNGGU SCAN KARTU</h3>
+                                <p>Hasil absensi siswa akan muncul di sini secara real-time.</p>
                             </div>
                         )}
-                    </div>
 
-                    {/* Pengumuman Sekolah */}
-                    <div className={`${hasSpecial ? 'lg:col-span-4' : 'lg:col-span-5'} bg-white rounded-sm border border-slate-200/90 shadow-2xs flex flex-col justify-between p-4 gap-3`}>
-                        <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2.5 min-w-0">
-                                <div className="w-8 h-8 rounded-sm bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-                                    <Megaphone className="w-4 h-4" />
+                        <div className="sc-card sc-out" data-tone={closed ? 'idle' : CD_TONES[cd.tone]}>
+                            <div className="sc-out-top">
+                                <div className="sc-chip">
+                                    <span className="ico"><Timer size={20} /></span>
+                                    {cd.phaseKey === 'COMPLETED' ? 'PRESENSI TELAH DITUTUP' : cd.title}
                                 </div>
-                                <div className="min-w-0">
-                                    <p className="text-[10px] font-bold uppercase tracking-wider text-amber-600 leading-none">
-                                        INFORMASI PENTING
-                                    </p>
-                                    <h2 className="text-xs font-bold text-slate-900 truncate mt-0.5">
-                                        PENGUMUMAN SEKOLAH
-                                    </h2>
-                                </div>
+                                <span className="sc-target">{closed ? 'Target: --:--:--' : cd.target}</span>
                             </div>
-
-                            <div className="flex items-center gap-1.5 shrink-0">
-                                <Button
-                                    variant="secondary"
-                                    size="icon"
-                                    aria-label="Sebelumnya"
-                                    onClick={() => setAnnIndex((prev) => (prev - 1 + announcements.length) % announcements.length)}
-                                >
-                                    <ChevronLeft className="w-3.5 h-3.5" />
-                                </Button>
-                                <span className="text-[11px] font-mono font-semibold text-slate-600 px-1">
-                                    {safeAnnIndex + 1}/{announcements.length}
-                                </span>
-                                <Button
-                                    variant="secondary"
-                                    size="icon"
-                                    aria-label="Berikutnya"
-                                    onClick={() => setAnnIndex((prev) => (prev + 1) % announcements.length)}
-                                >
-                                    <ChevronRight className="w-3.5 h-3.5" />
-                                </Button>
+                            <div className="sc-count">
+                                <span className="u">{hh}</span><span className="sep">:</span>
+                                <span className="u">{mm}</span><span className="sep">:</span>
+                                <span className="u">{ss}</span>
                             </div>
-                        </div>
-
-                        <div className="flex-1 rounded-sm border border-slate-200/80 bg-slate-50/70 p-3 space-y-2">
-                            <div className="flex items-center justify-between gap-2">
-                                <Badge tone="blue">{currentAnn.badge}</Badge>
-                                <span className="inline-flex items-center gap-1 text-[11px] font-mono text-slate-500">
-                                    <Calendar className="w-3 h-3" />
-                                    {currentAnn.date_label}
-                                </span>
-                            </div>
-                            <p className="text-xs text-slate-700 leading-relaxed">
-                                <strong className="text-slate-900 block">{currentAnn.title}</strong>
-                                {currentAnn.description}
+                            <p className="sc-out-note">
+                                {cd.phaseKey === 'COMPLETED'
+                                    ? 'Presensi hari ini telah berakhir. Silahkan datang kembali di hari berikutnya.'
+                                    : `${specialTitle ? `${specialTitle} — ` : ''}${cd.note}`}
                             </p>
+                            <span className="sc-water">{closed ? (cd.phaseKey === 'HOLIDAY' ? 'LIBUR' : 'SELESAI') : /OUT/.test(cd.phaseKey) ? 'OUT' : 'IN'}</span>
+                        </div>
+                    </section>
+
+                    <section className="sc-row sc-row-mid">
+                        <div className="sc-stats">
+                            <VsStat variant="n" icon={Users} left={['SISWA', 'neu', stats.total, 'Total Siswa']} right={['ALPA', 'out', stats.alpa, 'Total Alpa']} />
+                            <VsStat variant="n" icon={FileText} left={['IZIN', 'izn', stats.izin, 'Total Izin']} right={['SAKIT', 'skt', stats.sakit, 'Total Sakit']} />
+                            <VsStat variant="g" icon={UserCheck} left={['IN', 'in', stats.hadir, 'Telah Hadir']} right={['OUT', 'out', stats.keluar, 'Telah Keluar']} />
+                            <VsStat variant="n" icon={UserX} left={['IN', 'in', stats.belum_hadir, 'Belum Hadir']} right={['OUT', 'out', stats.belum_keluar, 'Belum Keluar']} />
+                            <VsStat variant="g" icon={ShieldCheck} left={['IN', 'in', stats.tepat_in, 'Tepat Waktu']} right={['OUT', 'out', stats.tepat_out, 'Tepat Waktu']} />
+                            <VsStat variant="r" icon={AlertTriangle} left={['IN', 'in', stats.terlambat, 'Terlambat']} right={['OUT', 'out', stats.lebih_awal, 'Lebih Awal']} />
                         </div>
 
-                        <div className="flex items-center justify-between gap-3 text-[10px] font-mono text-slate-400">
-                            <span>Sumber: Kalender Akademik Sekolah</span>
-                            <div className="w-16 h-1.5 rounded-full bg-amber-100 overflow-hidden shrink-0">
-                                <div
-                                    className="h-full bg-amber-500 transition-transform duration-200 origin-left"
-                                    style={{ transform: `scaleX(${annProgress})` }}
-                                />
-                            </div>
-                        </div>
-                    </div>
-                </section>
-
-                {/* ================= BARIS 3: Status Waktu Aktif + 1 Kartu Timeline ================= */}
-                {(() => {
-                    const activeTimeline = (() => {
-                        switch (cd.phaseKey) {
-                            case 'HOLIDAY':
-                                return {
-                                    tone: 'slate',
-                                    title: 'HARI LIBUR SEKOLAH',
-                                    countText: 'Libur',
-                                    items: [],
-                                    mode: 'ontime',
-                                    icon: Calendar,
-                                    emptyText: `Tidak ada presensi reguler hari ini. Check-in dibuka ${schedule?.next_open_label || 'besok'}.`,
-                                };
-                            case 'PRE_CHECK_IN':
-                                return {
-                                    tone: 'slate',
-                                    title: 'MENUNGGU CHECK IN DIBUKA',
-                                    countText: `${(timelines.checked_in || []).length} Siswa`,
-                                    items: timelines.checked_in || [],
-                                    mode: 'ontime',
-                                    icon: Clock,
-                                    emptyText: `Gerbang check-in mulai dibuka pukul ${shortTime(schedule?.min_check_in || '06:30')} WIB.`,
-                                };
-                            case 'CHECK_IN_ON_TIME':
-                                return {
-                                    tone: 'emerald',
-                                    title: 'CHECK IN • TEPAT WAKTU',
-                                    countText: `${(timelines.tepat || []).length} Siswa`,
-                                    items: timelines.tepat || [],
-                                    mode: 'ontime',
-                                    icon: CheckCircle2,
-                                    emptyText: 'Menunggu siswa melakukan tap check-in tepat waktu.',
-                                };
-                            case 'CHECK_IN_TOLERANCE':
-                                return {
-                                    tone: 'blue',
-                                    title: 'CHECK IN • MASA TOLERANSI',
-                                    countText: `${(timelines.toleransi || []).length} Siswa`,
-                                    items: timelines.toleransi || [],
-                                    mode: 'tolerance',
-                                    icon: Clock,
-                                    emptyText: 'Belum ada siswa yang tap check-in pada masa toleransi.',
-                                };
-                            case 'CHECK_IN_LATE':
-                                return {
-                                    tone: 'amber',
-                                    title: 'CHECK IN • TERLAMBAT',
-                                    countText: `${(timelines.terlambat || []).length} Siswa`,
-                                    items: timelines.terlambat || [],
-                                    mode: 'late',
-                                    icon: AlertTriangle,
-                                    emptyText: 'Alhamdulillah, belum ada siswa yang tercatat terlambat.',
-                                };
-                            case 'WAIT_CHECK_OUT':
-                                return {
-                                    tone: 'blue',
-                                    title: 'SISWA HADIR HARI INI',
-                                    countText: `${stats.hadir ?? 0} Hadir${stats.auto ? ` • ${stats.auto} Otomatis` : ''}`,
-                                    items: timelines.checked_in || [],
-                                    mode: 'ontime',
-                                    icon: UserCheck,
-                                    emptyText: 'Belum ada siswa yang tercatat hadir hari ini.',
-                                };
-                            case 'CHECK_OUT': {
-                                const outIds = new Set((timelines.checked_out || []).map((c) => c.id));
-                                const combined = [
-                                    ...(timelines.checked_out || []),
-                                    ...(timelines.auto || []).filter((a) => !outIds.has(a.id)),
-                                ];
-                                return {
-                                    tone: 'emerald',
-                                    title: stats.auto ? 'SUDAH CHECK OUT & OTOMATIS' : 'SUDAH CHECK OUT',
-                                    countText: `${stats.keluar ?? 0} Pulang${stats.auto ? ` • ${stats.auto} Otomatis` : ''}`,
-                                    items: combined,
-                                    mode: 'checkout',
-                                    icon: LogOut,
-                                    emptyText: 'Menunggu siswa melakukan tap check-out pulang.',
-                                };
-                            }
-                            case 'COMPLETED':
-                            default: {
-                                const outIds = new Set((timelines.checked_out || []).map((c) => c.id));
-                                const combined = [
-                                    ...(timelines.checked_out || []),
-                                    ...(timelines.auto || []).filter((a) => !outIds.has(a.id)),
-                                ];
-                                return {
-                                    tone: 'emerald',
-                                    title: 'PRESENSI SELESAI • SUDAH CHECK OUT',
-                                    countText: `${stats.keluar ?? 0} Selesai${stats.auto ? ` • ${stats.auto} Otomatis` : ''}`,
-                                    items: combined,
-                                    mode: 'checkout',
-                                    icon: CheckCircle2,
-                                    emptyText: 'Sesi presensi hari ini telah selesai.',
-                                };
-                            }
-                        }
-                    })();
-
-                    return (
-                        <section className="space-y-3.5">
-                            {/* Versi Bawah (Terpisah): Hanya 1 Status Waktu Aktif Saat Ini */}
-                            <div className="bg-white rounded-sm border border-slate-200/90 shadow-2xs overflow-hidden">
-                                <div className={`h-[3px] w-full ${cdPalette.accent}`} />
-                                <div className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                                    <div className="flex items-center gap-3.5 min-w-0">
-                                        <div className={`w-11 h-11 rounded-sm flex items-center justify-center shrink-0 ${cdPalette.iconBg}`}>
-                                            <Timer className="w-5 h-5" />
-                                        </div>
-                                        <div className="min-w-0 space-y-1">
-                                            <div className="flex items-center gap-2 flex-wrap">
-                                                <span className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
-                                                    {cd.title}
-                                                </span>
-                                                <Badge tone={cd.tone}>{cd.target}</Badge>
-                                                <Badge tone="slate">{cd.badge}</Badge>
-                                            </div>
-                                            <p className="text-[11px] text-slate-500">{cd.timelineCaption}</p>
-                                            {cd.nextLabel && (
-                                                <p className="text-[10px] font-mono text-slate-400">
-                                                    Berikutnya: {cd.nextLabel}
-                                                </p>
-                                            )}
-                                        </div>
-                                    </div>
-
-                                    <div className="flex flex-col md:items-end gap-1.5 shrink-0 min-w-[200px]">
-                                        <p className={`text-2xl sm:text-3xl font-mono font-extrabold tracking-wider leading-none ${cdPalette.text}`}>
-                                            {cd.hms}
-                                        </p>
-                                        <div className="w-full md:w-48 h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                                            <div
-                                                className={`h-full transition-all duration-500 rounded-full ${cdPalette.bar}`}
-                                                style={{ width: `${cd.progress ?? 0}%` }}
-                                            />
-                                        </div>
+                        <div className="sc-card sc-ann">
+                            <div className="sc-ann-head">
+                                <div className="sc-ann-title">
+                                    <span className="bubble"><Megaphone size={28} /></span>
+                                    <div>
+                                        <small>INFORMASI PENTING</small>
+                                        <h2>PENGUMUMAN SEKOLAH</h2>
                                     </div>
                                 </div>
+                                <div className="sc-pager">
+                                    <button type="button" aria-label="Sebelumnya" onClick={() => moveAnn(-1)}><ChevronLeft size={18} /></button>
+                                    <span>{announcements.length ? safeAnnIndex + 1 : 0}/{announcements.length}</span>
+                                    <button type="button" aria-label="Berikutnya" onClick={() => moveAnn(1)}><ChevronRight size={18} /></button>
+                                </div>
                             </div>
+                            <div className="sc-ann-box">
+                                <div className="sc-ann-meta">
+                                    <span className="sc-badge">{currentAnn.badge}</span>
+                                    <span className="sc-ann-date"><Calendar size={16} />{currentAnn.date_label}</span>
+                                </div>
+                                <p className="sc-ann-text" id="ann-text">
+                                    {currentAnn.title && <><strong>{currentAnn.title}</strong><br /></>}
+                                    {currentAnn.description}
+                                </p>
+                            </div>
+                            <div className="sc-ann-foot">
+                                <span><Info size={16} />Informasi sekolah terkait kalender akademik.</span>
+                                <i><b style={{ transform: `scaleX(${annProgress})` }} /></i>
+                            </div>
+                        </div>
+                    </section>
 
-                            {/* Hanya 1 Kartu Timeline Sesuai Status Waktu Saat Ini */}
-                            {(() => {
-                                const izinSakitCount = (timelines.izin_sakit || []).length;
-                                const displayed = timelineView === 'izin_sakit'
-                                    ? {
-                                        tone: 'amber',
-                                        title: 'PERIZINAN DISETUJUI (IZIN & SAKIT)',
-                                        countText: `${stats.izin ?? 0} Izin • ${stats.sakit ?? 0} Sakit`,
-                                        items: timelines.izin_sakit || [],
-                                        mode: 'single',
-                                        icon: FileText,
-                                        emptyText: 'Belum ada perizinan disetujui yang berlaku hari ini.',
-                                    }
-                                    : activeTimeline;
-
-                                return (
-                                    <TimelineColumn
-                                        tone={displayed.tone}
-                                        title={displayed.title}
-                                        countText={displayed.countText}
-                                        items={displayed.items}
-                                        mode={displayed.mode}
-                                        icon={displayed.icon}
-                                        emptyText={displayed.emptyText}
-                                        headerActions={(
-                                            <div className="inline-flex items-center rounded-sm border border-slate-200 bg-white p-0.5 text-[10px] font-semibold">
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setTimelineView('current')}
-                                                    className={`px-2 py-0.5 rounded-sm transition-colors cursor-pointer ${
-                                                        timelineView === 'current'
-                                                            ? 'bg-emerald-700 text-white'
-                                                            : 'text-slate-600 hover:bg-slate-50'
-                                                    }`}
-                                                >
-                                                    Status Waktu Ini
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setTimelineView('izin_sakit')}
-                                                    className={`px-2 py-0.5 rounded-sm transition-colors cursor-pointer ${
-                                                        timelineView === 'izin_sakit'
-                                                            ? 'bg-amber-600 text-white'
-                                                            : 'text-slate-600 hover:bg-slate-50'
-                                                    }`}
-                                                >
-                                                    Izin & Sakit ({izinSakitCount})
-                                                </button>
-                                            </div>
-                                        )}
-                                    />
-                                );
-                            })()}
-                        </section>
-                    );
-                })()}
+                    <section className="sc-row sc-row-bot">
+                        <TapGrid taps={gridTaps} />
+                        <TimelineCard color="red" title={`ALPA (${alpa.length})`} items={alpa} type="alpa" emoji="🤲" emptyText="Alhamdulillah, belum ada siswa yang tercatat alpa hari ini." />
+                        <TimelineCard color="blue" title={`IZIN (${stats.izin ?? 0}) & SAKIT (${stats.sakit ?? 0})`} items={izin} type="izin" emoji="🌿" emptyText="Belum ada siswa yang izin atau sakit hari ini. Semoga semuanya sehat dan semangat." />
+                        <TimelineCard color="green" title={`TEPAT WAKTU (${tepat.length})`} items={tepat} type="tepat" emoji="✨" emptyText="Bismillah, bersiap menyambut kedatangan siswa-siswi hebat hari ini." />
+                        <TimelineCard color="amber" title={`TERLAMBAT (${late.length})`} items={late} type="late" emoji="🤲" emptyText="Bismillah, semoga barokah waktunya dan kita berharap tidak ada siswa yang terlambat hari ini." />
+                    </section>
+                </div>
             </div>
         </>
     );

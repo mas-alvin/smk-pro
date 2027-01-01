@@ -13,7 +13,10 @@ use App\Models\NotificationLog;
 use App\Models\Person;
 use App\Models\PersonCredential;
 use App\Models\Semester;
+use App\Models\StaffProfile;
+use App\Models\StudentProfile;
 use App\Models\SystemSetting;
+use App\Models\TeacherProfile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -195,6 +198,7 @@ class GateAttendanceService
     {
         return DB::transaction(function () use ($data): array {
             $now = now();
+            // lockForUpdate harus jadi query pertama: tap paralel untuk kartu yang sama diproses bergantian
             $credential = PersonCredential::query()
                 ->with([
                     'person:id,full_name,person_type,educational_unit_uuid,guardian_phone,status',
@@ -202,6 +206,7 @@ class GateAttendanceService
                     'person.activeClassEnrollment.schoolClass:id,major_id,grade_level,class_name',
                 ])
                 ->where('credential_value', $data['card_uid'])
+                ->lockForUpdate()
                 ->first();
 
             if (! $credential || ! $credential->person) {
@@ -333,13 +338,25 @@ class GateAttendanceService
                         $earlyReason,
                     );
                 }
-                if ($effectiveMaxCheckIn && $currentTime > $effectiveMaxCheckIn) {
+                // Lewat jam masuk ditutup tetap diterima (Terlambat), sampai jam check-out dibuka
+                $isAfterClose = $effectiveMaxCheckIn && $currentTime > $effectiveMaxCheckIn;
+                if ($isAfterClose && $effectiveMinCheckOut && $currentTime >= $effectiveMinCheckOut) {
                     return $this->rejectGateTap(
                         $person,
                         $credential,
                         $data,
                         $now,
-                        "Melewati batas maksimal check-in ({$effectiveMaxCheckIn}){$scheduleSuffix}{$overrideLabel}.",
+                        "Check-in sudah tidak bisa dilakukan setelah jam check-out dibuka ({$effectiveMinCheckOut}){$scheduleSuffix}{$overrideLabel}.",
+                    );
+                }
+                // Catatan Sakit/Izin dan sejenisnya tidak boleh tertimpa tap susulan
+                if ($isAfterClose && $existingToday && $existingToday->attendance_status !== 'ABSENT') {
+                    return $this->rejectGateTap(
+                        $person,
+                        $credential,
+                        $data,
+                        $now,
+                        'Kehadiran hari ini sudah tercatat. Silakan hubungi petugas presensi.',
                     );
                 }
             } else {
@@ -404,11 +421,13 @@ class GateAttendanceService
                 $lateCutoff = $effectiveToleranceEnd && $effectiveToleranceEnd > $effectiveOnTimeEnd
                     ? $effectiveToleranceEnd
                     : $effectiveOnTimeEnd;
-                $isLate = $tapTime > $lateCutoff;
+                $isLate = $tapTime > $lateCutoff || ($effectiveMaxCheckIn && $tapTime > $effectiveMaxCheckIn);
                 $isTolerance = ! $isLate && $tapTime > $effectiveOnTimeEnd;
                 $attendance->first_check_in_event_id = $attendance->first_check_in_event_id ?? $event->id;
                 $attendance->first_check_in_at = $attendance->first_check_in_at ?? $now;
                 $attendance->attendance_status = $isLate ? 'LATE' : 'PRESENT';
+                // Alpa otomatis (AUTO_CUTOFF) dikoreksi oleh tap susulan
+                $attendance->verification_status = 'VERIFIED';
                 $attendance->notes = $isLate
                     ? "Terlambat tap gerbang{$scheduleSuffix}{$overrideLabel}."
                     : ($isTolerance
@@ -448,8 +467,9 @@ class GateAttendanceService
                     'device:id,device_code,device_name,location_description',
                 ]),
                 'attendance' => $attendance,
+                'person' => $person,
             ];
-        });
+        }, 3);
     }
 
     /**
@@ -674,6 +694,7 @@ class GateAttendanceService
                 'status' => $status,
                 'is_auto' => $isAuto,
                 'activity' => $autoActivity,
+                'notes' => $att->notes,
                 'time' => $checkIn ?? $att->updated_at?->format('H:i:s') ?? '--:--:--',
             ];
 
@@ -731,6 +752,10 @@ class GateAttendanceService
             }
         }
 
+        $recentList = $this->getRecentGateTaps($now);
+
+        $semester = Semester::query()->with('academicYear:id,name')->where('is_active', true)->first();
+
         $belumHadirCount = max(0, $totalStudents - $hadirCount - $alpaCount - $izinCount - $sakitCount);
         $belumKeluarCount = max(0, $hadirCount - $keluarCount);
 
@@ -762,6 +787,7 @@ class GateAttendanceService
                 'address' => $schoolAddress,
             ],
             'server_time' => $now->toIso8601String(),
+            'period' => $semester ? trim($semester->name.' · '.($semester->academicYear?->name ?? ''), ' ·') : null,
             'schedule' => [
                 'rule_code' => $rule?->rule_code,
                 'min_check_in' => $minCheckIn,
@@ -809,8 +835,90 @@ class GateAttendanceService
                 'checked_in' => $checkedInList,
                 'checked_out' => $checkedOutList,
                 'not_checked_out' => $notCheckedOutList,
+                'recent' => $recentList,
             ],
         ];
+    }
+
+    /**
+     * Data ringkas orang untuk tampilan tap (foto dikirim sebagai URL, bukan base64).
+     *
+     * @return array<string, mixed>
+     */
+    public function getGatePersonCard(Person $person, ?array $photoUrls = null): array
+    {
+        $photoUrls ??= $this->getPhotoUrls([$person->id]);
+
+        return [
+            'full_name' => $person->full_name,
+            'short_name' => $person->shortName(),
+            'class_name' => $person->activeClassEnrollment?->schoolClass?->class_name,
+            'photo_url' => $photoUrls[$person->id] ?? null,
+        ];
+    }
+
+    /**
+     * 16 tap terakhir hari ini, termasuk yang ditolak.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function getRecentGateTaps(Carbon $now): array
+    {
+        $events = AttendanceEvent::query()
+            ->select(['id', 'person_id', 'event_time', 'validation_status', 'reject_reason'])
+            ->with('person:id,full_name')
+            ->whereHas('person')
+            ->where('event_time', '>=', $now->copy()->startOfDay())
+            ->orderByDesc('id')
+            ->limit(16)
+            ->get();
+
+        $photoUrls = $this->getPhotoUrls($events->pluck('person_id')->unique()->all());
+
+        return $events->map(fn (AttendanceEvent $ev): array => [
+            'event_id' => $ev->id,
+            'event_time' => $ev->event_time?->toIso8601String(),
+            'status' => $ev->validation_status === 'VALID' ? 'ok' : 'rejected',
+            'message' => $ev->reject_reason,
+            'person' => $this->getGatePersonCard($ev->person, $photoUrls),
+        ])->values()->all();
+    }
+
+    /**
+     * URL foto per person_id tanpa memuat isi foto. Parameter v membuat cache browser ikut diperbarui.
+     *
+     * @param  array<int, int>  $personIds
+     * @return array<int, string>
+     */
+    private function getPhotoUrls(array $personIds): array
+    {
+        $urls = [];
+        foreach ([StudentProfile::class, TeacherProfile::class, StaffProfile::class] as $model) {
+            $rows = $model::query()
+                ->select(['person_id', 'updated_at'])
+                ->whereIn('person_id', $personIds)
+                ->whereNotNull('photo')
+                ->where('photo', '!=', '')
+                ->get();
+
+            foreach ($rows as $row) {
+                $urls[$row->person_id] ??= "/presensi/timeline/photo/{$row->person_id}?v=".($row->updated_at?->timestamp ?? 0);
+            }
+        }
+
+        return $urls;
+    }
+
+    public function getPersonPhoto(int $personId): ?string
+    {
+        foreach ([StudentProfile::class, TeacherProfile::class, StaffProfile::class] as $model) {
+            $photo = $model::query()->where('person_id', $personId)->value('photo');
+            if (! empty($photo)) {
+                return trim((string) $photo);
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -840,6 +948,7 @@ class GateAttendanceService
             'ok' => false,
             'message' => "Tap ditolak: {$reason}",
             'event' => $rejected,
+            'person' => $person,
         ];
     }
 }

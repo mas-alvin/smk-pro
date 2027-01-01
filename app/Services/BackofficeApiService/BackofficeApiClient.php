@@ -31,6 +31,9 @@ class BackofficeApiClient
 {
     protected Client $http;
 
+    /** Nasib token SSO pada request terakhir, untuk menjelaskan penolakan 401. */
+    private string $tokenNote = '';
+
     public function __construct(?Client $http = null)
     {
         $this->http = $http ?? $this->makeClient();
@@ -41,10 +44,10 @@ class BackofficeApiClient
         $maxRetries = (int) config('backoffice.retries', 2);
 
         $stack = HandlerStack::create();
-        // Retry hanya untuk gangguan jaringan & 5xx (semua request di sini GET / idempotent).
+        // Retry hanya untuk GET (gangguan jaringan & 5xx). POST seperti confirm tidak boleh terkirim dua kali.
         $stack->push(Middleware::retry(
             function (int $retries, RequestInterface $request, ?ResponseInterface $response = null, ?Throwable $e = null) use ($maxRetries) {
-                if ($retries >= $maxRetries) {
+                if ($retries >= $maxRetries || $request->getMethod() !== 'GET') {
                     return false;
                 }
 
@@ -72,7 +75,12 @@ class BackofficeApiClient
         $token = $mode === 'client' ? null : session('sso_access_token');
 
         if ($token) {
-            return ['Authorization' => 'Bearer ' . $token];
+            // Sama seperti Postman: Bearer token + X-Client-*. Backoffice mengutamakan Bearer.
+            return array_filter([
+                'Authorization' => 'Bearer ' . $token,
+                'X-Client-Id' => config('backoffice.client_id'),
+                'X-Client-Secret' => config('backoffice.client_secret'),
+            ]);
         }
 
         if ($mode === 'user') {
@@ -92,6 +100,50 @@ class BackofficeApiClient
         return ['X-Client-Id' => $clientId, 'X-Client-Secret' => $secret];
     }
 
+    /** Token kedaluwarsa dibuang dari sesi agar SMK meminta token baru ke SSO. */
+    private function forgetExpiredToken(ResponseInterface $response): void
+    {
+        $message = json_decode((string) $response->getBody(), true)['message'] ?? '';
+
+        if (str_starts_with((string) $message, 'Token tidak valid')) {
+            session()->forget('sso_access_token');
+        }
+    }
+
+    /**
+     * Kirim request. Pada mode auto, token SSO yang ditolak (kedaluwarsa/dicabut) diulang sekali
+     * dengan client credentials. Aman untuk POST: request yang dibalas 401 belum diproses.
+     */
+    private function send(string $method, string $path, array $options): ResponseInterface
+    {
+        $headers = $this->authHeaders();
+        $this->tokenNote = match (true) {
+            isset($headers['Authorization']) => 'token SSO dikirim',
+            config('backoffice.auth_mode', 'auto') === 'client' => 'token SSO tidak dipakai karena BACKOFFICE_API_AUTH_MODE=client',
+            default => 'token SSO tidak ada di sesi',
+        };
+        $response = $this->http->request($method, $path, $options + ['headers' => $headers]);
+
+        $clientId = config('backoffice.client_id');
+        $secret = config('backoffice.client_secret');
+
+        if ($response->getStatusCode() === 401
+            && isset($headers['Authorization'])
+            && config('backoffice.auth_mode', 'auto') === 'auto'
+            && $clientId && $secret) {
+            $reason = json_decode((string) $response->getBody(), true)['message'] ?? 'tanpa pesan';
+            $this->tokenNote = "token SSO ditolak: {$reason}";
+            $this->forgetExpiredToken($response);
+            Log::warning('Token SSO ditolak backoffice, memakai client credentials', ['path' => $path, 'reason' => $reason]);
+
+            return $this->http->request($method, $path, $options + [
+                'headers' => ['X-Client-Id' => $clientId, 'X-Client-Secret' => $secret],
+            ]);
+        }
+
+        return $response;
+    }
+
     /**
      * @return array{status:int, body:array}
      * @throws BackofficeApiException bila jaringan gagal
@@ -99,10 +151,7 @@ class BackofficeApiClient
     protected function request(string $path, array $query = []): array
     {
         try {
-            $response = $this->http->request('GET', ltrim($path, '/'), [
-                'query' => $query,
-                'headers' => $this->authHeaders(),
-            ]);
+            $response = $this->send('GET', ltrim($path, '/'), ['query' => $query]);
         } catch (GuzzleException $e) {
             Log::error('Backoffice API tidak terjangkau', ['path' => $path, 'error' => $e->getMessage()]);
 
@@ -127,6 +176,102 @@ class BackofficeApiClient
         $message = $result['body']['message'] ?? 'Respon tidak valid dari backoffice.';
 
         throw new BackofficeApiException("Backoffice API {$path} gagal: {$message}", $result['status']);
+    }
+
+    /**
+     * POST /students/admission/check (hanya membaca).
+     *
+     * @param  list<string>  $identifiers  NIK / NIS / NISN
+     */
+    public function admissionCheck(array $identifiers, ?string $sourceCode = null): array
+    {
+        $body = $this->call('POST', 'students/admission/check', ['json' => array_filter([
+            'identifiers' => $identifiers,
+            'source_institution_code' => $sourceCode,
+        ])], 30);
+
+        if (($body['status'] ?? false) !== true) {
+            throw $this->rejected($body);
+        }
+
+        return $body['data'] ?? [];
+    }
+
+    /**
+     * POST /students/admission/confirm. Bila tidak ada yang diterima, backoffice membalas
+     * status=false tetapi tetap menyertakan hasil per siswa.
+     *
+     * @param  list<int>  $studentIds
+     */
+    public function admissionConfirm(array $studentIds, ?string $notes = null, ?string $sourceCode = null): array
+    {
+        $body = $this->call('POST', 'students/admission/confirm', ['json' => array_filter([
+            'student_ids' => $studentIds,
+            'notes' => $notes,
+            'source_institution_code' => $sourceCode,
+        ])], 120);
+
+        if (! isset($body['data']['items'])) {
+            throw $this->rejected($body);
+        }
+
+        return $body['data'] + ['message' => $body['message'] ?? ''];
+    }
+
+    /**
+     * GET /students/sync: semua siswa lembaga ini, tanpa pagination.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function syncStudents(): array
+    {
+        $body = $this->call('GET', 'students/sync', ['query' => ['status' => 'all']], 120);
+
+        if (($body['status'] ?? false) !== true || ! is_array($body['data']['items'] ?? null)) {
+            throw $this->rejected($body);
+        }
+
+        return $body['data']['items'];
+    }
+
+    /** Backoffice memakai HTTP 200 juga untuk kegagalan; bedanya di field `status`. */
+    private function rejected(array $body): BackofficeApiException
+    {
+        $message = $body['message'] ?? 'Respon tidak valid dari backoffice.';
+        $errors = is_array($body['data'] ?? null) ? array_filter($body['data'], 'is_array') : [];
+        $detail = reset($errors);
+
+        if (is_array($detail) && is_string($detail[0] ?? null)) {
+            $message .= ' '.$detail[0];
+        }
+
+        return new BackofficeApiException($message, 422);
+    }
+
+    private function call(string $method, string $path, array $options, int $timeout): array
+    {
+        try {
+            $response = $this->send($method, $path, $options + ['timeout' => $timeout]);
+        } catch (GuzzleException $e) {
+            Log::error('Backoffice API tidak terjangkau', ['path' => $path, 'error' => $e->getMessage()]);
+
+            throw new BackofficeApiException('Backoffice tidak dapat dihubungi atau terlalu lama menjawab.', 0, $e);
+        }
+
+        $status = $response->getStatusCode();
+        $body = json_decode((string) $response->getBody(), true);
+
+        if ($status < 200 || $status >= 300 || ! is_array($body)) {
+            $message = $body['message'] ?? "Backoffice API {$path} gagal (HTTP {$status}).";
+            if ($status === 401) {
+                $this->forgetExpiredToken($response);
+                $message .= " ({$this->tokenNote})";
+            }
+
+            throw new BackofficeApiException($message, $status);
+        }
+
+        return $body;
     }
 
     /** Cek koneksi & identitas (respons memuat mode: user/client). */

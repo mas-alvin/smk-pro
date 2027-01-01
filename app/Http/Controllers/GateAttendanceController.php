@@ -9,7 +9,9 @@ use App\Models\AttendanceDevice;
 use App\Models\AttendanceEvent;
 use App\Services\GateAttendanceService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -162,10 +164,14 @@ class GateAttendanceController extends Controller
     public function tap(TapGateRequest $request): JsonResponse
     {
         $result = $this->service->processGateTap($request->validated());
+        $person = isset($result['person']) ? $this->service->getGatePersonCard($result['person']) : null;
+        $eventId = ($result['event'] ?? null)?->id;
 
         if (! $result['ok']) {
             return response()->json([
                 'message' => $result['message'],
+                'person' => $person,
+                'event_id' => $eventId,
             ], 422);
         }
 
@@ -173,6 +179,8 @@ class GateAttendanceController extends Controller
 
         return response()->json([
             'message' => $result['message'],
+            'person' => $person,
+            'event_id' => $eventId,
             'event' => $result['event'],
             'attendance' => $attendance ? [
                 'attendance_status' => $attendance->attendance_status,
@@ -180,6 +188,27 @@ class GateAttendanceController extends Controller
                 'last_check_out_at' => $attendance->last_check_out_at?->format('H:i:s'),
             ] : null,
         ], 201);
+    }
+
+    public function photo(int $person): HttpResponse|RedirectResponse
+    {
+        $photo = $this->service->getPersonPhoto($person);
+        abort_if($photo === null, 404);
+
+        if (preg_match('#^data:(image/(?:jpeg|png|webp|gif));base64,(.+)$#s', $photo, $match)) {
+            return response(base64_decode($match[2]), 200, [
+                'Content-Type' => $match[1],
+                'Cache-Control' => 'private, max-age=86400',
+                'X-Content-Type-Options' => 'nosniff',
+            ]);
+        }
+        abort_if(str_starts_with($photo, 'data:'), 404);
+
+        if (str_starts_with($photo, 'http://') || str_starts_with($photo, 'https://')) {
+            return redirect()->away($photo);
+        }
+
+        return redirect(str_starts_with($photo, '/storage/') ? $photo : '/storage/'.ltrim($photo, '/'));
     }
 
     public function toggleDevice(AttendanceDevice $device): JsonResponse

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, usePage } from '@inertiajs/react';
 import { useDispatch, useSelector } from 'react-redux';
-import { Camera, Edit3, Eye, IdCard, Plus, Radio, Trash2, UserCheck, Users } from 'lucide-react';
+import { Camera, Edit3, Eye, IdCard, Plus, Radio, RefreshCw, Trash2, UserCheck, UserPlus, Users } from 'lucide-react';
 import { toast } from 'react-toastify';
 import AppLayout from '../../../layouts/AppLayout';
 import PageHeader from '../../../components/common/PageHeader';
@@ -12,6 +12,7 @@ import DeleteConfirmModal from '../../../components/common/DeleteConfirmModal';
 import { Badge, Button, Combobox, Input, Select, Tabs } from '../../../components/ui';
 import {
     patchStudentAfterMutation,
+    resetStudentCache,
     setStudentDetailCache,
     setStudentPageCache,
 } from '../../../store/slices/civitasSlice';
@@ -23,6 +24,9 @@ import {
     useActionLock,
     validateImageFile,
 } from '../../../utils/security';
+
+import AdmissionModal, { postJson, syncSummaryText } from './AdmissionModal';
+import { usePermission } from '../../../hooks/usePermission';
 
 function getCsrfToken() {
     return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
@@ -69,6 +73,9 @@ export default function CivitasSiswaIndex() {
     const classOptions = cache.classOptions || [];
 
     const { isLocked, runLocked } = useActionLock();
+    const { can } = usePermission();
+    const [showAdmission, setShowAdmission] = useState(false);
+    const [isSyncing, setIsSyncing] = useState(false);
     const terms = institution?.terms || {};
     const labelStudent = terms.student || 'Siswa';
 
@@ -166,6 +173,20 @@ export default function CivitasSiswaIndex() {
 
         return () => controller.abort();
     }, [campusFilter, statusFilter, page, perPage, debouncedSearch, cacheKey, currentPageEntry, dispatch]);
+
+    const handleSync = async () => {
+        setIsSyncing(true);
+        try {
+            const { sync } = await postJson('/civitas/siswa/sync');
+            dispatch(resetStudentCache());
+            const notify = sync.issues.length ? toast.warning : toast.success;
+            notify(syncSummaryText(sync));
+        } catch (err) {
+            toast.error(err.message);
+        } finally {
+            setIsSyncing(false);
+        }
+    };
 
     const openCreateModal = () => {
         const defaultClass = classOptions[0]?.id ? String(classOptions[0].id) : '';
@@ -566,9 +587,21 @@ export default function CivitasSiswaIndex() {
                     </>
                 )}
                 actions={(
-                    <Button variant="primary" size="sm" leftIcon={Plus} onClick={openCreateModal}>
-                        Tambah {labelStudent}
-                    </Button>
+                    <>
+                        {can('civitas.siswa.create') && (
+                            <>
+                                <Button variant="secondary" size="sm" leftIcon={RefreshCw} loading={isSyncing} onClick={handleSync}>
+                                    Sinkronkan Data
+                                </Button>
+                                <Button variant="outline" size="sm" leftIcon={UserPlus} onClick={() => setShowAdmission(true)}>
+                                    Penerimaan {labelStudent}
+                                </Button>
+                            </>
+                        )}
+                        <Button variant="primary" size="sm" leftIcon={Plus} onClick={openCreateModal}>
+                            Tambah {labelStudent}
+                        </Button>
+                    </>
                 )}
                 onResetFilters={() => {
                     setCampusFilter('all');
@@ -577,6 +610,14 @@ export default function CivitasSiswaIndex() {
                     setPage(1);
                 }}
             />
+
+            {showAdmission && (
+                <AdmissionModal
+                    labelStudent={labelStudent}
+                    onClose={() => setShowAdmission(false)}
+                    onChanged={() => dispatch(resetStudentCache())}
+                />
+            )}
 
             <Modal
                 open={showModal}

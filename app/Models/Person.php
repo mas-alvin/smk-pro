@@ -131,6 +131,16 @@ class Person extends Model
         ];
     }
 
+    /**
+     * Nama panggilan untuk label ringkas (kata terakhir, sama seperti portal mobile).
+     */
+    public function shortName(): string
+    {
+        $parts = preg_split('/\s+/', trim((string) $this->full_name)) ?: [];
+
+        return (string) (end($parts) ?: $this->full_name);
+    }
+
     public function classEnrollments(): HasMany
     {
         return $this->hasMany(ClassStudent::class, 'person_id');

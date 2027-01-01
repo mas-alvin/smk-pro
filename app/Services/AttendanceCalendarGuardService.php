@@ -128,7 +128,7 @@ class AttendanceCalendarGuardService
             ];
         }
 
-        if (! $this->hasActiveScheduleOnDate($dayName, $person, $resolvedClass, $yearId) && $examEvent === null) {
+        if ( $this->hasActiveScheduleOnDate($dayName, $person, $resolvedClass, $yearId) && $examEvent === null) {
             return [
                 'allowed' => false,
                 'reason' => "Hari {$dayName} tidak memiliki jadwal KBM aktif (hari libur).",

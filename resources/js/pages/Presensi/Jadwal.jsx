@@ -170,8 +170,8 @@ export default function PresensiJadwal() {
             }
             if (t <= simEffectiveWindow.on_time_end) return { label: 'VALID (Tepat Waktu)', tone: 'emerald' };
             if (t <= tolEnd) return { label: 'VALID (Masa Toleransi — Belum Terlambat)', tone: 'blue' };
-            if (t <= simEffectiveWindow.max_check_in) return { label: 'VALID (Terlambat)', tone: 'amber' };
-            return { label: 'DITOLAK (Melewati Batas Check-In)', tone: 'rose' };
+            if (t <= simEffectiveWindow.max_check_in || t < simEffectiveWindow.min_check_out) return { label: 'VALID (Terlambat)', tone: 'amber' };
+            return { label: 'DITOLAK (Sudah Jam Check-Out)', tone: 'rose' };
         }
         if (t < simEffectiveWindow.min_check_out) return { label: 'DITOLAK (Belum Jam Pulang)', tone: 'rose' };
         if (t <= simEffectiveWindow.max_check_out) return { label: 'VALID (Check-Out Normal)', tone: 'emerald' };

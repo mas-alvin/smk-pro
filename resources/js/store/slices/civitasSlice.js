@@ -826,6 +826,10 @@ const civitasSlice = createSlice({
                 state.studentCache.details[String(detail.id)] = detail;
             }
         },
+        resetStudentCache(state) {
+            state.studentCache.pages = {};
+            state.studentCache.details = {};
+        },
         patchStudentAfterMutation(state, action) {
             const { summary, detail, deletedId } = action.payload;
             if (summary) state.studentCache.summary = summary;
@@ -983,6 +987,7 @@ export const {
     setStudentPageCache,
     setStudentDetailCache,
     patchStudentAfterMutation,
+    resetStudentCache,
     setRfidPageCache,
     setRfidDetailCache,
     patchRfidAfterMutation,

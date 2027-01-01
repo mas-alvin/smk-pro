@@ -26,6 +26,7 @@ use App\Http\Controllers\PromotionGraduationController;
 use App\Http\Controllers\RbacController;
 use App\Http\Controllers\SchoolClassController;
 use App\Http\Controllers\StaffController;
+use App\Http\Controllers\StudentAdmissionController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\StudentMutationController;
 use App\Http\Controllers\StudentPointController;
@@ -33,7 +34,6 @@ use App\Http\Controllers\SubjectController;
 use App\Http\Controllers\SystemSettingController;
 use App\Http\Controllers\TeacherAssignmentController;
 use App\Http\Controllers\TeacherController;
-use App\Http\Controllers\Auth\SsoController;
 use App\Http\Middleware\SsoAuthenticate;
 use Illuminate\Support\Facades\Route;
 
@@ -117,6 +117,9 @@ Route::middleware('sso')->group(function () {
         // 1. Siswa
         Route::get('/siswa', [StudentController::class, 'index'])->middleware('permission:civitas.siswa.view')->name('siswa.index');
         Route::get('/siswa/records', [StudentController::class, 'records'])->middleware('permission:civitas.siswa.view')->name('siswa.records');
+        Route::post('/siswa/admission/check', [StudentAdmissionController::class, 'check'])->middleware('permission:civitas.siswa.create')->name('siswa.admission.check');
+        Route::post('/siswa/admission/confirm', [StudentAdmissionController::class, 'confirm'])->middleware('permission:civitas.siswa.create')->name('siswa.admission.confirm');
+        Route::post('/siswa/sync', [StudentAdmissionController::class, 'sync'])->middleware('permission:civitas.siswa.create')->name('siswa.sync');
         Route::post('/siswa', [StudentController::class, 'store'])->middleware('permission:civitas.siswa.create')->name('siswa.store');
         Route::get('/siswa/{student}/detail', [StudentController::class, 'showDetail'])->middleware('permission:civitas.siswa.view')->name('siswa.detail');
         Route::put('/siswa/{student}', [StudentController::class, 'update'])->whereNumber('student')->middleware('permission:civitas.siswa.update')->name('siswa.update');
@@ -262,6 +265,7 @@ Route::middleware('sso')->group(function () {
 
         Route::get('/timeline', [GateAttendanceController::class, 'timeline'])->middleware('permission:presensi.timeline.view')->name('timeline');
         Route::get('/timeline/data', [GateAttendanceController::class, 'timelineData'])->middleware('permission:presensi.timeline.view')->name('timeline.data');
+        Route::get('/timeline/photo/{person}', [GateAttendanceController::class, 'photo'])->whereNumber('person')->middleware('permission:presensi.timeline.view')->name('timeline.photo');
         Route::get('/gate', [GateAttendanceController::class, 'gate'])->middleware('permission:presensi.gate.view')->name('gate');
         Route::get('/gate/records', [GateAttendanceController::class, 'gateRecords'])->middleware('permission:presensi.gate.view')->name('gate.records');
         Route::post('/gate/tap', [GateAttendanceController::class, 'tap'])->middleware('permission:presensi.timeline.tap_manual,presensi.gate.update')->name('gate.tap');
